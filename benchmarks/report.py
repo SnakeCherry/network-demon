@@ -32,7 +32,17 @@ def summarize(rows):
                 ] if window else [])
 
 
-def report(run):
+def replay(rows):
+    from network_demon.pipeline import interpret
+    for row in rows:
+        try:
+            result = interpret(row["note"], row["raw"], row["selected"])
+        except ValueError as exc:
+            result = {"rejected": str(exc)}
+        yield dict(row, result=result)
+
+
+def report(run, policy=False):
     corpus = list(scenarios())
     for path in sorted(run.glob("*/structured.jsonl")):
         rows = [json.loads(line) for line in path.read_bytes().splitlines(True)
@@ -45,10 +55,12 @@ def report(run):
         stats = json.loads(metrics.read_text()) if metrics.exists() else {}
         yield dict(model=path.parent.name, complete=len(rows)==len(corpus) and bool(stats.get("layers")),
                    layers=stats.get("layers"), peak_rss_gib=stats.get("peak_rss_gib"),
-                   **summarize(rows))
+                   **summarize(list(replay(rows)) if policy else rows))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    print(json.dumps(list(report(parser.parse_args().run)), indent=2))
+    parser.add_argument("--policy", action="store_true", help="Replay saved raw predictions")
+    args = parser.parse_args()
+    print(json.dumps(list(report(args.run, args.policy)), indent=2))

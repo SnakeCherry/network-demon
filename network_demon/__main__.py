@@ -1,9 +1,11 @@
-"""Local, text-only review console."""
+"""Local, voice and text review console."""
 import argparse
 import json
 import os
 import sqlite3
 import sys
+import subprocess
+from .voice import transcribe
 from contextlib import closing
 from pathlib import Path
 
@@ -27,6 +29,9 @@ def main():
     parser.add_argument("--port", type=int, default=8080)
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")
+    note.add_argument("--audio", type=Path, help="Transcribe a local recording instead of stdin")
+    note.add_argument("--whisper-model", type=Path,
+                      default=Path.home()/".cache/openwhispr/whisper-models/ggml-base.bin")
     note.add_argument("--contact", type=int)
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
@@ -41,7 +46,8 @@ def main():
     with closing(store.connect(args.db)) as db:
         cmd = args.command
         if cmd == "note":
-            args.id = store.capture(db, sys.stdin.read().strip(), args.contact)
+            body = transcribe(args.audio, args.whisper_model) if args.audio else sys.stdin.read().strip()
+            args.id = store.capture(db, body, args.contact)
             print(f"Captured note {args.id}", flush=True)
             if args.offline:
                 return
@@ -71,5 +77,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, sqlite3.Error, KeyError, IndexError) as error:
+    except (subprocess.SubprocessError, ValueError, OSError, sqlite3.Error, KeyError, IndexError) as error:
         sys.exit(f"Could not complete command. {error}")
