@@ -3,11 +3,9 @@ import re
 from datetime import date, timedelta
 
 from .intent import FIELDS, validate
+from .outreach import direct_request
 
 RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b", re.I)
-DRAFT = re.compile(
-    r"(?:^|[.!?,]\s*|\b(?:and|then|please|could you|can you)\s+)"
-    r"(?:draft\b|(?:compose|write|prepare) (?:me )?(?:a |an |the )?(?:message|email|intro|follow.up|draft)\b)", re.I)
 NO_RESEARCH = re.compile(
     r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
@@ -82,10 +80,7 @@ def interpret(note, raw, selected=None, captured=None):
             actions = [a for a in actions if a != "save"]
     elif "research" in actions:
         actions.remove("research")
-    if data["stop"] or not DRAFT.search(text) or reasons or data["clarify"]:
-        actions = [a for a in actions if a != "draft"]
-    elif "draft" not in actions:
-        actions.append("draft")
+    actions = [a for a in actions if a != "draft"]
     reminder = re.search(r"\bremind me\b", text, re.I)
     if reminder and (not data["stop"] or re.search(
             r"(?:[.!?]\s*|\bbut\s+)remind me\b[^.!?]*[.!?]?$", text, re.I)):
@@ -104,6 +99,8 @@ def interpret(note, raw, selected=None, captured=None):
             data["due"] = due.isoformat()
         else:
             reasons.append("Which day should I remind you?")
+    if not (data["stop"] or data["clarify"] or reasons) and direct_request(note, data["name"], selected):
+        actions.append("draft")
     if data["clarify"] or (not actions and not data["stop"]):
         reasons.append("Confirm the person and instructions in a corrected note.")
     data.update(evidence=evidence(note, data), actions=actions, clarify=bool(reasons), questions=reasons)

@@ -5,6 +5,7 @@ import sqlite3
 from datetime import date
 
 from .pipeline import interpret
+from .outreach import direct_request
 
 
 def connect(path):
@@ -68,12 +69,15 @@ def decide(db, key, accept):
             raise ValueError("No pending proposal")
         if not accept:
             return
-        row = db.execute("""SELECT contact,data FROM notes JOIN reviews ON notes.id=reviews.note
+        row = db.execute("""SELECT contact,body,data FROM notes JOIN reviews ON notes.id=reviews.note
                             WHERE notes.id=?""", (key,)).fetchone()
         data = json.loads(row["data"])
         if data["clarify"] or "search" in data["actions"]:
             raise ValueError("Resolve ambiguity in a new note or use search")
         target = row["contact"]
+        selected = contact(db, target)["name"] if target else None
+        if "draft" in data["actions"] and not direct_request(row["body"], data["name"], selected):
+            raise ValueError("Recapture a direct draft request for one recipient")
         if target is None:
             if not data["name"]:
                 raise ValueError("Name required")
