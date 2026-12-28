@@ -32,7 +32,9 @@ def extract(body, name):
           for kind, predicate in PREDICATES.items()],
     ]
     observations = []
-    for sentence in re.split(r"[.;!\n]+", body):
+    # Speech recognition may insert commas where the speaker paused.
+    sentences = re.split(r"[.;!\n]+|,\s+(?=(?:we|I|she|he|they)\s)", body, flags=re.I)
+    for sentence in sentences:
         quote = sentence.strip()
         if not quote or any(c in quote for c in '"“”?:'):
             continue

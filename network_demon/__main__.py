@@ -37,7 +37,9 @@ def main():
     note.add_argument("--audio", type=Path, help="Transcribe a local recording instead of stdin")
     note.add_argument("--whisper-model", type=Path,
                       default=Path.home()/".cache/openwhispr/whisper-models/ggml-base.bin")
-    note.add_argument("--contact", type=int)
+    identity = note.add_mutually_exclusive_group()
+    identity.add_argument("--contact", type=int)
+    identity.add_argument("--person", help="Exact name of one existing contact")
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
@@ -116,6 +118,8 @@ def main():
             print(json.dumps(previews.decide(db, args.id, args.decision)))
             return
         if cmd == "note":
+            if args.person is not None:
+                args.contact = lookup.unique_contact(db, args.person)
             body = transcribe(args.audio, args.whisper_model) if args.audio else sys.stdin.read().strip()
             args.id = store.capture(db, body, args.contact)
             print(f"Captured note {args.id}", flush=True)

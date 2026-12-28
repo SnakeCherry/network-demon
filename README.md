@@ -5,6 +5,47 @@ for capture and search. Interpretation uses a local llama.cpp server.
 
 See the [outreach safety review and next steps](FEEDBACK.md) for current results and limits.
 
+## Remember people and find relevant connections
+
+After a meeting, capture a recap and check its source quotes. Add a later
+encounter by exact name or verified ID. Replace the example IDs with those
+printed by the CLI. Capture needs a running local model for immediate review.
+Profile lookup works offline.
+
+```sh
+echo 'I met Maya Chen at London Tech Week. She specialises in robotics. She likes hiking.' | python3 -m network_demon note
+# Review the proposed facts before accepting.
+python3 -m network_demon accept 1
+echo 'She loves jazz. We discussed sailing.' | python3 -m network_demon note --person 'Maya Chen'
+# Check the second review and selected identity.
+python3 -m network_demon accept 2
+python3 -m network_demon person 'Maya Chen'
+python3 -m network_demon who 'Who likes hiking and jazz?'
+python3 -m network_demon who 'Who could help me with robotics?'
+python3 -m network_demon who 'Who worked at Oak or Ash?'
+python3 -m network_demon who 'Who can introduce me to Maya Chen?'
+```
+
+Use `note --audio recap.m4a --person 'Maya Chen'` for a recording.
+A missing or duplicate exact name stops capture before reading the input.
+Use `person Maya` to inspect candidates and `note --contact ID` to choose.
+An unselected save can still create a new contact.
+
+Help results put explicit offers first, then specialisms, work and other
+relevant experience. An employer or a skill alone says nothing about
+willingness. Help and introduction queries exclude held and blocked contacts.
+General topic queries such as `who robotics` also include discussions and
+preferences. Read the labels, quotes, dates and outreach status. An introduction
+names a possible connection and does not verify the recipient's identity.
+Matching uses whole words across accepted notes for one person. It supports
+the question forms above, literal topics, AND and OR. It cannot infer synonyms
+or verify whether historical work or offers remain current. Use `--json` for
+structured output or `profile ID` for the full source history.
+
+Run `python3 -m benchmarks.relationships --audio` on macOS with local Gemma,
+Samantha and Whisper for a synthetic four-encounter check. Omit `--audio`
+to use typed notes only.
+
 ## Try it
 
 Run from the repository root. Use synthetic notes while evaluating a model.

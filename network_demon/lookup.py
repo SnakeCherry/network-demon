@@ -61,6 +61,13 @@ def describe(db, key):
                 latest=person['history'][-1]['created'] if person['history'] else None)
 
 
+def unique_contact(db, name):
+    matches = store.matches(db, name.strip())
+    if len(matches) != 1:
+        raise ValueError("Need one exact name. Check person or contacts and use --contact ID")
+    return matches[0]
+
+
 def people(db, identity):
     if identity.isdecimal():
         keys = [int(identity)]

@@ -63,3 +63,18 @@ class Lookup(unittest.TestCase):
             self.assertEqual(self.ids('Who can help with accounting?'), [])
             self.assertEqual(self.ids('accounting'), [1])
             self.assertTrue(lookup.people(self.db, 'Tim')[0]['status'])
+
+    def test_voice_pause(self):
+        self.record('Met Sue at work. She likes jazz, we discussed sailing.', name='Sue', interest='jazz')
+        self.assertEqual(self.ids('Who likes jazz?'), [1])
+        self.assertFalse(self.ids('Who likes sailing?'))
+        self.assertIn('Discussed · sailing', lookup.render(lookup.people(self.db, 'Sue')))
+
+    def test_explicit_contact_name(self):
+        self.record('Maya Chen loves running.', name='Maya Chen')
+        self.assertEqual(lookup.unique_contact(self.db, 'maya chen'), 1)
+        with self.assertRaises(ValueError):
+            lookup.unique_contact(self.db, 'Maya')
+        self.record('Maya Chen enjoys golf.', name='Maya Chen')
+        with self.assertRaises(ValueError):
+            lookup.unique_contact(self.db, 'Maya Chen')
