@@ -73,7 +73,8 @@ def main():
         subprocess.run(["clang", "-fmodules-cache-path=" + tmp + "/cache",
                         "-framework", "Foundation", "-framework", "Metal",
                         Path(__file__).with_name("metal.m"), "-o", probe], check=True)
-        subprocess.run([probe], check=True)
+        if subprocess.run([probe]).returncode:
+            raise SystemExit("Metal command failed. Run in a Mac terminal with GPU access.")
     run = Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     for model in args.models:
         benchmark(args.server, model, run / model.stem, args.suite)
