@@ -265,25 +265,57 @@ def matches(db, name):
             if row["name"].casefold() == name.casefold()]
 
 
+def _encounter(row, person, corrections):
+    item = dict(row)
+    data = json.loads(item.pop("data"))
+    item["facts"] = {k: data[k] for k in ("employer", "former", "interest",
+                     "transition", "introduction") if data.get(k)}
+    if "observations" in data:
+        item["observations"] = data["observations"]
+    else:
+        item["observations"] = [dict(value, derived=True) for value in
+                                relationships.extract(item["body"], person["name"])]
+    item["corrections"] = corrections
+    for change in item["corrections"]:
+        identity.apply_change(item, change)
+    return item
+
+
+def network_profiles(db):
+    """Read a consistent projection without fetching images or running per-person SQL."""
+    db.execute("SAVEPOINT network_snapshot")
+    try:
+        people = {row["id"]: dict(row, history=[]) for row in db.execute(
+            "SELECT id,name,blocked FROM active_contacts ORDER BY id")}
+        holds = {row[0] for row in db.execute("SELECT contact FROM outreach_holds")}
+        holds.update(row[0] for row in db.execute("""
+            SELECT contact FROM notes JOIN tasks ON tasks.note=notes.id
+            WHERE kind='draft' AND state='paused' AND contact IS NOT NULL"""))
+        changes = {}
+        for row in db.execute("SELECT * FROM corrections ORDER BY id"):
+            changes.setdefault(row["note"], []).append(dict(row))
+        for row in db.execute("""SELECT id,created,body,data,contact FROM notes
+                JOIN reviews ON note=id WHERE state='accepted' ORDER BY id"""):
+            person = people[row["contact"]]
+            event = _encounter(row, person, changes.get(row["id"], []))
+            event.pop("contact")
+            person["history"].append(event)
+    finally:
+        db.execute("RELEASE network_snapshot")
+    for key, person in people.items():
+        person["held"] = None in holds or key in holds
+        person["relationship"] = relationships.timeline(person["history"])
+    return people
+
+
 def profile(db, key):
     person = dict(contact(db, key))
     history = []
     for row in db.execute("""SELECT id,created,body,data FROM notes JOIN reviews ON note=id
                              WHERE contact=? AND state='accepted' ORDER BY id""", (key,)):
-        item = dict(row)
-        data = json.loads(item.pop("data"))
-        item["facts"] = {k: data[k] for k in ("employer", "former", "interest",
-                         "transition", "introduction") if data.get(k)}
-        if "observations" in data:
-            item["observations"] = data["observations"]
-        else:
-            item["observations"] = [dict(value, derived=True) for value in
-                                    relationships.extract(item["body"], person["name"])]
-        item["corrections"] = [dict(change) for change in db.execute(
-            "SELECT * FROM corrections WHERE note=? ORDER BY id", (item["id"],))]
-        for change in item["corrections"]:
-            identity.apply_change(item, change)
-        history.append(item)
+        corrections = [dict(change) for change in db.execute(
+            "SELECT * FROM corrections WHERE note=? ORDER BY id", (row["id"],))]
+        history.append(_encounter(row, person, corrections))
     evidence = [dict(json.loads(row["data"]), image=row["id"]) for row in db.execute(
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
     return dict(person, history=history, images=evidence,
