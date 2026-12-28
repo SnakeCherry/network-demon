@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
@@ -137,6 +137,14 @@ def main():
     route.add_argument("--depth", type=int)
     route.add_argument("--order", choices=("count", "rarity"), default="count")
     commands.add_parser("telegram").add_argument("--once", action="store_true")
+    worker = commands.add_parser("process-inbox")
+    worker.add_argument("--watch", action="store_true")
+    worker.add_argument("--capture-only", action="store_true")
+    worker.add_argument("--projector", type=Path)
+    commands.add_parser("retry-inbox").add_argument("id", type=int)
+    dismiss_item = commands.add_parser("dismiss-inbox")
+    dismiss_item.add_argument("id", type=int)
+    dismiss_item.add_argument("--confirm-no-opt-out", action="store_true", required=True)
     args = parser.parse_args()
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
@@ -144,6 +152,12 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "process-inbox":
+            inbox.run(db, args)
+            return
+        if cmd in ("retry-inbox", "dismiss-inbox"):
+            inbox.decide(db, args.id, cmd == "retry-inbox")
+            return
         if cmd == "telegram":
             telegram.listen(db, args.once)
             return

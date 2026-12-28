@@ -169,7 +169,7 @@ def contact(db, key):
     return row
 
 
-def capture(db, body, selected=None):
+def capture(db, body, selected=None, *, inbox=None):
     if not body.strip():
         raise ValueError("Empty note")
     with db:
@@ -179,6 +179,13 @@ def capture(db, body, selected=None):
             contact(db, selected)
         key = db.execute("INSERT INTO notes(body,contact) VALUES (?,?)",
                          (body, selected)).lastrowid
+        if inbox is not None:
+            changed = db.execute("""UPDATE tg_inbox SET note=?,state='captured',error=NULL
+                             WHERE id=? AND note IS NULL AND state='queued'""", (key, inbox))
+            if not changed.rowcount:
+                raise ValueError("Inbox message already captured or unavailable")
+            db.execute("""UPDATE notes SET created=datetime(
+                         (SELECT sent FROM tg_inbox WHERE id=?),'unixepoch') WHERE id=?""", (inbox,key))
         _pause_drafts(db)
         return key
 

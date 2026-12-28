@@ -17,7 +17,7 @@ def read_image(path):
     return result.stdout.decode(), hashlib.sha256(raw).hexdigest()
 
 
-def stage(db, path, *, note=None, reading=None):
+def stage(db, path, *, note=None, reading=None, inbox=None):
     text, digest, description = reading if reading else (*read_image(path), '')
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if not lines and not description.strip():
@@ -44,8 +44,16 @@ def stage(db, path, *, note=None, reading=None):
                        reader='Qwen3.5-9B' if reading else 'OCR')
     matches = sorted({key for candidate in names or ([name] if name else [])
                       for key in store.candidates(db, candidate)})
+    if inbox is not None:
+        details.update(path=f'inbox/{inbox}', inbox=inbox, description=description,
+                       reader='Qwen3.5-9B' if reading else 'OCR')
     with db:
         key = db.execute('INSERT INTO images(data) VALUES (?)', (json.dumps(details),)).lastrowid
+        if inbox is not None:
+            changed = db.execute("""UPDATE tg_inbox SET image=?,state='review',error=NULL
+                                  WHERE id=? AND state='queued' AND image IS NULL""", (key,inbox))
+            if not changed.rowcount:
+                raise ValueError("Inbox image already extracted or unavailable")
     return dict(details, image=key, candidates=matches, ambiguous=len(matches) != 1)
 
 
