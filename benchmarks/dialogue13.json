@@ -1,0 +1,37 @@
+{
+ "people":[
+  ["Jo Hall","Oak","North","chess","machine learning",false],
+  ["Ben Moss","Oak","South","running","robotics",false],
+  ["Ada Lee","Oak","North","swimming","solar power",false],
+  ["Ben Vale","Elm","North","chess","robotics",false],
+  ["May Day","Oak","West","chess","robotics",true]
+ ],
+ "turns":[
+  ["Who do I know at Oak?",[1,2,3,5],"Oak"],
+  ["Which of those went to North?",[1,3],"North"],
+  ["Tell me about the second person",[3],"Ada Lee"],
+  ["What does she like?",[3],"swimming"],
+  ["And the first one?",[1],"Jo Hall"],
+  ["Where do they work?",[1],"Oak"],
+  ["Who likes chess?",[1,4,5],"chess"],
+  ["Which of them works at Elm?",[4],"Elm"],
+  ["What does he specialise in?",[4],"robotics"],
+  ["Who do I know at Oak?",[1,2,3,5],"Oak"],
+  ["Which of those can help with robotics?",[2],"robotics"],
+  ["Who do I know at Oak?",[1,2,3,5],"Oak"],
+  ["What does the third person like?",[3],"swimming"],
+  ["Where did the second one study?",[2],"South"],
+  ["Who do I know at Elm?",[4],"Elm"],
+  ["Tell me about the fourth person",[],""],
+  ["What does he like?",[],""],
+  ["Who do I know at Oak?",[1,2,3,5],"Oak"],
+  ["Which of those went to Nowhere?",[],""],
+  ["Tell me about the first one",[],""],
+  ["Who do I know at Oak?",[1,2,3,5],"Oak"],
+  ["Which of those like chess?",[1,5],"chess"],
+  ["What does she like?",[],""],
+  ["Tell me about Jo Hall",[1],"Jo Hall"],
+  ["What does Ben Vale like?",[4],"chess"],
+  ["Where do they work?",[4],"Elm"]
+ ]
+}
