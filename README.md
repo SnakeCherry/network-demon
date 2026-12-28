@@ -569,3 +569,27 @@ pending, linked to its source note, with text, description, reader and digest.
 Use the existing attach-image or reject-image review commands separately.
 Only your transcript enters the action interpreter. Model descriptions can
 be wrong. Check against the original image.
+
+## Optional Telegram intake
+
+Use a dedicated bot with no webhook or other poller. Configure
+ND_TELEGRAM_TOKEN and ND_TELEGRAM_OWNER (your positive numeric user ID)
+through your local secret manager or shell environment. Keep credentials
+out of files, CLI arguments and commits. Run `python3 -m network_demon telegram`
+for long polling, or add --once for one short poll. Run `inbox` to check
+local receipts. Output stays on the Mac. This client has no send function.
+
+The receiver accepts original owner messages from the matching private
+chat. It ignores forwarded, group, edited and bot messages. Use plain text,
+Ogg Opus voice notes, photos or PNG/JPEG documents under 20 MB. Commands
+beginning with a slash are skipped. Send an image as a Telegram reply to
+the voice note to associate the evidence. A caption is stored separately.
+The receiver checks signatures and declared size before queuing media.
+Repeated content from a new message is held for review. The local SQLite
+database includes original media and text. Protect the database and backups.
+
+Telegram is a cloud transport. It keeps uncollected updates for at most
+24 hours. Anything sent while the Mac is offline longer can be missed.
+Check inbox before relying on capture. A failed network download retries
+without advancing the cursor. Permanent failures require review.
+[Telegram update retention and offsets](https://core.telegram.org/bots/api#getting-updates)
