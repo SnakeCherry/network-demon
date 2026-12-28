@@ -511,3 +511,33 @@ The demo command uses fictional data. Search the sidebar, select nodes to
 inspect evidence and drag or zoom to explore. No network access is required.
 
 See the [network research and measurements](RESEARCH.md) for the graph ranking choices and limits.
+
+## One model at a time
+
+Use `note --staged` on macOS to transcribe, read attachments and interpret
+in sequence. Each stage waits for its child process to exit. Large-v3-turbo
+is selected when installed, otherwise the base model is used. The default
+attachment reader uses Apple Vision. For scene descriptions pass the Qwen
+projector and PNG or JPEG files. For example, from the repository root:
+
+```sh
+export ND_SERVER=/path/to/trusted/llama-server
+python3 -m network_demon note --staged --audio recap.m4a \
+  --image card.png --image screenshot.jpg --projector runs/qwen7-mmproj-F16.gguf
+```
+
+Use the installed llama-server on PATH or set ND_SERVER to a trusted build
+supporting offline mode and Unix sockets. See network_demon/intake.py for
+the expected local OpenWhispr model filenames. The optional
+[Qwen 3.5 9B projector](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/main/mmproj-F16.gguf)
+is stored locally outside version control. This workflow starts its own
+private workers. Stop any separately running models yourself if memory is
+limited. The sequence applies to one invocation and leaves other processes
+alone. Existing non-staged notes still use the configured loopback server.
+
+The transcript is captured before attachments. If extraction fails, review
+`notes` and `images` for saved work before retrying. Each image remains
+pending, linked to its source note, with text, description, reader and digest.
+Use the existing attach-image or reject-image review commands separately.
+Only your transcript enters the action interpreter. Model descriptions can
+be wrong. Check against the original image.
