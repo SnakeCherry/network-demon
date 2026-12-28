@@ -91,7 +91,9 @@ is mentioned. Without a reliable selection the hold covers all contacts.
 While paused, previews, introduction suggestions and reconnect prompts are
 hidden. This also applies to earlier unreviewed and rejected notes when
 opening an existing ledger. Reviewing a normal note releases only its own
-hold. Rejection alone leaves the hold in place.
+hold. Rejection alone leaves the hold in place. Once paused, a draft stays
+paused even if every hold is resolved. Opening a pre-interlock ledger for
+the first time also pauses any existing active drafts.
 
 Run `python3 -m network_demon holds` and read the original text. A null
 contact means all contacts. Use the real note and contact IDs below.
@@ -101,8 +103,16 @@ contact means all contacts. Use the real note and contact IDs below.
   blocks that contact and cancels active drafts without accepting other facts.
 * For a rejected or unprocessed note that you verified contains no opt-out,
   run `python3 -m network_demon dismiss-hold 3 --confirm-no-opt-out`.
-  This discards interpretation of that note and can resume local drafts.
-  Keep unresolved holds if unsure.
+  This discards interpretation of that note. Leave the hold in place if unsure.
+
+Use `python3 -m network_demon paused` to see paused tasks, then review
+`notes` through the latest note ID shown. Discard an unwanted task with
+`python3 -m network_demon discard-draft 2`. To resume only task 2 after
+reviewing through note 9, run
+`python3 -m network_demon resume-draft 2 --through-note 9 --confirm-no-opt-out`.
+This supersedes other drafts for that contact. Any new capture invalidates
+the stale decision. A blocked contact, unresolved hold or indirect request
+prevents resumption. This is local queue management and grants no send approval.
 
 To request a local draft, capture a separate direct instruction such as
 “Please draft a message to River Vale about the tour.” With a selected

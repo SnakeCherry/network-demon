@@ -13,6 +13,9 @@ from .intent import infer
 from .voice import transcribe
 
 VIEWS = {
+    "paused": """SELECT t.id,n.contact,c.name,n.body,(SELECT max(id) FROM notes) AS through_note
+                 FROM tasks t JOIN notes n ON n.id=t.note JOIN contacts c ON c.id=n.contact
+                 WHERE t.kind='draft' AND t.state='paused' ORDER BY t.id""",
     "holds": "SELECT outreach_holds.*,body FROM outreach_holds JOIN notes ON notes.id=outreach_holds.note",
     "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id
                 WHERE reviews.state='pending' ORDER BY notes.id""",
@@ -37,6 +40,11 @@ def main():
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
+    resume = commands.add_parser("resume-draft", help="Resume one paused local draft after review")
+    resume.add_argument("id", type=int)
+    resume.add_argument("--through-note", type=int, required=True)
+    resume.add_argument("--confirm-no-opt-out", action="store_true", required=True)
+    commands.add_parser("discard-draft").add_argument("id", type=int)
     block = commands.add_parser("resolve-stop", help="Apply a held note as an opt-out only")
     block.add_argument("id", type=int)
     block.add_argument("--contact", type=int, required=True)
@@ -66,6 +74,10 @@ def main():
         elif cmd in ("profile", "brief"):
             view = store.profile if cmd == "profile" else store.brief
             print(json.dumps(view(db, args.id), indent=2, ensure_ascii=False))
+        elif cmd == "resume-draft":
+            store.resume_draft(db, args.id, args.through_note)
+        elif cmd == "discard-draft":
+            store.discard_draft(db, args.id)
         elif cmd == "resolve-stop":
             store.resolve_stop(db, args.id, args.contact)
         elif cmd == "dismiss-hold":
