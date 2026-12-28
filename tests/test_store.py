@@ -33,3 +33,37 @@ class Ledger(unittest.TestCase):
             store.decide(self.db, key, True)
         store.decide(self.db, key, False)
         self.assertFalse(list(store.search(self.db, [])))
+
+    def test_profile_and_due_require_acceptance(self):
+        from datetime import date
+        key = self.note("James enjoys climbing. Remind me tomorrow.", name="James",
+                        interest="climbing", reminder="tomorrow", actions=["save","remind"])
+        self.assertFalse(list(store.due(self.db, date.max)))
+        person = store.decide(self.db, key, True)
+        self.assertIn("climbing", store.brief(self.db, person)["preview"])
+        self.assertFalse(list(store.due(self.db, date.today())))
+        task, = store.due(self.db, date.max)
+        store.finish(self.db, task["id"])
+        self.assertFalse(list(store.due(self.db, date.max)))
+        with self.assertRaises(ValueError):
+            store.finish(self.db, task["id"])
+
+    def test_duplicate_cannot_bypass_block(self):
+        person = store.decide(self.db, self.note("Don't email Ann", name="Ann"), True)
+        self.assertNotIn("preview", store.brief(self.db, person))
+        key = self.note("Draft for Ann", name="Ann", actions=["draft"])
+        with self.assertRaises(ValueError):
+            store.decide(self.db, key, True)
+
+    def test_reconnection_and_intro_sources(self):
+        key = self.note("James offered to introduce me to Sarah.", name="James")
+        person = store.decide(self.db, key, True)
+        self.assertFalse(list(store.reconnect(self.db, 90)))
+        item, = store.reconnect(self.db, 0)
+        self.assertEqual(item["topics"]["introduction"]["note"], key)
+        offer, = store.introductions(self.db)
+        self.assertEqual(offer["offer"]["name"], "Sarah")
+        self.assertEqual(offer["candidates"], [])
+        store.decide(self.db, self.note("Don't reach out", person), True)
+        self.assertFalse(list(store.reconnect(self.db, 0)))
+        self.assertFalse(list(store.introductions(self.db)))

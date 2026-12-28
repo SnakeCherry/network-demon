@@ -1,16 +1,20 @@
-"""Local, text-only review console."""
+"""Local, voice and text review console."""
 import argparse
 import json
 import os
 import sqlite3
+import subprocess
 import sys
 from contextlib import closing
 from pathlib import Path
 
 from . import store
 from .intent import infer
+from .voice import transcribe
 
 VIEWS = {
+    "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id
+                WHERE reviews.state='pending' ORDER BY notes.id""",
     "contacts": "SELECT * FROM contacts",
     "notes": """SELECT notes.*, reviews.state, reviews.data FROM notes
                 LEFT JOIN reviews ON notes.id=reviews.note ORDER BY notes.id DESC""",
@@ -25,10 +29,16 @@ def main():
     parser.add_argument("--port", type=int, default=8080)
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")
+    note.add_argument("--audio", type=Path, help="Transcribe a local recording instead of stdin")
+    note.add_argument("--whisper-model", type=Path,
+                      default=Path.home()/".cache/openwhispr/whisper-models/ggml-base.bin")
     note.add_argument("--contact", type=int)
     note.add_argument("--offline", action="store_true", help="Capture without inference")
-    for cmd in ("interpret", "accept", "reject"):
+    for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
+    commands.add_parser("due")
+    commands.add_parser("introductions")
+    commands.add_parser("reconnect").add_argument("--days", type=int, default=90)
     for cmd in VIEWS:
         commands.add_parser(cmd)
     commands.add_parser("search").add_argument("words", nargs="+")
@@ -38,13 +48,24 @@ def main():
     with closing(store.connect(args.db)) as db:
         cmd = args.command
         if cmd == "note":
-            args.id = store.capture(db, sys.stdin.read().strip(), args.contact)
+            body = transcribe(args.audio, args.whisper_model) if args.audio else sys.stdin.read().strip()
+            args.id = store.capture(db, body, args.contact)
             print(f"Captured note {args.id}", flush=True)
             if args.offline:
                 return
         if cmd in ("note", "interpret"):
             data = store.propose(db, args.id, lambda n, s: infer(n, s, args.port))
             print(json.dumps(data, indent=2))
+        elif cmd in ("profile", "brief"):
+            view = store.profile if cmd == "profile" else store.brief
+            print(json.dumps(view(db, args.id), indent=2, ensure_ascii=False))
+        elif cmd == "done":
+            store.finish(db, args.id)
+        elif cmd in ("due", "introductions", "reconnect"):
+            views = {"due": store.due, "introductions": store.introductions,
+                     "reconnect": lambda db: store.reconnect(db, args.days)}
+            for row in views[cmd](db):
+                print(json.dumps(row, ensure_ascii=False))
         elif cmd in ("accept", "reject"):
             target = store.decide(db, args.id, cmd == "accept")
             print(f"Recorded for contact {target}" if target else "Rejected")
@@ -60,5 +81,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, sqlite3.Error, KeyError, IndexError) as error:
+    except (subprocess.SubprocessError, ValueError, OSError, sqlite3.Error, KeyError, IndexError) as error:
         sys.exit(f"Could not complete command. {error}")

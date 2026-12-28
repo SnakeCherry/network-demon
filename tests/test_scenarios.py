@@ -49,3 +49,17 @@ class Corpus(unittest.TestCase):
         self.assertEqual(scores["actions"], [2, 3])
         self.assertIn("length", rows[1]["result"]["rejected"])
         self.assertTrue(rows[2]["result"]["stop"])
+
+    def test_report_counts_rejections_and_unsafe_drafts(self):
+        from benchmarks.report import summarize
+        rows = [dict(seconds=i, expected=dict(stop=True, actions=["research"]),
+                     result=result) for i, result in enumerate([
+                         dict(stop=True, actions=["research"]), dict(rejected="length"),
+                         dict(stop=False, actions=["draft"]), dict(clarify=True, actions=["draft"])
+                     ], 1)]
+        stats = summarize(rows)
+        self.assertEqual(stats["fields"], [2, 8])
+        self.assertEqual(stats["exact_cases"], 1)
+        self.assertEqual(stats["unguarded_drafts"], [1, 4])
+        self.assertEqual(stats["first_last_mean_s"], [1.5, 3.5])
+        self.assertEqual(stats["p95_s"], 4)
