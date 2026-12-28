@@ -16,18 +16,31 @@ _GENERIC = {"all", "everyone", "everybody", "someone", "anyone", "them", "him", 
 
 
 def direct_request(note, name, selected=None):
-    """Fail closed on surrounding narration, multiple instructions or a mismatched target."""
+    """Recognise an optional same-person preface, then one direct request."""
     text = note.strip().replace("’", "'").removesuffix(".").removesuffix("?").strip()
     if selected and name and selected.casefold() != name.casefold():
         return False
-    if not (selected or name) or _UNCERTAIN.search(text) or any(c in text for c in ".!?"):
+    target = (selected or name or "").casefold()
+    if not target or target in _GENERIC or _UNCERTAIN.search(target) or len(target.split()) > 4:
+        return False
+    if not all(part.replace("-", "").replace("'", "").isalpha() for part in target.split()):
+        return False
+
+    prefix = re.match(
+        r"^(?:please )?(?:save|research|investigate|look into) " + re.escape(target)
+        + r"(?: and (?:their|his|her) work at [\w-]+(?: [\w-]+){0,3}?)? and (?:then )?",
+        text, re.I)
+    if prefix:
+        # Do not let an arbitrary clause masquerade as an employer or subject.
+        preface = prefix[0].casefold().replace(" and ", " ").removesuffix("then ")
+        if _UNCERTAIN.search(preface):
+            return False
+        text = text[prefix.end():]
+    if _UNCERTAIN.search(text) or any(c in text for c in ".!?"):
         return False
     match = _REQUEST.fullmatch(text)
     if not match:
         return False
-    recipient = match["recipient"]
-    if not recipient:
-        return bool(selected)
-    target = (selected or name).casefold()
-    return (recipient.casefold() == target and target not in _GENERIC
-            and all(part.replace("-", "").replace("'", "").isalpha() for part in target.split()))
+    if match["recipient"]:
+        return match["recipient"].casefold() == target
+    return bool(selected or prefix)

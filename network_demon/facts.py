@@ -35,7 +35,7 @@ def attribute(note, data, reasons):
         before = context(note, note.index(value))
         if OTHER.search(before) or re.search(r"\bI (?:work|worked|enjoy|like|love)\b", before, re.I):
             data[field] = ""
-        elif field == "employer" and re.search(r"\b(?:hosted by|follows|interested in) $", before, re.I):
+        elif field == "employer" and re.search(r"\b(?:hosted by|follows|interested in|(?:his|her|their) work at) $", before, re.I):
             data[field] = ""
         elif field == "interest" and (not INTEREST.search(before) or UNCERTAIN.search(before)):
             data[field] = ""
