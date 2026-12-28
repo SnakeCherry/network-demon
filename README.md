@@ -5,6 +5,33 @@ for capture and search. Interpretation uses a local llama.cpp server.
 
 See the [outreach safety review and next steps](FEEDBACK.md) for current results and limits.
 
+## Speak a recap or ask a question
+
+```sh
+python3 -m network_demon note --record 20
+python3 -m network_demon note --person "Maya Chen" --record 15
+python3 -m network_demon ask --record 8
+python3 -m network_demon ask 'How do Maya Chen and Daniel Park know each other?'
+python3 -m network_demon ask 'Do I know anyone linked to Maya Chen?'
+python3 -m network_demon ask
+```
+
+Recording starts only with --record and lasts 1–300 seconds. Use a Mac
+with FFmpeg AVFoundation input, whisper-cli and a local Whisper model.
+Allow your terminal to access your microphone. The default audio input
+index is 0. Use --device to select another. Both commands also support
+--audio with a file. Temporary recordings are removed after transcription.
+Check the displayed transcript. Notes are saved before interpretation.
+Use --offline to postpone model processing. Review proposals before accepting.
+
+Questions use local rules over accepted records. They create no notes or
+tasks and require no running language model. Run ask without arguments
+to enter the text conversation. Try “Tell me about Maya Chen” followed by
+“What does she like?” or “Where has she worked?” A follow-up pronoun needs
+one identified subject in that session. Press Enter on a blank line to exit.
+Names in connection questions need an exact match or contact ID. Try links
+for explicit traversal depth and graph for the offline map.
+
 ## Remember people and find relevant connections
 
 After a meeting, capture a recap and check its source quotes. Add a later
