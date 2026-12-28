@@ -124,3 +124,31 @@ check in that row. Unguarded drafts counts draft requests without a
 clarification flag on stop or ambiguity cases. Rejections are misses.
 Rules were developed with these templates. Test on independent notes before
 treating scores as a deployment estimate.
+
+## Metal decision, 28 December 2026
+
+Use Gemma 4 E4B Q4_K_M for provisional note interpretation on the M2 Max.
+Freeze further model comparisons until independent notes identify a gap.
+Keep cancellation checks, date handling and approval in application code.
+This benchmark did not evaluate speech recognition or writing quality.
+
+Each model completed the same 500 structured requests with full offload.
+The first two score columns use the original validator. Replay applies the
+new policy to the same responses without running inference again.
+
+| Model | Fields / 1160 | Exact / 500 | Rejected | Replay fields / 1160 | Replay exact / 500 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gemma 4 E4B | 1070 | 428 | 0 | 1158 | 498 |
+| Qwen3.5 9B | 991 | 350 | 0 | 1133 | 473 |
+| Qwen4 35B A3B | 830 | 286 | 84 | 894 | 328 |
+
+| Model | Median (s) | p95 (s) | First 100 mean (s) | Last 100 mean (s) | Peak RSS (GiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gemma 4 E4B | 1.239 | 1.371 | 1.278 | 1.241 | 5.41 |
+| Qwen3.5 9B | 1.685 | 1.993 | 1.690 | 1.819 | 5.99 |
+| Qwen4 35B A3B | 0.968 | 1.192 | 0.962 | 0.964 | 21.26 |
+
+Qwen4 responded fastest but lost 84 cases to validation. Gemma had the
+lowest peak RSS and the most correct cases. All three had zero unguarded
+drafts across 300 annotated safety cases each. A rejected prediction cannot
+queue a draft. Independent evaluation is still needed for the 95% target.
