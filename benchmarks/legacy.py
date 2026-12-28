@@ -39,7 +39,7 @@ def run(url,out):
   w=csv.writer(f);w.writerow(['test','example','expected','observed','correct','seconds'])
   for task in ['labels','fresh','extract','bench','optout']:
    source={'extract':['extract'],'fresh':['unseen'],'optout':['cases','unseen']}.get(task,['cases'])
-   examples=[l.strip().split('|') for name in source for l in Path(name).read_text().splitlines()]
+   examples=[l.strip().split('|') for name in source for l in Path(__file__).with_name(name).read_text().splitlines()]
    if task!='extract':random.Random(23).shuffle(examples)
    rows=[]
    for *g,x in examples:
