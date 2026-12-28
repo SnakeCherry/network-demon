@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, enrichment, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, mobile, enrichment, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
@@ -156,6 +156,8 @@ def main():
     public.add_argument("contact", type=int)
     public.add_argument("--wikidata", required=True)
     public.add_argument("--confirm-identity", required=True, action="store_true")
+    for name in ("mobile-export", "mobile-import"):
+        commands.add_parser(name).add_argument("path", type=Path)
     args = parser.parse_args()
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
@@ -163,6 +165,12 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "mobile-export":
+            mobile.export(db, args.path)
+            return
+        if cmd == "mobile-import":
+            print(json.dumps(mobile.receive(db, args.path)))
+            return
         if cmd == "claims":
             for row in db.execute("SELECT * FROM claims WHERE ? IS NULL OR contact=? ORDER BY id",
                                   (args.contact, args.contact)):

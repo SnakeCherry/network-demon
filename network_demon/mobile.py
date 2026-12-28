@@ -1,0 +1,78 @@
+"""Private file exchange. No network listener or automatic profile changes."""
+import base64
+import hashlib
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+
+from . import lookup, store
+
+
+def snapshot(db):
+    people = []
+    for person in store.network_profiles(db).values():
+        entries = [dict(kind=e['kind'], value=e['value'], date=e['created'][:10],
+                        ref=lookup.citation(e)) for e in lookup.evidence(person)
+                   if e['kind'] not in ('email', 'phone', 'website')]
+        people.append(dict(id=person['id'], name=person['name'], entries=entries,
+                           restricted=bool(person['blocked'] or person['held'])))
+    return dict(format='nd-profiles-1', created=datetime.now(timezone.utc).isoformat(), people=people)
+
+
+def export(db, path):
+    data = json.dumps(snapshot(db)).encode()
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'wb') as file:
+        file.write(data)
+
+
+def decode(item):
+    if not isinstance(item, dict) or set(item) != {'id','sent','kind','data'}:
+        raise ValueError('Invalid mobile record')
+    key, sent, kind, data = (item[k] for k in ('id','sent','kind','data'))
+    if not isinstance(key, str) or not re.fullmatch(
+            r'[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}', key):
+        raise ValueError('Invalid capture ID')
+    if type(sent) is not int or not 1 <= sent <= time.time()+86400 or not isinstance(data, str):
+        raise ValueError('Check capture time and content')
+    if kind == 'text' and data.strip() and len(data) <= 10000:
+        return key, sent, kind, data, None
+    if kind in ('voice','image'):
+        raw = base64.b64decode(data, validate=True)
+        valid = (raw.startswith((b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff')) if kind == 'image'
+                 else raw.startswith((b'OggS', b'\x1aE\xdf\xa3', b'RIFF', b'ID3', b'\xff\xfb'))
+                 or raw[4:8] == b'ftyp')
+        if valid and len(raw) <= 15_000_000:
+            return key, sent, kind, None, raw
+    raise ValueError('Invalid or oversized mobile capture')
+
+
+def receive(db, path):
+    with path.open('rb') as file:
+        raw = file.read(32_000_001)
+    if len(raw) > 32_000_000:
+        raise ValueError('Import a smaller batch')
+    batch = json.loads(raw)
+    if (not isinstance(batch, dict) or batch.get('format') != 'nd-outbox-1'
+            or not isinstance(batch.get('items'), list) or not 1 <= len(batch['items']) <= 500):
+        raise ValueError('Expected a mobile outbox')
+    added = 0
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute("""CREATE TABLE IF NOT EXISTS mobile_receipts(
+            uuid TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, inbox INTEGER UNIQUE REFERENCES tg_inbox)""")
+        for item in batch['items']:
+            key, sent, kind, body, payload = decode(item)
+            fingerprint = hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest()
+            old = db.execute('SELECT fingerprint FROM mobile_receipts WHERE uuid=?', (key,)).fetchone()
+            if old:
+                if old[0] != fingerprint:
+                    raise ValueError('Conflicting mobile capture ID')
+                continue
+            digest = hashlib.sha256(payload).hexdigest() if payload else None
+            row = db.execute("""INSERT INTO tg_inbox(bot,kind,sent,body,payload,digest,state)
+                                VALUES (0,?,?,?,?,?,'queued')""", (kind,sent,body,payload,digest))
+            db.execute('INSERT INTO mobile_receipts VALUES (?,?,?)', (key,fingerprint,row.lastrowid))
+            added += 1
+    return dict(queued=added, repeated=len(batch['items'])-added)
