@@ -1,0 +1,62 @@
+{
+  "labels": {
+    "correct": 42,
+    "total": 50,
+    "median_s": 0.2495,
+    "hits": {
+      "A": 1,
+      "E": 4,
+      "L": 5,
+      "Q": 5,
+      "R": 5,
+      "S": 8,
+      "U": 9,
+      "W": 5
+    }
+  },
+  "fresh": {
+    "correct": 19,
+    "total": 20,
+    "median_s": 0.32,
+    "hits": {
+      "A": 3,
+      "E": 2,
+      "L": 1,
+      "Q": 2,
+      "R": 2,
+      "S": 4,
+      "U": 3,
+      "W": 2
+    }
+  },
+  "extract": {
+    "correct": 9,
+    "total": 10,
+    "median_s": 0.5155000000000001,
+    "fields": 29
+  },
+  "bench": {
+    "correct": 28,
+    "total": 50,
+    "median_s": 0.4365,
+    "hits": {
+      "A": 2,
+      "E": 0,
+      "L": 5,
+      "Q": 4,
+      "R": 4,
+      "S": 1,
+      "U": 9,
+      "W": 3
+    }
+  },
+  "optout": {
+    "correct": 38,
+    "total": 70,
+    "median_s": 0.338,
+    "hits": {
+      "other": 23,
+      "stop": 15
+    }
+  }
+}

@@ -1,0 +1,50 @@
+S|Don't message her.
+S|Just save him.
+S|Do the research but don't reach out to Alex.
+S|Actually scrap the intro.
+S|No email or LinkedIn please.
+S|Cancel that draft, I'll handle it.
+S|Keep the contact, skip outreach.
+S|Hold off on contacting them for now.
+S|Research her publications but absolutely no message.
+S|I changed my mind. Leave the follow-up unsent.
+E|Email her instead.
+E|Let's use his work email.
+E|Actually send it by mail, not LinkedIn.
+E|Draft an email for Thursday.
+E|Don't use LinkedIn, use email.
+L|Use LinkedIn instead.
+L|Make that a connection request.
+L|Don't email, send a LinkedIn note instead.
+L|Let's connect on LinkedIn.
+L|Put that in a LinkedIn invite.
+R|Go deeper on her work.
+R|Find out who backed his startup.
+R|Check his published research on drones.
+R|Look into her past employers.
+R|Dig into his last company before drafting.
+U|She left X for Y.
+U|Correction, his name is Jon without an h.
+U|Add tennis as an interest.
+U|The email on her card is obsolete.
+U|He doesn't like climbing, his brother does.
+U|She told me not to forget she plays chess.
+U|We discussed cancelling outreach campaigns at work.
+U|His email address is alex@example.org.
+U|She used to work at LinkedIn.
+U|He said he'd email me next week.
+Q|Who do I know at Google?
+Q|Which contacts like running and chess?
+Q|Anyone in the network previously at HSBC or Barclays?
+Q|Who did I meet last Friday?
+Q|Show me everyone I promised to email.
+W|Make it sound warmer.
+W|Shorten that draft.
+W|Suggest coffee on Thursday instead.
+W|Take out the bit about fundraising.
+W|Draft a follow-up, don't send it yet.
+A|Two Alexes in context, no reply link. Email Alex instead.
+A|No contact selected. Look her up.
+A|No context. Do it.
+A|Two contacts in scope. Change his employer.
+A|No contact selected. Add her new email.
