@@ -1,0 +1,8 @@
+__pycache__/
+*.gguf*
+.env*
+*.sqlite*
+*.db*
+.venv/
+runs/
+.DS_Store
