@@ -48,7 +48,8 @@ def measure(db, fn, repeats=25):
 
 
 def main():
-    for size in (25, 150, 500):
+    import sys
+    for size in (list(map(int, sys.argv[1:])) or [10, 25, 40]):
         with closing(store.connect(':memory:')) as db:
             fill(db, size)
             for label, fn in [('graph', lambda: graph.build(db)),
