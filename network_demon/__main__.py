@@ -8,9 +8,9 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, identity as identities
 from .intent import infer
-from .voice import transcribe
+from .voice import transcribe, record
 
 VIEWS = {
     "images": "SELECT * FROM images",
@@ -28,15 +28,33 @@ VIEWS = {
 }
 
 
+def speech(args):
+    if args.record is not None:
+        print(f"Recording requested for {args.record} seconds on input {args.device}", file=sys.stderr, flush=True)
+        body = record(args.record, args.whisper_model, args.device)
+    elif args.audio:
+        body = transcribe(args.audio, args.whisper_model)
+    else:
+        return None
+    print("Transcript · " + json.dumps(body, ensure_ascii=False), file=sys.stderr)
+    return body
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=Path.home()/".network-demon"/"notes.sqlite3")
     parser.add_argument("--port", type=int, default=8080)
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")
-    note.add_argument("--audio", type=Path, help="Transcribe a local recording instead of stdin")
-    note.add_argument("--whisper-model", type=Path,
-                      default=Path.home()/".cache/openwhispr/whisper-models/ggml-base.bin")
+    ask = commands.add_parser("ask", help="Ask about people or connections")
+    ask.add_argument("words", nargs="*")
+    for action in (ask, note):
+        source = action.add_mutually_exclusive_group()
+        source.add_argument("--audio", type=Path)
+        source.add_argument("--record", type=int, metavar="SECONDS")
+        action.add_argument("--device", type=int, default=0)
+        action.add_argument("--whisper-model", type=Path,
+                            default=Path.home()/".cache/openwhispr/whisper-models/ggml-base.bin")
     identity = note.add_mutually_exclusive_group()
     identity.add_argument("--contact", type=int)
     identity.add_argument("--person", help="Exact name of one existing contact")
@@ -113,6 +131,28 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "ask":
+            if args.words and (args.audio or args.record is not None):
+                raise ValueError("Choose text or speech")
+            question = speech(args)
+            if question is not None or args.words:
+                print(conversation.answer(db, question if question is not None else " ".join(args.words))[0])
+                return
+            previous = None
+            while True:
+                try:
+                    question = input("Ask › ")
+                except EOFError:
+                    break
+                if question.strip().casefold() in ("exit", "quit", ""):
+                    break
+                try:
+                    result, previous = conversation.answer(db, question, previous)
+                    print(result)
+                except ValueError as error:
+                    previous = None
+                    print(error)
+            return
         if cmd == "graph":
             data = graph.build(db)
             if args.html:
@@ -164,7 +204,9 @@ def main():
         if cmd == "note":
             if args.person is not None:
                 args.contact = lookup.unique_contact(db, args.person)
-            body = transcribe(args.audio, args.whisper_model) if args.audio else sys.stdin.read().strip()
+            body = speech(args)
+            if body is None:
+                body = sys.stdin.read().strip()
             args.id = store.capture(db, body, args.contact)
             print(f"Captured note {args.id}", flush=True)
             if args.offline:
