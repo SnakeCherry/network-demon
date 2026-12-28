@@ -1,6 +1,6 @@
 # Batch 11 · Private contact review
 
-## Try the workflow without updating your database
+## Review and resume without updating live contacts
 
 From the CLI project directory, substitute your export paths. Any subset of
 the four [Batch 10 sources](BATCH10.md) works.
@@ -8,8 +8,20 @@ the four [Batch 10 sources](BATCH10.md) works.
     python3 -m network_demon import-contacts --trial --apple /path/to/apple.vcf --samsung /path/to/phone.vcf
 
 Open the printed loopback URL in a private browser window on the Mac.
-Keep the URL private. Stop the server with Control-C. Trial mode always uses
-a fresh in-memory database, ignores --db and discards decisions on exit.
+Keep the URL private. Stop the server with Control-C. Each confirmed decision is saved immediately.
+Open the same queue later without selecting any files.
+
+    python3 -m network_demon review-contacts --trial
+
+Rerunning the original import command also resumes the queue. Previously
+linked, created and skipped records stay resolved. Accepted and rejected facts
+keep their decisions. Unresolved cards, different sources and changed facts
+may need attention. Decisions from older, closed in-memory trials cannot be recovered.
+
+The default saved review is `~/.network-demon/notes.sqlite3.review.sqlite3`.
+If you use --db, the review file sits beside that database with the suffix
+.review.sqlite3. Use the same --db path each time. This file contains private
+contacts and photos. Protect it and include it in your backups.
 
 * **Identities** compares original and cleaned names, numbers, proposed school
   tags and photos. Link to an existing ID, create a separate profile or skip.
@@ -19,8 +31,14 @@ a fresh in-memory database, ignores --db and discards decisions on exit.
 * **Photos & contacts** searches profiles and shows local photos.
   The viewer loads up to 25 records at once.
 
-For a persistent import, back up the database, run the same command without
---trial for a preview against existing contacts, then add --apply to save.
+Trial and live queues are separate. Switching to --apply against another
+database does not transfer decisions. To use your reviewed database directly,
+pass its path to ordinary commands without --trial. For example,
+
+    python3 -m network_demon --db ~/.network-demon/notes.sqlite3.review.sqlite3 contacts
+
+For a direct live import, back up the live database, preview without --trial,
+then add --apply to save.
 Run `python3 -m network_demon review-contacts` to review persistent decisions.
 Use one reviewer at a time. The web interface rejects stale queue versions.
 Nothing here sends messages or contacts an external service.
@@ -87,6 +105,6 @@ It verifies source hashes, preview rollback, replay after restart, image
 hashes, graph stability, mobile profile totals, database integrity and
 absence of invented meetings or tasks. Keep the resulting counts private.
 The browser check uses the [Batch 9 driver](BATCH9.md) with fictional records.
-It exercises trial mode, photo display, linking, fact acceptance, reload and
+It exercises saved trials, restart and reread, photo display, linking, fact acceptance, reload and
 rejection of requests missing the expected origin. No real identity decisions
 are implied by these checks.
