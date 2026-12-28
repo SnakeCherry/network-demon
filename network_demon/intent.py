@@ -56,12 +56,15 @@ def read_prediction(response):
         raise InvalidResponse("Invalid model response") from error
 
 
-def infer(note, selected=None, port=8080):
-    payload = dict(messages=messages(note, selected), temperature=0, seed=42,
+def payload(note, selected=None):
+    return dict(messages=messages(note, selected), temperature=0, seed=42,
                    chat_template_kwargs={"enable_thinking": False},
                    max_tokens=384, response_format={"type": "json_object", "schema": SCHEMA})
+
+
+def infer(note, selected=None, port=8080):
     request = Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",
-                      json.dumps(payload).encode(), {"Content-Type": "application/json"})
+                      json.dumps(payload(note, selected)).encode(), {"Content-Type": "application/json"})
     with build_opener(ProxyHandler({}), LocalOnly()).open(request, timeout=120) as response:
         return read_prediction(response)
 
