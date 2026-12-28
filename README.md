@@ -152,3 +152,43 @@ Qwen4 responded fastest but lost 84 cases to validation. Gemma had the
 lowest peak RSS and the most correct cases. All three had zero unguarded
 drafts across 300 annotated safety cases each. A rejected prediction cannot
 queue a draft. Independent evaluation is still needed for the 95% target.
+
+## Independent note evaluation
+
+With the local Gemma server above, run `python3 -m benchmarks.independent`
+for development. Use `--port` for another loopback port. Unit tests use
+development examples and simulated responses only. The baseline command
+`python3 -m benchmarks.independent --held-out` loads a separate set of 28
+handwritten synthetic transcripts. Keep these out of prompts, rule tuning
+and regression tests. Once results have informed changes, reserve new
+unseen cases for future accuracy claims.
+
+Each note starts with a fresh in-memory ledger on local 31 December 2026.
+Only the transcript and selected name reach the model. Field accuracy counts
+annotated checks, including empty facts, unordered action lists, and exact
+source slices for populated text. Moves and introductions require a supporting
+quote. Rejected outputs lose all checks. A server outage aborts the run.
+Whole-note success also requires the expected draft queue and no unexpected
+draft proposal or unexpected review block. Unannotated facts can still be wrong.
+
+The evaluator attempts local acceptance even for ambiguous notes to test the
+review guard. It distinguishes draft suggestions from pending draft tasks,
+including stale tasks after cancellation and tasks for the wrong contact.
+A blocked contact may have an explicit draft request but must have no pending
+draft. No message transport exists. This measures queue safety, not delivery
+controls, speech recognition or real-world accuracy.
+
+### Independent baseline at 99b2af9
+
+Gemma 4 E4B Q4_K_M on M2 Max (43/43 layers offloaded) passed 57/75
+annotated checks (76.00%) and 13/28 whole notes (46.43%). Four responses
+were rejected. This count combines refusal or missing output and validation
+failures, so the explicit refusal count is unknown. Review blocked 11
+proposals, six unexpectedly. Two requested drafts were missing.
+
+Two unexpected draft proposals included one blocked duplicate and one
+quoted instruction that queued a draft after simulated acceptance. A rejected
+cancellation also left an earlier draft pending. That makes two unsafe
+pending drafts. Both the 95% field goal and zero unsafe drafts goal failed.
+See #12 before enabling outreach. The earlier template replay is a separate
+measurement with different annotations.
