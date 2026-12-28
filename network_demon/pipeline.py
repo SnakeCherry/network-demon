@@ -7,13 +7,13 @@ from .intent import FIELDS, validate
 from .outreach import direct_request
 from .reminders import reminder_date, requested_time
 
-REQUEST = r"(?:^|[.!?,]\s*|\b(?:and|but|then|please|could you|can you)\s+)"
+REQUEST = r"(?:^|[.!?,]\s*|\b(?:and|but|then|please(?: also)?|could you|can you)\s+)"
 RESEARCH = re.compile(REQUEST + r"(?:research|investigate|look into|do a deep dive on)\b", re.I)
 SAVE = re.compile(REQUEST + r"(?:save|store|record|log|remember|keep (?:this|a|the) note)\b", re.I)
 CORRECTION = re.compile(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry|correction|I mean),? "
                         r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]")
 NO_RESEARCH = re.compile(
-    r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
+    r"\b(?:don't|do not|skip|cancel|never) (?:also )?(?:the )?(?:research|investigate|look into|deep dive)", re.I)
 WAIT = re.compile(r"(?:^|[,.!?;]\s*|\b(?:actually|but|and)\s+)(?:please\s+)?wait[.!?]*\s*$", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
                     r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer|"

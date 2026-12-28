@@ -20,7 +20,7 @@ INTRO = re.compile(
 OTHER = re.compile(r"\b(?:sister|brother|partner|wife|husband|dad|mom|mum|mother|father|"
                    r"daughter|son|child|cousin|colleague|friend|manager|sibling|roommate|spouse)\b", re.I)
 UNCERTAIN = re.compile(r"\b(?:might|could|maybe|not|never|if|denied|declined|\w+n't)\b", re.I)
-INTEREST = re.compile(r"\b(?:enjoys?|likes?|loves?|interest in|interested in|passionate about|"
+INTEREST = re.compile(r"\b(?:enjoys?|likes?|loves?|prefers?|interest in|interested in|passionate about|"
                       r"keen on|into|hobby is)\s+(?:\w+\s+){0,3}$", re.I)
 TOPIC = re.compile(r"\b(?:about|discussed|debated|regarding|on the topic of)\s+(?:[\w'’-]+\s+){0,3}$", re.I)
 
@@ -35,7 +35,7 @@ def attribute(note, data, reasons):
         if not value:
             continue
         before = context(note, note.index(value))
-        if OTHER.search(before) or re.search(r"\bI (?:work|worked|enjoy|like|love)\b", before, re.I):
+        if OTHER.search(before) or re.search(r"\bI (?:work|worked|enjoy|like|love|prefer)\b", before, re.I):
             data[field] = ""
         elif field == "employer" and re.search(r"\b(?:hosted by|follows|interested in|(?:his|her|their) work at) $", before, re.I):
             data[field] = ""

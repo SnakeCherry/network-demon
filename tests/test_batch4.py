@@ -40,3 +40,15 @@ class Attribution(unittest.TestCase):
         self.assertFalse(store.contact(db, 1)['blocked'])
         self.assertTrue(store.held(db, 1))
         self.assertFalse(interpret('The trains rarely wait.', proposal(), 'Pio')['stop'])
+
+    def test_preference_and_speaker(self):
+        raw = proposal(name='Nell', interest='jazz')
+        self.assertEqual(interpret('Nell prefers jazz.', raw)['interest'], 'jazz')
+        self.assertFalse(interpret('Nell likes art. I prefer jazz.', raw)['interest'])
+
+    def test_polite_second_request(self):
+        raw = proposal(actions=['remind'], reminder='today')
+        data = interpret('Remind me today. Please also investigate the event.', raw, 'Sam')
+        self.assertCountEqual(data['actions'], ['remind', 'research'])
+        data = interpret('Remind me today. Please do not also research it.', raw, 'Sam')
+        self.assertNotIn('research', data['actions'])
