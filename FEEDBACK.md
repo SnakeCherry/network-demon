@@ -1,5 +1,7 @@
 # Network-Demon Batch 4 evaluation
 
+[Batch 11 · Visual contact review](BATCH11.md) covers temporary trials, private school tags, numbers, photos and note suggestions.
+
 [Batch 10 · Import LinkedIn, Apple, Google and Samsung contacts](BATCH10.md) includes preview, identity review and graph instructions.
 
 [Batch 9 mobile setup and benchmarks](BATCH9.md) cover offline questions, audio and image capture, and private file transfer.

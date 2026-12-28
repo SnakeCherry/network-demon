@@ -1,0 +1,112 @@
+"""Local-only contact review. Keep personal evidence out of logs and static files."""
+from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+from pathlib import Path
+import secrets
+
+from . import enrichment, importer
+
+
+def snapshot(db):
+    receipts, people = {}, {}
+    for row in db.execute("""SELECT r.id,r.contact,l.digest FROM import_photo_links l
+            JOIN contact_imports r ON r.id=l.receipt WHERE r.state!='skipped'"""):
+        receipts.setdefault(row['id'],[]).append(row['digest'])
+        if row['contact']:
+            people.setdefault(row['contact'],set()).add(row['digest'])
+    pending = list(importer.pending(db))
+    for item in pending:
+        item['photos'] = receipts.get(item['id'],[])
+        for person in item['candidates']:
+            person['photos'] = sorted(people.get(person['id'],[]))
+    contacts = [dict(row,photos=sorted(people.get(row['id'],[]))) for row in
+                db.execute('SELECT id,name FROM active_contacts ORDER BY name COLLATE NOCASE')]
+    claims = [dict(r,differences=enrichment.conflicts(db,r)) for r in db.execute("""
+            SELECT c.*,a.name FROM claims c JOIN active_contacts a ON c.contact=a.id
+            WHERE c.state='pending' AND c.source LIKE 'import:%' ORDER BY c.id""")]
+    data = dict(pending=pending,contacts=contacts,claims=claims)
+    data['version'] = sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
+    return data
+
+
+def decide(db, request):
+    if request.get('version') != snapshot(db)['version']:
+        raise ValueError('The queue changed. Reload and check the evidence again.')
+    action, key = request.get('action'),request.get('id')
+    target = request.get('contact')
+    if type(key) is not int or (target is not None and type(target) is not int):
+        raise ValueError('Invalid decision')
+    if action in ('new','skip','link'):
+        if (action=='link') != (target is not None):
+            raise ValueError('Check the selected contact')
+        importer.resolve(db,key,target,action=='skip')
+    elif action in ('accept','reject') and db.execute(
+            "SELECT 1 FROM claims WHERE id=? AND source LIKE 'import:%'",(key,)).fetchone():
+        enrichment.review(db,key,action,contact=target,confirm=request.get('confirm') is True)
+    else:
+        raise ValueError('Unknown decision')
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def reply(self, data, mime='application/json', status=200):
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self):
+        return self.headers.get('Host')==self.server.address and self.path.startswith(self.server.prefix)
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.reply(b'',status=404)
+        route = self.path[len(self.server.prefix):]
+        if route in ('','review.js'):
+            file = Path(__file__).with_name('review.js' if route else 'review.html')
+            return self.reply(file.read_bytes(), 'text/javascript' if route else 'text/html; charset=utf-8')
+        if route=='data':
+            return self.reply(json.dumps(dict(snapshot(self.server.db),trial=self.server.trial)).encode())
+        if route.startswith('image/'):
+            row = self.server.db.execute('SELECT payload FROM import_photos WHERE digest=?',(route[6:],)).fetchone()
+            if row:
+                return self.reply(row[0],'image/png' if row[0].startswith(b'\x89PNG') else 'image/jpeg')
+        return self.reply(b'',status=404)
+
+    def do_POST(self):
+        if (not self.allowed() or self.path!=self.server.prefix+'decision'
+                or self.headers.get('Origin')!='http://'+self.server.address
+                or self.headers.get('Content-Type')!='application/json'):
+            return self.reply(b'',status=403)
+        try:
+            size = int(self.headers.get('Content-Length','0'))
+            if not 0<size<=2048:
+                raise ValueError('Invalid request size')
+            request = json.loads(self.rfile.read(size))
+            if not isinstance(request,dict):
+                raise ValueError('Expected a decision')
+            decide(self.server.db,request)
+        except ValueError as exc:
+            return self.reply(json.dumps(dict(error=str(exc))).encode(),status=409)
+        return self.reply(b'{}')
+
+
+def serve(db,trial=False):
+    with HTTPServer(('127.0.0.1',0),Handler) as server:
+        server.db = db
+        server.trial = trial
+        server.prefix = '/'+secrets.token_urlsafe(24)+'/'
+        server.address = '127.0.0.1:'+str(server.server_port)
+        print('http://'+server.address+server.prefix,flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
