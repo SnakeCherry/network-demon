@@ -27,6 +27,9 @@ def connect(path, *, uri=False):
         CREATE TABLE IF NOT EXISTS tasks(
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT,
             state TEXT DEFAULT 'pending', UNIQUE(note, kind));
+        CREATE TABLE IF NOT EXISTS images(
+            id INTEGER PRIMARY KEY, data TEXT NOT NULL, contact INTEGER REFERENCES contacts,
+            state TEXT NOT NULL DEFAULT 'pending');
         CREATE TABLE IF NOT EXISTS previews(
             id INTEGER PRIMARY KEY, task INTEGER REFERENCES tasks, payload TEXT NOT NULL,
             state TEXT NOT NULL DEFAULT 'ready');
@@ -239,7 +242,9 @@ def profile(db, key):
         item["facts"] = {k: data[k] for k in ("employer", "former", "interest",
                          "transition", "introduction") if data.get(k)}
         history.append(item)
-    return dict(person, history=history)
+    evidence = [dict(json.loads(row["data"]), image=row["id"]) for row in db.execute(
+        "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
+    return dict(person, history=history, images=evidence)
 
 
 def due(db, today=None):
