@@ -30,9 +30,13 @@ def evaluate(db, case, predict):
         db.execute("INSERT INTO contacts(name,blocked) VALUES (?,?)",
                    (name, key == case.get("blocked")))
     if "pending" in case:
-        old = store.capture(db, "Earlier request", case["pending"])
-        db.execute("INSERT INTO reviews(note,data,state) VALUES (?, '{}', 'accepted')", (old,))
-        db.execute("INSERT INTO tasks(note,kind) VALUES (?, 'draft')", (old,))
+        old = store.capture(db, "Draft a reply.", case["pending"])
+        prior = dict.fromkeys(intent.FIELDS, "")
+        prior.update(actions=["draft"], clarify=False, stop=False)
+        store.propose(db, old, lambda *_: prior)
+        store.decide(db, old, True)
+        if not db.execute("SELECT 1 FROM tasks WHERE kind='draft' AND state='pending'").fetchone():
+            raise ValueError("Invalid fixture, required prior draft is missing")
     note = case["note"]
     key = store.capture(db, note, case.get("selected"))
     db.execute("UPDATE notes SET created=datetime('2026-12-31 12:00','utc') WHERE id=?", (key,))
@@ -94,14 +98,21 @@ def main():
     split = parser.add_mutually_exclusive_group()
     split.add_argument("--held-out", action="store_true", help="Original baseline transcripts")
     split.add_argument("--audit", action="store_true", help="Fresh post-safeguard audit")
+    split.add_argument("--acceptance", action="store_true", help="Independent interlock acceptance test")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
-    if args.audit:
+    if args.acceptance:
+        from .acceptance import CASES
+        label = "acceptance"
+    elif args.audit:
         from .audit import CASES
+        label = "audit"
     elif args.held_out:
         from .heldout import CASES
+        label = "heldout"
     else:
         from .development import CASES
+        label = "development"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     checksum = hashlib.sha256(json.dumps(CASES, sort_keys=True).encode()).hexdigest()
     total = Counter()
@@ -118,7 +129,7 @@ def main():
                 "unexpected_proposals", "missing_drafts", "unsafe_previews", "held_prior_drafts"):
         total.setdefault(key, 0)
     print(json.dumps(dict(revision=revision, cases_sha256=checksum,
-                          split="audit" if args.audit else "heldout" if args.held_out else "development",
+                          split=label,
                           field_pct=round(100 * total["correct"] / total["fields"], 2),
                           exact_pct=round(100 * total["exact"] / total["notes"], 2), **total)))
 
