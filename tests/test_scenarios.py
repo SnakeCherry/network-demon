@@ -11,3 +11,10 @@ class Corpus(unittest.TestCase):
             for value in expected.values():
                 if isinstance(value, str):
                     self.assertIn(value, note)
+
+    def test_offload_gate(self):
+        from benchmarks.metal import require_gpu
+        for log in ("", "offloaded 0/0 layers to GPU", "offloaded 3/4 layers to GPU"):
+            with self.assertRaises(RuntimeError):
+                require_gpu(log)
+        self.assertEqual(require_gpu("offloaded 42/42 layers to GPU"), 42)
