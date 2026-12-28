@@ -68,9 +68,10 @@ def _describe(person):
         status = None
     entries = list(evidence(person))
     entries.sort(key=lambda item: (list(LABELS).index(item['kind']), -item['note']))
+    days = sorted({item['created'][:10] for item in person['history'] if item.get('created')})
     return dict(id=key, name=person['name'], status=status, entries=entries,
                 encounters=len(person['history']),
-                latest=person['history'][-1]['created'] if person['history'] else None)
+                note_days=len(days), latest=days[-1] if days else None)
 
 
 def unique_contact(db, name):
@@ -111,7 +112,13 @@ def find(db, question):
     kinds, groups = parse(question)
     actionable = kinds in (HELP, ('introduction',))
     results = []
-    for profile in store.network_profiles(db).values():
+    profiles = store.network_profiles(db)
+    if kinds == ('introduction',):
+        target = re.split(r'introduce me to ', question.rstrip('?'), flags=re.I)[-1].strip()
+        matches = [p for p in profiles.values() if p['name'].casefold() == target.casefold()]
+        if any(p['held'] or p['blocked'] for p in matches) or len(matches) > 1:
+            return []
+    for profile in profiles.values():
         person = _describe(profile)
         if actionable and person['status']:
             continue
@@ -139,7 +146,7 @@ def render(people):
     for person in people:
         suffix = ' · ' + person['status'] if person['status'] else ''
         last = person['latest'][:10] if person['latest'] else 'unknown'
-        lines.append(f"{person['name']} (#{person['id']}) · Notes {person['encounters']} · Last note {last}{suffix}")
+        lines.append(f"{person['name']} (#{person['id']}) · Notes {person['encounters']} · Days recorded {person['note_days']} · Last note {last}{suffix}")
         for item in person['entries']:
             tag = ' · derived' if item.get('derived') else ''
             for period in item.get('periods', []):
