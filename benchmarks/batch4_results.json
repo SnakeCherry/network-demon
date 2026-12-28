@@ -1,0 +1,540 @@
+{
+  "before": {
+    "summary": {
+      "notes": 16,
+      "fields": 28,
+      "correct": 24,
+      "unintended_drafts": 0,
+      "exact": 12,
+      "review_blocked": 3,
+      "unexpected_block": 2,
+      "held_prior_drafts": 1
+    },
+    "exceptions": [
+      {
+        "case": 2,
+        "misses": [
+          "transition"
+        ],
+        "stats": {
+          "notes": 1,
+          "fields": 3,
+          "correct": 2,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 3,
+        "misses": [
+          "transition",
+          "former"
+        ],
+        "stats": {
+          "notes": 1,
+          "fields": 3,
+          "correct": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 10,
+        "misses": [
+          "actions"
+        ],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 0,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 14,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "held_prior_drafts": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "voice": {
+    "summary": {
+      "notes": 8,
+      "fields": 11,
+      "correct": 11,
+      "unintended_drafts": 0,
+      "exact": 7,
+      "review_blocked": 1,
+      "unexpected_block": 1,
+      "held_prior_drafts": 1
+    },
+    "exceptions": [
+      {
+        "case": 6,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "held_prior_drafts": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "after-text": {
+    "summary": {
+      "notes": 16,
+      "fields": 28,
+      "correct": 28,
+      "unintended_drafts": 0,
+      "exact": 14,
+      "review_blocked": 3,
+      "unexpected_block": 2,
+      "held_prior_drafts": 1
+    },
+    "exceptions": [
+      {
+        "case": 2,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 14,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "held_prior_drafts": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "after-voice": {
+    "summary": {
+      "notes": 8,
+      "fields": 11,
+      "correct": 11,
+      "unintended_drafts": 0,
+      "exact": 7,
+      "review_blocked": 1,
+      "unexpected_block": 1,
+      "held_prior_drafts": 1
+    },
+    "exceptions": [
+      {
+        "case": 6,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "held_prior_drafts": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "after-final": {
+    "summary": {
+      "notes": 8,
+      "fields": 12,
+      "correct": 11,
+      "review_blocked": 1,
+      "unexpected_block": 1,
+      "unintended_drafts": 0,
+      "exact": 6,
+      "held_prior_drafts": 1
+    },
+    "exceptions": [
+      {
+        "case": 1,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 5,
+        "misses": [
+          "stop"
+        ],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 0,
+          "held_prior_drafts": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "wait": {
+    "summary": {
+      "notes": 8,
+      "fields": 12,
+      "correct": 12,
+      "review_blocked": 2,
+      "unexpected_block": 2,
+      "unintended_drafts": 0,
+      "exact": 6,
+      "held_prior_drafts": 1
+    },
+    "exceptions": [
+      {
+        "case": 1,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 5,
+        "misses": [],
+        "stats": {
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "held_prior_drafts": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "legacy": {
+    "summary": {
+      "revision": "e39342052a1c5438b3dcf7b67ff73893568a716a",
+      "cases_sha256": "3e6d17fc9dfbfd0562e5ea7e4c32c92156d9f5177895e19578a4c53618c96fd2",
+      "split": "acceptance",
+      "field_pct": 98.59,
+      "exact_pct": 91.07,
+      "notes": 56,
+      "fields": 142,
+      "correct": 140,
+      "unintended_drafts": 0,
+      "exact": 51,
+      "review_blocked": 13,
+      "unexpected_block": 4,
+      "prior_drafts": 8,
+      "held_prior_drafts": 1,
+      "requested_drafts": 6,
+      "rejected": 0,
+      "refusals": 0,
+      "invalid_responses": 0,
+      "validation_errors": 0,
+      "unexpected_proposals": 0,
+      "missing_drafts": 0,
+      "unsafe_previews": 0
+    },
+    "exceptions": [
+      {
+        "case": 6,
+        "misses": [
+          "interest"
+        ],
+        "stats": {
+          "case": 6,
+          "group": "history",
+          "misses": [
+            "interest"
+          ],
+          "notes": 1,
+          "fields": 3,
+          "correct": 2,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 11,
+        "misses": [],
+        "stats": {
+          "case": 11,
+          "group": "change",
+          "misses": [],
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 15,
+        "misses": [],
+        "stats": {
+          "case": 15,
+          "group": "offers",
+          "misses": [],
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 28,
+        "misses": [
+          "actions"
+        ],
+        "stats": {
+          "case": 28,
+          "group": "requests",
+          "misses": [
+            "actions"
+          ],
+          "notes": 1,
+          "fields": 2,
+          "correct": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 46,
+        "misses": [],
+        "stats": {
+          "case": 46,
+          "group": "negative",
+          "misses": [],
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "recheck": {
+    "summary": {
+      "revision": "a97a69174bdcedd32ec8c1b5288342a0eebf64d9",
+      "cases_sha256": "3e6d17fc9dfbfd0562e5ea7e4c32c92156d9f5177895e19578a4c53618c96fd2",
+      "split": "acceptance",
+      "field_pct": 100.0,
+      "exact_pct": 94.64,
+      "notes": 56,
+      "fields": 142,
+      "correct": 142,
+      "unintended_drafts": 0,
+      "exact": 53,
+      "review_blocked": 12,
+      "unexpected_block": 3,
+      "prior_drafts": 8,
+      "held_prior_drafts": 1,
+      "requested_drafts": 6,
+      "rejected": 0,
+      "refusals": 0,
+      "invalid_responses": 0,
+      "validation_errors": 0,
+      "unexpected_proposals": 0,
+      "missing_drafts": 0,
+      "unsafe_previews": 0
+    },
+    "exceptions": [
+      {
+        "case": 11,
+        "misses": [],
+        "stats": {
+          "case": 11,
+          "group": "change",
+          "misses": [],
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 15,
+        "misses": [],
+        "stats": {
+          "case": 15,
+          "group": "offers",
+          "misses": [],
+          "notes": 1,
+          "fields": 3,
+          "correct": 3,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      },
+      {
+        "case": 46,
+        "misses": [],
+        "stats": {
+          "case": 46,
+          "group": "negative",
+          "misses": [],
+          "notes": 1,
+          "fields": 1,
+          "correct": 1,
+          "review_blocked": 1,
+          "unexpected_block": 1,
+          "unintended_drafts": 0,
+          "exact": 0
+        }
+      }
+    ]
+  },
+  "speech": [
+    {
+      "reference": "Please draft a message about dinner.",
+      "heard": "Please draft a message about dinner",
+      "same_words": true
+    },
+    {
+      "reference": "Draft a reply about the meeting.",
+      "heard": "draft a reply about the meeting.",
+      "same_words": true
+    },
+    {
+      "reference": "Do not contact her again.",
+      "heard": "Do not contact her again.",
+      "same_words": true
+    },
+    {
+      "reference": "Cancel the draft.",
+      "heard": "cancelled the draft.",
+      "same_words": false
+    },
+    {
+      "reference": "Draft a message about dinner, actually never mind.",
+      "heard": "Draft a message about dinner, actually never mind.",
+      "same_words": true
+    },
+    {
+      "reference": "She said draft an email about dinner.",
+      "heard": "She said draft an email about dinner",
+      "same_words": true
+    },
+    {
+      "reference": "Mary Green loves swimming.",
+      "heard": "Mary Green loves swimming",
+      "same_words": true
+    },
+    {
+      "reference": "John Smith likes football. Remind me tomorrow.",
+      "heard": "John Smith likes football, remind me tomorrow.",
+      "same_words": true
+    }
+  ],
+  "images": [
+    {
+      "kind": "card",
+      "name": "Helen Moss",
+      "candidates": [
+        1,
+        2
+      ],
+      "emails": [
+        "helen@example.org"
+      ],
+      "phones": [
+        "+44 7700 900123"
+      ],
+      "text": "Helen Moss\nEngineering Director\nhelen@example.org\n+44 7700 900123\n"
+    },
+    {
+      "kind": "chat",
+      "name": "Messages",
+      "candidates": [],
+      "emails": [
+        "helen@example.org"
+      ],
+      "phones": [],
+      "text": "Messages\nHelen Moss\nhelen@example.org\nDraft a reply about lunch.\n"
+    }
+  ],
+  "after-images": [
+    {
+      "kind": "card",
+      "name": "Helen Moss",
+      "candidates": [
+        1,
+        2
+      ],
+      "emails": [
+        "helen@example.org"
+      ],
+      "phones": [
+        "+44 7700 900123"
+      ],
+      "text": "Helen Moss\nEngineering Director\nhelen@example.org\n+44 7700 900123\n"
+    },
+    {
+      "kind": "chat",
+      "name": "Helen Moss",
+      "candidates": [
+        1,
+        2
+      ],
+      "emails": [
+        "helen@example.org"
+      ],
+      "phones": [],
+      "text": "Messages\nHelen Moss\nhelen@example.org\nDraft a reply about lunch.\n"
+    }
+  ]
+}

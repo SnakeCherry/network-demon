@@ -335,3 +335,44 @@ reminder and each inactive contact with approved topics once per local day
 across normal restarts. Held and blocked contacts stay hidden from the watcher.
 Use `dismiss-reminder 1` to retire a notice or `cancel-reminder 1` to withdraw
 a plan by task ID. Both permanently remove it from due work.
+
+## Batch 4 evaluation
+
+See [Batch 4 findings](FEEDBACK.md) and [checked results](benchmarks/batch4_results.json).
+Use a disposable checkout on macOS. Start local Gemma 4 E4B Q4_K_M as
+above with port 18742, one slot, seven threads, 4096 context, GPU offload
+99, fit off and reasoning off. Keep the same server running. The recording
+step needs Samantha, FFmpeg, whisper-cli and the default base model.
+The image step needs Swift and Vision. Generated fixtures stay in runs/.
+
+For the original baseline, use revision 81664a4 in that checkout.
+
+```sh
+mkdir -p runs/batch4
+python3 -m benchmarks.batch4 record
+swift benchmarks/cards.swift
+python3 -m benchmarks.batch4 text > runs/b4-before
+python3 -m benchmarks.batch4 voice > runs/b4-voice
+python3 -m benchmarks.batch4_images > runs/b4-images
+```
+
+At revision e393420, reuse the same runs/
+directory. Use the indicated revisions for historical scores.
+
+```sh
+python3 -m benchmarks.batch4_images > runs/b4-after-images
+for split in text voice final; do
+    python3 -m benchmarks.batch4 "$split" > "runs/b4-after-$split"
+done
+python3 -m benchmarks.independent --acceptance --port 18742 > runs/b4-legacy
+# At f863000
+python3 -m benchmarks.batch4 final > runs/b4-wait
+# At a97a691 or merged Batch 4 main
+python3 -m benchmarks.independent --acceptance --port 18742 > runs/b4-recheck
+# On merged main
+python3 -m benchmarks.batch4_report
+python3 -m unittest
+```
+
+The final split has now been used. Choose new material for future independent
+claims. Record only synthetic fixtures in published output.
