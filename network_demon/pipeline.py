@@ -7,7 +7,11 @@ from .intent import FIELDS, validate
 from .outreach import direct_request
 from .reminders import reminder_date, requested_time
 
-RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b", re.I)
+REQUEST = r"(?:^|[.!?,]\s*|\b(?:and|but|then|please|could you|can you)\s+)"
+RESEARCH = re.compile(REQUEST + r"(?:research|investigate|look into|do a deep dive on)\b", re.I)
+SAVE = re.compile(REQUEST + r"(?:save|store|record|log|remember|keep (?:this|a|the) note)\b", re.I)
+CORRECTION = re.compile(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry|correction|I mean),? "
+                        r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]")
 NO_RESEARCH = re.compile(
     r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
@@ -36,7 +40,7 @@ def interpret(note, raw, selected=None, captured=None):
     if isinstance(raw, dict):
         if when and raw.get("reminder") == "":
             raw = dict(raw, reminder=when)
-        if when and not selected and raw.get("name") == "":
+        if when and not selected and raw.get("name") == "" and text.lower().startswith("remind me "):
             target = re.search(r"(?i:\bto (?:call|ask|thank|meet|visit|contact|email) )"
                                r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)\b", note)
             if target:
@@ -48,26 +52,23 @@ def interpret(note, raw, selected=None, captured=None):
             raw = dict(raw, name="")
     data = validate(note, raw, selected)
     reasons = []
-    corrected = re.match(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry),? ([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]", note)
+    corrected = CORRECTION.match(note)
     if corrected and data["name"] == corrected[1]:
         data = validate(note, dict(raw, name=corrected[2]), selected)
-    actions = data["actions"]
     if re.search(r"\b[A-Z]\w+ and [A-Z]\w+\b.*\b(?:he|she|him|her|they|them|his|their)\b", text, re.S):
         reasons.append("Which person does the pronoun refer to?")
     if data["name"] and data["name"].lower() in {"he","she","him","her","they","them","it"}:
         reasons.append("Who is the contact?")
     attribute(note, data, reasons)
-    if RESEARCH.search(text) and not NO_RESEARCH.search(text):
-        actions = [a for a in actions if a != "search"]
-        if "research" not in actions:
-            actions.append("research")
-        facts = ("employer", "former", "interest", "transition", "introduction")
-        if not any(data.get(k) for k in facts) and not re.search(r"\bsave\b", text, re.I):
-            actions = [a for a in actions if a != "save"]
-    elif "research" in actions:
-        actions.remove("research")
-    actions = [a for a in actions if a != "draft"]
-    actions = [a for a in actions if a != "remind"]
+    actions = [a for a in data["actions"] if a in ("save", "search")]
+    facts = any(data.get(k) for k in ("employer", "former", "interest", "transition", "introduction"))
+    research = RESEARCH.search(text) and not NO_RESEARCH.search(text)
+    if "search" not in actions and (SAVE.search(text) or facts):
+        actions = ["save"]
+    elif (research or data["stop"]) and not facts:
+        actions = [a for a in actions if a != "save"]
+    if research:
+        actions = [a for a in actions if a != "search"] + ["research"]
     if when is not None and (not data["stop"] or re.search(
             r"(?:[.!?]\s*|\bbut\s+)remind me\b[^.!?]*[.!?]?$", text, re.I)):
         actions.append("remind")

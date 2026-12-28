@@ -60,3 +60,22 @@ class Attribution(unittest.TestCase):
         for text in ("Nao's friend is leaving Cedar for Haze in May.",
                      "Nao isn't moving from Cedar to Haze in May."):
             self.assertNotIn("transition", interpret(text, proposal(name="Nao")))
+
+    def test_corrections_and_multiple_instructions(self):
+        text = "Vik, correction, Viv. Save the contact and research the fellowship. Remind me in a month."
+        data = interpret(text, proposal(name="Vik", actions=["research"]))
+        self.assertEqual(data["name"], "Viv")
+        self.assertEqual(data["actions"], ["save", "research", "remind"])
+        self.assertTrue(data["clarify"])
+        self.assertNotIn("due", data)
+
+    def test_research_is_not_implied_by_occupation(self):
+        text = "Remember Uma works in research at Fable."
+        data = interpret(text, proposal(name="Uma", employer="Fable", actions=["research"]))
+        self.assertEqual(data["actions"], ["save"])
+
+    def test_save_and_research_survive_an_opt_out(self):
+        text = "Save Jiro and research the prize but skip all outreach."
+        data = interpret(text, proposal(name="Jiro", actions=["draft"]))
+        self.assertTrue(data["stop"])
+        self.assertEqual(data["actions"], ["save", "research"])
