@@ -6,6 +6,7 @@ import sqlite3
 from datetime import date
 
 from .pipeline import interpret
+from . import relationships
 from .outreach import direct_request
 
 
@@ -160,6 +161,7 @@ def propose(db, key, predict):
     name = contact(db, row["contact"])["name"] if row["contact"] else None
     raw = predict(row["body"], name)
     data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]))
+    data["observations"] = relationships.extract(row["body"], name or data["name"])
     if not name and data["name"]:
         data["matches"] = candidates(db, data["name"])
         if data["matches"] and (data["stop"] or set(data["actions"]) - {"save"}):
@@ -243,10 +245,16 @@ def profile(db, key):
         data = json.loads(item.pop("data"))
         item["facts"] = {k: data[k] for k in ("employer", "former", "interest",
                          "transition", "introduction") if data.get(k)}
+        if "observations" in data:
+            item["observations"] = data["observations"]
+        else:
+            item["observations"] = [dict(value, derived=True) for value in
+                                    relationships.extract(item["body"], person["name"])]
         history.append(item)
     evidence = [dict(json.loads(row["data"]), image=row["id"]) for row in db.execute(
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
-    return dict(person, history=history, images=evidence)
+    return dict(person, history=history, images=evidence,
+                relationship=relationships.timeline(history))
 
 
 def due(db, today=None):
@@ -272,7 +280,13 @@ def brief(db, key):
     for event in person["history"]:
         for field, value in event["facts"].items():
             points[field] = dict(value=value, note=event["id"])
-    result = dict(name=person["name"], topics=points)
+    relationship = person["relationship"]
+    if any(k in relationship for k in ("likes", "dislikes", "past_interest")):
+        points.pop("interest", None)
+        if relationship.get("likes"):
+            recent = relationship["likes"][0]
+            points["interest"] = dict(value=recent["value"], note=recent["note"])
+    result = dict(name=person["name"], topics=points, relationship=relationship)
     if not person["blocked"] and not held(db, key):
         draft = f"Hi {person['name']}, it was great speaking with you."
         if "interest" in points:
