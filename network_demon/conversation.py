@@ -5,7 +5,7 @@ from . import graph, lookup
 
 
 PAIR = re.compile(
-    r"(?:how (?:do|did|might|could) (.+?) and (.+?) (?:know|meet|have met) (?:one another|each other)"
+    r"(?:(?:how )?(?:do|did|might|could) (.+?) and (.+?) (?:know|meet|have met) (?:one another|each other)"
     r"|how are (.+?) and (.+?) (?:connected|linked|related)"
     r"|(?:what is|what's|show me) the (?:connection|link|path) between (.+?) and (.+))", re.I)
 LINKED = re.compile(
@@ -65,6 +65,7 @@ def answer(db, question, previous=None):
         return lookup.render(people), person['id']
     text = re.sub(r"^(?:who do I know (?:who |that )?|do I know anyone (?:who |that )?)",
                   "Who ", text, flags=re.I)
+    text = re.sub(r"^who (?:used to work|has previously worked) (?:at|for) ", "Who worked at ", text, flags=re.I)
     text = re.sub(r"^who (?:could|can) I ask about ", "Who can help with ", text, flags=re.I)
     text = re.sub(r"^who (?:can|could) help me (?:to )?(?:find|understand) ",
                   "Who can help with ", text, flags=re.I)

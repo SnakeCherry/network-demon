@@ -16,7 +16,7 @@ class Questions(unittest.TestCase):
             store.decide(self.db, key, True)
 
     def test_questions(self):
-        for question in ('How do Kim and Robin know each other?', 'How are Kim and Robin connected?',
+        for question in ('Do Kim and Robin know each other?', 'How do Kim and Robin know each other?', 'How are Kim and Robin connected?',
                          'Do I know anyone linked to Kim?', 'Who is connected to Kim?',
                          'Who might know Kim?', 'Who does Kim know?'):
             answer, _ = conversation.answer(self.db, question)
