@@ -1,0 +1,2 @@
+{"runtime": "Mac", "turns": 26, "misses": [2, 3, 4, 5, 6, 8, 9, 11, 13, 14, 22, 26], "wrong": [], "passed": 14}
+{"runtime":"mobile JS","turns":26,"misses":[2,3,4,5,6,8,9,11,13,14,22],"wrong":[],"passed":15}

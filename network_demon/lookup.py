@@ -120,7 +120,7 @@ def parse(question):
     return kinds, groups
 
 
-def find(db, question):
+def find(db, question, *, scope=None):
     kinds, groups = parse(question)
     actionable = kinds in (HELP, ('introduction',))
     results = []
@@ -130,7 +130,10 @@ def find(db, question):
         matches = [p for p in profiles.values() if p['name'].casefold() == target.casefold()]
         if any(p['held'] or p['blocked'] for p in matches) or len(matches) > 1:
             return []
+    allowed = set(scope) if scope is not None else None
     for profile in profiles.values():
+        if allowed is not None and profile["id"] not in allowed:
+            continue
         person = _describe(profile)
         if actionable and person['status']:
             continue

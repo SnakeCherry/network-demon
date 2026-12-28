@@ -1,7 +1,7 @@
 """Local read-only questions. Never submit spoken queries to the note interpreter."""
 import re
 
-from . import graph, lookup, intelligence
+from . import graph, lookup, intelligence, dialogue
 
 
 CAPABILITIES = """Questions about approved records on this Mac
@@ -33,11 +33,11 @@ LINKED = re.compile(
     r"(?:(?:do I know anyone|who (?:is|is potentially|might be)|who do I know (?:who is )?)\s*"
     r"(?:linked|connected|related) to|who (?:knows|might know)|who does (.+?) know$) *(.+)?", re.I)
 PERSON = [
-    (r"what (?:does|did) (.+?) (?:like|enjoy)|what (?:is|was) (.+?) interested in", ('likes',)),
+    (r"what (?:does|do|did) (.+?) (?:like|enjoy)|what (?:is|was) (.+?) interested in", ('likes',)),
     (r"how (?:do I know|did I meet) (.+)", ('met', 'relationship')),
-    (r"what does (.+?) speciali[sz]e in", ('specialism', 'role', 'work')),
+    (r"what (?:does|do) (.+?) speciali[sz]e in", ('specialism', 'role', 'work')),
     (r"where did (.+?) study|where was (.+?) educated", ('education',)),
-    (r"where (?:does|did) (.+?) work|where has (.+?) worked", ('employer', 'former', 'affiliation')),
+    (r"where (?:does|do|did) (.+?) work|where has (.+?) worked", ('employer', 'former', 'affiliation')),
     (r"what (?:did we|did I) (?:discuss|talk about) with (.+)", ('discussion',)),
     (r"what (?:can|could|might) (.+?) help me with", lookup.HELP),
     (r"(?:tell me about|what do I know about|who is(?! interested in | an expert in )|remind me about) (.+)", ()),
@@ -49,11 +49,19 @@ class Session:
     def __init__(self, db):
         self.db = db
         self._stamp = self._network = None
+        self.clear()
+
+    def clear(self):
+        self.ids = []
+        self.focus = self.version = None
+
+    def revision(self):
+        return self.db.total_changes,self.db.execute("PRAGMA data_version").fetchone()[0]
 
     def network(self):
         if self.db.in_transaction:
             return graph.build(self.db)
-        stamp = (self.db.total_changes,self.db.execute("PRAGMA data_version").fetchone()[0])
+        stamp = self.revision()
         if self._stamp != stamp:
             self._network = None
             self._network = graph.Prepared(self.db)
@@ -61,24 +69,43 @@ class Session:
         return self._network
 
     def answer(self, question, previous=None, **kwargs):
-        return answer(self.db,question,previous,network=self.network,**kwargs)
+        stamp = self.revision()
+        if self.version is not None and self.version != stamp:
+            self.clear()
+            previous = None
+        trace = kwargs.setdefault('trace',{})
+        try:
+            focus = self.focus if previous is None else previous
+            text,scope,preserve = dialogue.rewrite(question,self.ids,focus)
+            reply,subject = answer(self.db,text,focus,network=self.network,scope=scope,**kwargs)
+        except Exception:
+            self.clear()
+            raise
+        shown = trace.get('ids',[])
+        if not shown or self.db.in_transaction or stamp!=self.revision():
+            self.clear()
+            return reply,None
+        if not preserve or subject not in self.ids:
+            self.ids = shown
+        self.version,self.focus = stamp,subject
+        return reply,subject
 
 
-def answer(db, question, previous=None, *, related=False, trace=None, network=None):
+def answer(db, question, previous=None, *, related=False, trace=None, network=None, scope=None):
     """Return the response and a single unambiguous subject for a follow-up."""
     if trace is None:
         trace = {}
-    trace.update(route='profile lookup',models=[])
+    trace.update(route='profile lookup',models=[],ids=[])
     def network_data():
         trace['route'] = 'relationship graph'
         return network() if network else graph.build(db)
     text = ' '.join(question.strip().rstrip('?.!').replace('’', "'").split())
     if not text:
         raise ValueError('Ask a question')
-    result = intelligence.answer(db,text)
+    result = intelligence.answer(db,text,trace['ids'])
     if result is not None:
         trace['route'] = 'dated activity' if intelligence.STRONG.fullmatch(text) else 'affiliation history'
-        return result, None
+        return result, trace['ids'][0] if len(trace['ids'])==1 else None
     intro = re.fullmatch(r"(?:who (?:could|can|might) introduce me to|how (?:do|can) I get (?:an introduction|introduced) to|best introduction to) (.+)", text, re.I)
     if intro:
         return graph.introduction_report(network_data(), intro[1]), None
@@ -117,6 +144,7 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
             person['entries'] = [item for item in person['entries'] if item['kind'] in kinds]
             if not person['entries']:
                 return f"No matching detail recorded for {person['name']}.", person['id']
+        trace['ids'] = [person['id']]
         return lookup.render(people), person['id']
     text = re.sub(r"^(?:who do I know (?:who |that )?|do I know anyone (?:who |that )?)",
                   "Who ", text, flags=re.I)
@@ -131,12 +159,17 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
             trace['models'].append('MiniLM')
             trace['route'] = 'related expertise'
             return semantic.similarity(topic,values)
-        people = semantic.find(db,text,score)
+        people = semantic.find(db,text,score,scope=scope)
     else:
-        people = lookup.find(db,text)
+        people = lookup.find(db,text,scope=scope)
         if not people and re.search(r'\b[A-Z]{2,5}$',text) and lookup.parse(text)[0] in (lookup.HELP,('specialism',)):
             from . import semantic
-            people = semantic.find(db,text,score=None)
+            people = semantic.find(db,text,score=None,scope=scope)
     if people and any(e.get('match')=='initials' for e in people[0]['entries']):
         trace['route'] = 'unique initials'
+    if scope is not None:
+        positions = {key:i for i,key in enumerate(scope)}
+        people.sort(key=lambda p:positions[p['id']])
+        trace['route'] = 'within previous results · '+trace['route']
+    trace['ids'] = [p['id'] for p in people]
     return lookup.render(people), people[0]['id'] if len(people) == 1 else None

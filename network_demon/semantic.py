@@ -27,20 +27,23 @@ def similarity(topic, values):
     return (vectors[1:] @ vectors[0]).tolist()
 
 
-def find(db, question, score=similarity):
+def find(db, question, score=similarity, *, scope=None):
     kinds, _ = lookup.parse(question)
     if kinds not in (lookup.HELP, ('specialism',)):
-        return lookup.find(db, question)
+        return lookup.find(db, question,scope=scope)
     topic = re.sub(r'^who\s+', '', question.strip().rstrip('?'), flags=re.I)
     for pattern, fields in lookup.QUESTIONS:
         if fields == kinds:
             topic = re.sub('^(?:'+pattern+r')\s+', '', topic, flags=re.I)
             break
     if re.search(r'\b(?:and|or|not|except|without)\b', topic, re.I):
-        return lookup.find(db, question)
+        return lookup.find(db, question,scope=scope)
     fields = FIELDS if kinds == lookup.HELP else kinds
     options = []
+    allowed = set(scope) if scope is not None else None
     for profile in store.network_profiles(db).values():
+        if allowed is not None and profile["id"] not in allowed:
+            continue
         if profile['held'] or profile['blocked']:
             continue
         person = lookup._describe(profile)

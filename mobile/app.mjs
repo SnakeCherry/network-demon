@@ -1,7 +1,8 @@
-import {answer} from './recall.mjs'
+import {Session} from './recall.mjs'
+const session=new Session()
 const $ = s=>document.querySelector(s)
 const create = (tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
-let db, snapshot, previous, timer
+let db, snapshot, timer
 function notify(text) {
   clearTimeout(timer)
   $('aside').textContent=text
@@ -17,7 +18,7 @@ function transaction(store,action,write=false) {
   })
 }
 function clearChat() {
-  previous=null
+  session.clear()
   $('#query').value=''
   $('#chat').replaceChildren()
   $('#start').hidden=false
@@ -34,14 +35,13 @@ for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=
 $('#reset').onclick=clearChat
 function ask(q) {
   if(!snapshot) return notify('Import a profile file in Files first.')
-  const result=answer(snapshot.people,q,previous)
-  previous=result.subject
+  const result=session.answer(snapshot.people,q)
   $('#start').hidden=true
   const frame=create('article','')
   frame.append(create('h2',q))
   if(result.message) frame.append(create('p',result.message))
-  for(const person of result.rows) {
-    const card=create('button',person.name+' · #'+person.id,'result')
+  for(const [i,person] of result.rows.entries()) {
+    const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name+' · #'+person.id,'result')
     card.onclick=()=>ask('Tell me about #'+person.id)
     if(person.restricted) card.append(create('small','Outreach restricted'))
     for(const e of person.entries) {
@@ -50,6 +50,7 @@ function ask(q) {
     }
     frame.append(card)
   }
+  if(result.rows.length>1)frame.append(create('small','Try “Tell me about the second person” or “Which of those like chess?”'))
   if(result.subject) {
     for(const [label,query] of [['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
       const chip=create('button',label,'bare')
