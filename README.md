@@ -458,3 +458,27 @@ Use the note ID and exact current value from `profile`. Edit employer, former,
 interest or an observation kind such as specialism. Corrections affect profile
 views and matching. Original text, raw search and the amendment history remain
 available. Check active drafts again after any edit.
+
+## Explore connections
+
+```sh
+python3 -m network_demon links "Maya Chen" "Daniel Park"
+python3 -m network_demon links "Maya Chen" --depth 3
+python3 -m network_demon graph --html my-private-map.html
+python3 -m benchmarks.network_demo fictional-map.html
+```
+
+Use an exact name, company or contact ID. Two endpoints show direct,
+shared and shortest indirect routes up to four edges by default. One endpoint
+shows neighbouring people up to two edges away. Use --depth 1 through 8.
+An accepted statement such as “Maya Chen knows Lee Hall” can establish a
+recorded connection by unique name. Check the quote. A namesake can still be
+mistaken for the right person. Introduction offers remain possibilities.
+Shared workplaces or meeting contexts cannot establish dates or acquaintance.
+Likes and specialisms appear on the map without creating acquaintance paths.
+
+The graph command alone prints JSON including unresolved names. The HTML
+option writes a self-contained snapshot to a new file. It includes private
+quotes and contact names. Store it privately and regenerate it after edits.
+The demo command uses fictional data. Search the sidebar, select nodes to
+inspect evidence and drag or zoom to explore. No network access is required.

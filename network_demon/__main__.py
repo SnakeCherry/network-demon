@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, identity as identities
+from . import store, previews, images, watch, lookup, graph, identity as identities
 from .intent import infer
 from .voice import transcribe
 
@@ -102,11 +102,27 @@ def main():
         query = commands.add_parser(cmd, help=help_text)
         query.add_argument("terms", nargs="+")
         query.add_argument("--json", action="store_true")
+    network = commands.add_parser("graph")
+    network.add_argument("--html", type=Path)
+    route = commands.add_parser("links")
+    route.add_argument("first")
+    route.add_argument("second", nargs="?")
+    route.add_argument("--depth", type=int)
     args = parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "graph":
+            data = graph.build(db)
+            if args.html:
+                graph.export_html(data, args.html)
+            else:
+                print(json.dumps(data, indent=2))
+            return
+        if cmd == "links":
+            print(graph.explain(graph.build(db), args.first, args.second, args.depth))
+            return
         if cmd == "duplicates":
             print(json.dumps(list(identities.duplicates(db)), indent=2))
             return

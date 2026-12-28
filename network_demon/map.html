@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Network-Demon · Connection map</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#163837;font:15px/1.5 system-ui}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100dvh}
+section{position:relative;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+aside{overflow:auto;padding:25px;background:white;border-left:1px solid #dadfdc}
+h1,h2{letter-spacing:-.04em;line-height:1.1;margin:10px 0}h1{font-size:29px}small{color:#456563}
+input,button{font:inherit;background:white;border:1px solid #c8d4d0;border-radius:9px;padding:9px;color:inherit}
+input{width:100%;margin:14px 0}button{cursor:pointer}button:hover{background:#eef6f3}
+nav,footer{position:absolute;left:14px;display:flex;gap:5px;flex-wrap:wrap}nav{top:14px}footer{bottom:12px;background:#f6f5efeb;padding:6px;font-size:12px}
+article{border-top:1px solid #dfe6e2;padding:14px 0;overflow-wrap:anywhere}
+article button{width:100%;text-align:left;font-weight:600}p{margin:6px 0}
+@media(max-width:700px){main{grid-template-columns:1fr;grid-template-rows:55dvh 45dvh}aside{padding:16px}}
+</style>
+<main><section><canvas aria-label="Network map"></canvas>
+<nav><button id="fit">Fit map</button><button id="more">+</button><button id="less">−</button></nav>
+<footer id="key"></footer></section>
+<aside><small>NETWORK-DEMON · LOCAL SNAPSHOT</small><h1>Connection map</h1>
+<div id="counts"></div><input id="query" placeholder="Find a person or topic" aria-label="Search the network">
+<div id="details"></div></aside></main>
+<script>
+const graph=GRAPH_DATA;
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const colors={person:'#126859',company:'#b3521e',met:'#9965a8',likes:'#356cb6',specialism:'#81601c'};
+const names={person:'Person',company:'Company',met:'Meeting',likes:'Interest',specialism:'Specialism'};
+const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+const nodes=Object.entries(graph.nodes).map(([id,n],i)=>{
+ const a=i*2.4,r=Math.sqrt(i)*82;
+ return {...n,id,x:r*Math.cos(a),y:r*Math.sin(a),near:new Set(),links:[]}
+});
+const byId=new Map(nodes.map(n=>[n.id,n]));
+const edges=graph.edges.map(e=>{
+ const a=byId.get(e.source),b=byId.get(e.target);
+ a.near.add(b);b.near.add(a);a.links.push(e);b.links.push(e);return {a,b,e}
+});
+for(const k in colors)add($('key'),'span','● '+names[k]+'  ').style.color=colors[k];
+$('counts').textContent=nodes.filter(n=>n.kind==='person').length+' people · '+edges.length+' observations';
+let zoom=1,dx=0,dy=0,selected=null,drag=null;
+const title=n=>n.label+(n.kind==='person'?' (#'+n.id+')':'');
+function inspect(n){
+ selected=n;const panel=$('details');panel.replaceChildren();
+ if(!n){
+  const q=$('query').value.toLowerCase();
+  add(panel,'p','Select a node to see evidence. Drag to move, scroll to zoom.');
+  add(panel,'small','Shared topics and workplaces do not establish acquaintance. Dates refer to notes.');
+  for(const v of nodes.filter(v=>title(v).toLowerCase().includes(q))){
+   const box=add(panel,'article','');add(box,'button',title(v)).onclick=()=>focusNode(v)
+  }
+ }else{
+  add(panel,'button','All nodes').onclick=()=>{ $('query').value='';inspect(null);fit() };
+  add(panel,'h2',title(n));add(panel,'small',names[n.kind]+(n.status?' · Outreach '+n.status:''));
+  for(const e of n.links){
+   const other=byId.get(e.source===n.id?e.target:e.source),box=add(panel,'article','');
+   add(box,'button',title(other)).onclick=()=>focusNode(other);
+   add(box,'p',byId.get(e.source).label+' · '+e.kind+(e.corrected?' · corrected':''));
+   add(box,'small',e.date+' · Note '+e.note);add(box,'p','“'+e.quote+'”')
+  }
+ }
+ draw()
+}
+function focusNode(n){zoom=1;dx=canvas.clientWidth/2-n.x;dy=canvas.clientHeight/2-n.y;inspect(n)}
+function fit(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio;
+ canvas.width=w*d;canvas.height=h*d;
+ const xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y);
+ const x0=Math.min(0,...xs),x1=Math.max(0,...xs),y0=Math.min(0,...ys),y1=Math.max(0,...ys);
+ zoom=Math.min(1.4,w/(x1-x0+240),h/(y1-y0+155));dx=(w-(x1+x0)*zoom)/2;dy=(h-(y1+y0)*zoom)/2;draw()
+}
+function draw(){
+ const d=devicePixelRatio;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+ ctx.translate(dx,dy);ctx.scale(zoom,zoom);
+ for(const {a,b,e} of edges){
+  ctx.strokeStyle=selected&&(a===selected||b===selected)?'#247865':'#b7c9c4';
+  ctx.lineWidth=(a===selected||b===selected?2:1)/zoom;
+  ctx.setLineDash(e.kind==='connection'?[]:[4,4]);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()
+ }
+ ctx.setLineDash([]);ctx.textAlign='center';
+ for(const n of nodes){
+  ctx.globalAlpha=!selected||n===selected||selected.near.has(n)?1:.23;
+  ctx.beginPath();ctx.arc(n.x,n.y,n===selected?14:n.kind==='person'?10:7,0,7);
+  ctx.fillStyle=colors[n.kind];ctx.fill();ctx.fillStyle='#193936';
+  ctx.font='600 13px system-ui';ctx.fillText(title(n),n.x,n.y+29,155)
+ }
+ ctx.globalAlpha=1
+}
+function scale(f,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+ const next=Math.max(.04,Math.min(5,zoom*f));dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;draw()
+}
+canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.001),e.offsetX,e.offsetY)};
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId);
+ const node=nodes.find(n=>Math.hypot(e.offsetX-dx-n.x*zoom,e.offsetY-dy-n.y*zoom)<17);
+ drag={node,x:e.offsetX,y:e.offsetY};if(node)inspect(node)
+};
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ const x=e.offsetX-drag.x,y=e.offsetY-drag.y;
+ if(drag.node){drag.node.x+=x/zoom;drag.node.y+=y/zoom}else{dx+=x;dy+=y}
+ drag.x=e.offsetX;drag.y=e.offsetY;draw()
+};
+canvas.onpointerup=canvas.onpointercancel=()=>drag=null;
+$('query').oninput=()=>inspect(null);$('fit').onclick=fit;$('more').onclick=()=>scale(1.3);$('less').onclick=()=>scale(.77);
+window.onresize=fit;
+// Pull connected nodes together, then separate nearby labels using spatial bins.
+for(let step=0;step<70;step++){
+ for(const {a,b} of edges){
+  const x=b.x-a.x,y=b.y-a.y,r=Math.hypot(x,y)||1;
+  const f=(r-150)*.1/r/Math.max(1,a.near.size,b.near.size);
+  a.x+=x*f;a.y+=y*f;b.x-=x*f;b.y-=y*f
+ }
+ const bins=new Map();
+ for(const a of nodes){
+  const i=Math.floor(a.x/170),j=Math.floor(a.y/76);
+  for(let x=i-1;x<=i+1;x++)for(let y=j-1;y<=j+1;y++)for(const b of bins.get(x+','+y)||[]){
+   const u=(a.x-b.x)/170,v=(a.y-b.y)/76,r=Math.hypot(u,v)||.001;
+   if(r<1){const k=(1-r)*.45/r;a.x+=170*u*k;b.x-=170*u*k;a.y+=76*v*k;b.y-=76*v*k}
+  }
+  const key=i+','+j;if(!bins.has(key))bins.set(key,[]);bins.get(key).push(a)
+ }
+}
+fit();inspect(null)
+</script></html>
