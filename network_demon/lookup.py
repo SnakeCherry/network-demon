@@ -153,6 +153,8 @@ def render(people):
                 tag += f" · {period['start']} to {period['end']}"
                 if period.get('derived'):
                     tag += ' · derived'
+            if item.get('match') == 'related':
+                tag += f" · related wording · cosine {item['similarity']:.2f}"
             if item.get('corrected'):
                 tag += ' · corrected'
             lines.append(f"  {LABELS[item['kind']]} · {item['value']}  "

@@ -23,7 +23,7 @@ PERSON = [
 ]
 
 
-def answer(db, question, previous=None):
+def answer(db, question, previous=None, *, related=False):
     """Return the response and a single unambiguous subject for a follow-up."""
     text = ' '.join(question.strip().rstrip('?.!').replace('’', "'").split())
     if not text:
@@ -73,5 +73,9 @@ def answer(db, question, previous=None):
     text = re.sub(r"^who (?:could|can) I ask about ", "Who can help with ", text, flags=re.I)
     text = re.sub(r"^who (?:can|could) help me (?:to )?(?:find|understand) ",
                   "Who can help with ", text, flags=re.I)
-    people = lookup.find(db, text)
+    if related:
+        from .semantic import find
+        people = find(db, text)
+    else:
+        people = lookup.find(db, text)
     return lookup.render(people), people[0]['id'] if len(people) == 1 else None

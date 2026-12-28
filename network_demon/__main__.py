@@ -50,6 +50,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")
     ask = commands.add_parser("ask", help="Ask about people or connections")
+    ask.add_argument("--semantic", action="store_true", help="Also check related expertise locally")
     ask.add_argument("words", nargs="*")
     for action in (ask, note):
         source = action.add_mutually_exclusive_group()
@@ -143,7 +144,7 @@ def main():
                 raise ValueError("Choose text or speech")
             question = speech(args)
             if question is not None or args.words:
-                print(conversation.answer(db, question if question is not None else " ".join(args.words))[0])
+                print(conversation.answer(db, question if question is not None else " ".join(args.words), related=args.semantic)[0])
                 return
             previous = None
             while True:
@@ -154,7 +155,7 @@ def main():
                 if question.strip().casefold() in ("exit", "quit", ""):
                     break
                 try:
-                    result, previous = conversation.answer(db, question, previous)
+                    result, previous = conversation.answer(db, question, previous, related=args.semantic)
                     print(result)
                 except ValueError as error:
                     previous = None
