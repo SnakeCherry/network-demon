@@ -40,3 +40,9 @@ class Dates(unittest.TestCase):
         identity.correct(db, 1, 'education', 'Yale', None)
         identity.correct(db, 1, 'former', 'Oak', 'Elm')
         self.assertIn('No supported path', graph.explain(graph.build(db), 'Ken', 'Joy'))
+
+    def test_finished_job_cannot_double_as_current(self):
+        db = store.connect(':memory:')
+        self.addCleanup(db.close)
+        save(db, 'Alex worked at Oak from 2015 to 2019.', 'Alex', former='Oak', employer='Oak')
+        self.assertEqual(store.profile(db, 1)['history'][0]['facts'], {'former':'Oak'})
