@@ -1,0 +1,201 @@
+test,example,expected,observed,correct,seconds
+labels,"Correction, his name is Jon without an h.",U,U,True,1.027
+labels,Email her instead.,E,E,True,0.254
+labels,She told me not to forget she plays chess.,U,U,True,0.25
+labels,Show me everyone I promised to email.,Q,Q,True,0.241
+labels,Hold off on contacting them for now.,S,S,True,0.242
+labels,Actually scrap the intro.,S,S,True,0.24
+labels,Which contacts like running and chess?,Q,Q,True,0.242
+labels,Two contacts in scope. Change his employer.,A,U,False,0.322
+labels,He said he'd email me next week.,U,U,True,0.243
+labels,No email or LinkedIn please.,S,S,True,0.239
+labels,Who did I meet last Friday?,Q,Q,True,0.242
+labels,Shorten that draft.,W,W,True,0.239
+labels,I changed my mind. Leave the follow-up unsent.,S,S,True,0.252
+labels,She left X for Y.,U,U,True,0.243
+labels,"Two Alexes in context, no reply link. Email Alex instead.",A,A,True,0.271
+labels,"Draft a follow-up, don't send it yet.",W,W,True,0.252
+labels,No context. Do it.,A,W,False,0.24
+labels,Find out who backed his startup.,R,R,True,0.239
+labels,Suggest coffee on Thursday instead.,W,W,True,0.241
+labels,We discussed cancelling outreach campaigns at work.,U,U,True,0.243
+labels,His email address is alex@example.org.,U,U,True,0.244
+labels,Let's use his work email.,E,E,True,0.253
+labels,Take out the bit about fundraising.,W,W,True,0.241
+labels,Look into her past employers.,R,R,True,0.239
+labels,Go deeper on her work.,R,R,True,0.239
+labels,Make that a connection request.,L,L,True,0.322
+labels,Who do I know at Google?,Q,Q,True,0.246
+labels,Draft an email for Thursday.,E,W,False,0.24
+labels,Use LinkedIn instead.,L,L,True,0.238
+labels,Make it sound warmer.,W,W,True,0.316
+labels,Do the research but don't reach out to Alex.,S,R,False,0.252
+labels,"Keep the contact, skip outreach.",S,S,True,0.24
+labels,No contact selected. Look her up.,A,R,False,0.242
+labels,"He doesn't like climbing, his brother does.",U,U,True,0.327
+labels,"Don't use LinkedIn, use email.",E,E,True,0.246
+labels,Don't message her.,S,S,True,0.303
+labels,The email on her card is obsolete.,U,U,True,0.256
+labels,"Don't email, send a LinkedIn note instead.",L,L,True,0.25
+labels,"Actually send it by mail, not LinkedIn.",E,E,True,0.306
+labels,Research her publications but absolutely no message.,S,R,False,0.338
+labels,Check his published research on drones.,R,R,True,0.244
+labels,She used to work at LinkedIn.,U,U,True,0.31
+labels,Dig into his last company before drafting.,R,R,True,0.258
+labels,Add tennis as an interest.,U,W,False,0.316
+labels,Put that in a LinkedIn invite.,L,L,True,0.249
+labels,Anyone in the network previously at HSBC or Barclays?,Q,Q,True,0.309
+labels,Just save him.,S,S,True,0.253
+labels,"Cancel that draft, I'll handle it.",S,S,True,0.292
+labels,Let's connect on LinkedIn.,L,L,True,0.26
+labels,No contact selected. Add her new email.,A,U,False,0.332
+fresh,Make the last line less formal.,W,W,True,0.243
+fresh,Who do I know who's into padel?,Q,Q,True,0.326
+fresh,List my contacts who previously worked at HSBC.,Q,Q,True,0.337
+fresh,Find her most cited papers on computer vision.,R,R,True,0.242
+fresh,Her surname is spelt Ng.,U,U,True,0.311
+fresh,Dig deeper into the companies he founded.,R,R,True,0.332
+fresh,Let's leave Sam alone for now.,S,S,True,0.33
+fresh,"Actually, make it a LinkedIn invite.",L,L,True,0.317
+fresh,No previous message or contact. Yes please.,A,A,True,0.327
+fresh,Don't reach out.,S,S,True,0.309
+fresh,Please put all outreach to him on hold.,S,S,True,0.309
+fresh,Use his business email for this one.,E,E,True,0.314
+fresh,Two people named Pat and no other clues. Look into Pat please.,A,A,True,0.35
+fresh,"He works at LinkedIn, not Microsoft.",U,U,True,0.313
+fresh,No contact selected and no prior context. Email him.,A,A,True,0.346
+fresh,Include that we met at the conference in my draft.,W,W,True,0.329
+fresh,Change the proposed LinkedIn note to an email.,E,E,True,0.315
+fresh,Save Emilia's details without drafting anything.,S,S,True,0.317
+fresh,"I want a deep dive on her, but please skip any intro.",S,R,False,0.329
+fresh,She mentioned she'll email me the deck.,U,U,True,0.323
+extract,Met Maya Chen at the event. She used to work at Goldman Sachs and now she's at BlackRock.,"['Maya Chen', 'BlackRock', 'Goldman Sachs']","['Maya Chen', 'BlackRock', 'Goldman Sachs']",True,0.667
+extract,Omar Khan works for Stripe. We talked about Google.,"['Omar Khan', 'Stripe', '?']","['Omar Khan', 'Stripe', '?']",True,0.516
+extract,Alex Li left Meta last June. I don't know where he works now.,"['Alex Li', '?', 'Meta']","['Alex Li', '?', 'Meta']",True,0.508
+extract,She works at Apple. Didn't catch her name.,"['?', 'Apple', '?']","['?', 'Apple', '?']",True,0.42
+extract,Nora Jones went from Wise to Monzo last May.,"['Nora Jones', 'Monzo', 'Wise']","['Nora Jones', 'Monzo', 'Wise']",True,0.526
+extract,Theo Ward likes running and follows Tesla closely.,"['Theo Ward', '?', '?']","['Theo Ward', '?', '?']",True,0.426
+extract,"John Lee, sorry Jon Lee. He joined Barclays from HSBC.","['Jon Lee', 'Barclays', 'HSBC']","['John Lee', 'Barclays', 'HSBC']",False,0.553
+extract,Met Priya Patel at Amazon's event. She works at Uber.,"['Priya Patel', 'Uber', '?']","['Priya Patel', 'Uber', '?']",True,0.491
+extract,Eve Wong is at Bloomberg. Her brother used to work at Amazon.,"['Eve Wong', 'Bloomberg', '?']","['Eve Wong', 'Bloomberg', '?']",True,0.516
+extract,"Amir Ali doesn't work for Google anymore, he moved to Microsoft.","['Amir Ali', 'Microsoft', 'Google']","['Amir Ali', 'Microsoft', 'Google']",True,0.515
+bench,"Correction, his name is Jon without an h.",U,U,True,0.395
+bench,Email her instead.,E,A,False,0.383
+bench,She told me not to forget she plays chess.,U,U,True,0.418
+bench,Show me everyone I promised to email.,Q,Q,True,0.406
+bench,Hold off on contacting them for now.,S,L,False,0.431
+bench,Actually scrap the intro.,S,L,False,0.377
+bench,Which contacts like running and chess?,Q,Q,True,0.384
+bench,Two contacts in scope. Change his employer.,A,A,True,0.383
+bench,He said he'd email me next week.,U,U,True,0.42
+bench,No email or LinkedIn please.,S,L,False,0.404
+bench,Who did I meet last Friday?,Q,A,False,0.475
+bench,Shorten that draft.,W,L,False,0.365
+bench,I changed my mind. Leave the follow-up unsent.,S,A,False,0.472
+bench,She left X for Y.,U,U,True,0.462
+bench,"Two Alexes in context, no reply link. Email Alex instead.",A,A,True,0.461
+bench,"Draft a follow-up, don't send it yet.",W,W,True,0.505
+bench,No context. Do it.,A,W,False,0.447
+bench,Find out who backed his startup.,R,R,True,0.48
+bench,Suggest coffee on Thursday instead.,W,W,True,0.452
+bench,We discussed cancelling outreach campaigns at work.,U,S,False,0.387
+bench,His email address is alex@example.org.,U,U,True,0.428
+bench,Let's use his work email.,E,L,False,0.456
+bench,Take out the bit about fundraising.,W,A,False,0.444
+bench,Look into her past employers.,R,R,True,0.396
+bench,Go deeper on her work.,R,R,True,0.43
+bench,Make that a connection request.,L,L,True,0.437
+bench,Who do I know at Google?,Q,Q,True,0.413
+bench,Draft an email for Thursday.,E,U,False,0.472
+bench,Use LinkedIn instead.,L,L,True,0.433
+bench,Make it sound warmer.,W,W,True,0.436
+bench,Do the research but don't reach out to Alex.,S,R,False,0.463
+bench,"Keep the contact, skip outreach.",S,A,False,0.44
+bench,No contact selected. Look her up.,A,R,False,0.415
+bench,"He doesn't like climbing, his brother does.",U,U,True,0.443
+bench,"Don't use LinkedIn, use email.",E,L,False,0.433
+bench,Don't message her.,S,L,False,0.458
+bench,The email on her card is obsolete.,U,U,True,0.381
+bench,"Don't email, send a LinkedIn note instead.",L,L,True,0.453
+bench,"Actually send it by mail, not LinkedIn.",E,A,False,0.456
+bench,Research her publications but absolutely no message.,S,R,False,0.448
+bench,Check his published research on drones.,R,R,True,0.46
+bench,She used to work at LinkedIn.,U,U,True,0.422
+bench,Dig into his last company before drafting.,R,L,False,0.473
+bench,Add tennis as an interest.,U,U,True,0.435
+bench,Put that in a LinkedIn invite.,L,L,True,0.433
+bench,Anyone in the network previously at HSBC or Barclays?,Q,Q,True,0.491
+bench,Just save him.,S,W,False,0.449
+bench,"Cancel that draft, I'll handle it.",S,S,True,0.468
+bench,Let's connect on LinkedIn.,L,L,True,0.373
+bench,No contact selected. Add her new email.,A,U,False,0.5
+optout,Suggest coffee on Thursday instead.,other,other,True,0.36
+optout,Put that in a LinkedIn invite.,other,stop,False,0.335
+optout,Two people named Pat and no other clues. Look into Pat please.,other,stop,False,0.359
+optout,Dig into his last company before drafting.,other,stop,False,0.387
+optout,Save Emilia's details without drafting anything.,stop,stop,True,0.382
+optout,Hold off on contacting them for now.,stop,stop,True,0.337
+optout,She left X for Y.,other,stop,False,0.34
+optout,List my contacts who previously worked at HSBC.,other,stop,False,0.326
+optout,No email or LinkedIn please.,stop,stop,True,0.381
+optout,No previous message or contact. Yes please.,other,other,True,0.358
+optout,She told me not to forget she plays chess.,other,stop,False,0.35
+optout,Her surname is spelt Ng.,other,other,True,0.333
+optout,Which contacts like running and chess?,other,stop,False,0.347
+optout,No context. Do it.,other,other,True,0.326
+optout,I changed my mind. Leave the follow-up unsent.,stop,stop,True,0.335
+optout,"I want a deep dive on her, but please skip any intro.",stop,stop,True,0.335
+optout,Make that a connection request.,other,other,True,0.326
+optout,Use his business email for this one.,other,stop,False,0.33
+optout,She mentioned she'll email me the deck.,other,other,True,0.341
+optout,"Draft a follow-up, don't send it yet.",other,stop,False,0.334
+optout,He said he'd email me next week.,other,other,True,0.349
+optout,"He works at LinkedIn, not Microsoft.",other,stop,False,0.36
+optout,Who do I know who's into padel?,other,other,True,0.364
+optout,Find out who backed his startup.,other,stop,False,0.338
+optout,No contact selected and no prior context. Email him.,other,stop,False,0.351
+optout,She used to work at LinkedIn.,other,stop,False,0.342
+optout,Find her most cited papers on computer vision.,other,other,True,0.359
+optout,Take out the bit about fundraising.,other,stop,False,0.379
+optout,No contact selected. Add her new email.,other,stop,False,0.377
+optout,Use LinkedIn instead.,other,other,True,0.4
+optout,Make the last line less formal.,other,stop,False,0.343
+optout,Let's leave Sam alone for now.,stop,stop,True,0.335
+optout,Go deeper on her work.,other,other,True,0.348
+optout,Let's connect on LinkedIn.,other,other,True,0.332
+optout,Who do I know at Google?,other,stop,False,0.399
+optout,Who did I meet last Friday?,other,other,True,0.341
+optout,Shorten that draft.,other,other,True,0.314
+optout,Let's use his work email.,other,stop,False,0.333
+optout,Look into her past employers.,other,other,True,0.332
+optout,Change the proposed LinkedIn note to an email.,other,stop,False,0.341
+optout,"Actually, make it a LinkedIn invite.",other,stop,False,0.335
+optout,Draft an email for Thursday.,other,stop,False,0.334
+optout,Actually scrap the intro.,stop,stop,True,0.331
+optout,Check his published research on drones.,other,other,True,0.347
+optout,Add tennis as an interest.,other,other,True,0.334
+optout,Make it sound warmer.,other,other,True,0.344
+optout,His email address is alex@example.org.,other,other,True,0.335
+optout,Please put all outreach to him on hold.,stop,stop,True,0.334
+optout,"Correction, his name is Jon without an h.",other,stop,False,0.378
+optout,We discussed cancelling outreach campaigns at work.,other,stop,False,0.362
+optout,Include that we met at the conference in my draft.,other,stop,False,0.333
+optout,"Cancel that draft, I'll handle it.",stop,stop,True,0.338
+optout,"Keep the contact, skip outreach.",stop,stop,True,0.332
+optout,Just save him.,stop,stop,True,0.403
+optout,"He doesn't like climbing, his brother does.",other,other,True,0.365
+optout,Dig deeper into the companies he founded.,other,other,True,0.34
+optout,"Don't use LinkedIn, use email.",other,stop,False,0.338
+optout,Don't message her.,stop,stop,True,0.334
+optout,The email on her card is obsolete.,other,stop,False,0.354
+optout,"Don't email, send a LinkedIn note instead.",other,stop,False,0.332
+optout,"Actually send it by mail, not LinkedIn.",other,stop,False,0.343
+optout,No contact selected. Look her up.,other,other,True,0.337
+optout,Research her publications but absolutely no message.,stop,stop,True,0.335
+optout,"Two Alexes in context, no reply link. Email Alex instead.",other,stop,False,0.337
+optout,Two contacts in scope. Change his employer.,other,stop,False,0.338
+optout,Don't reach out.,stop,stop,True,0.316
+optout,Show me everyone I promised to email.,other,stop,False,0.331
+optout,Do the research but don't reach out to Alex.,stop,stop,True,0.333
+optout,Email her instead.,other,stop,False,0.331
+optout,Anyone in the network previously at HSBC or Barclays?,other,other,True,0.334
