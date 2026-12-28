@@ -56,6 +56,12 @@ def resolve(graph, text):
     return found[0]
 
 
+GENERIC_MEETINGS = {
+    'work', 'school', 'college', 'university', 'a conference', 'a meeting',
+    'a party', 'the office', 'an event', 'online', 'a friend', 'my colleague',
+}
+
+
 def paths(graph, start, end=None, depth=4):
     """Find shortest routes and retain distinct shared neighbours for each person."""
     if start == end:
@@ -67,6 +73,8 @@ def paths(graph, start, end=None, depth=4):
         if edge['kind'] in ('likes', 'specialism'):
             continue  # shared topics alone cannot establish a path
         a, b = edge['source'], edge['target']
+        if edge['kind'] == 'met' and normal(graph['nodes'][b]['label']) in GENERIC_MEETINGS:
+            continue
         for x, y in ((a, b), (b, a)):
             adjacent[x].setdefault(y, []).append(edge)
     queue = deque([[start]])
@@ -89,7 +97,7 @@ def paths(graph, start, end=None, depth=4):
                     queue.append(route)
 
 
-def explain(graph, first, second=None, depth=None):
+def explain(graph, first, second=None, depth=None, order='count'):
     start = resolve(graph, first)
     end = resolve(graph, second) if second else None
 
@@ -101,7 +109,10 @@ def explain(graph, first, second=None, depth=None):
         return f"{node['label']} ({node['kind']})"
 
     lines = []
-    for route in paths(graph, start, end, depth if depth is not None else (4 if end else 2)):
+    routes = list(paths(graph, start, end, depth if depth is not None else (4 if end else 2)))
+    if not end:
+        routes = rank(graph, routes, order)
+    for route in routes:
         direct = len(route['path']) == 2 and any(
             e['kind'] == 'connection' for e in route['evidence'][0])
         title = 'Recorded relationship' if direct else 'Possible link'
@@ -128,3 +139,30 @@ def export_html(data, path):
     payload = json.dumps(data).replace('<', r'\u003c')
     with path.open('x', encoding='utf-8') as output:
         output.write(template.replace('GRAPH_DATA', payload))
+
+
+def rank(graph, routes, mode='count'):
+    """Adamic–Adar on shared contexts. Repeated mentions add no weight."""
+    from math import log
+    if mode not in ('count', 'rarity'):
+        raise ValueError("Choose count or rarity")
+    people = defaultdict(set)
+    for edge in graph['edges']:
+        if edge['kind'] in ('employer', 'former', 'met'):
+            people[edge['target']].add(edge['source'])
+    supports = defaultdict(set)
+    for route in routes:
+        path = route['path']
+        if len(path) == 3 and path[1] in people:
+            supports[path[-1]].add(path[1])
+    scores = {key: sum(1/log(len(people[c])) if mode == 'rarity' else 1
+                       for c in sorted(contexts)) for key, contexts in supports.items()}
+
+    def priority(route):
+        path = route['path']
+        explicit = len(path) == 2 and any(e['kind'] == 'connection'
+                                          for e in route['evidence'][0])
+        target = path[-1]
+        return (0 if explicit else len(path), -scores.get(target, 0),
+                normal(graph['nodes'][target]['label']), target, path[1])
+    return sorted(routes, key=priority)
