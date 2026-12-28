@@ -1,7 +1,7 @@
 """Local read-only questions. Never submit spoken queries to the note interpreter."""
 import re
 
-from . import graph, lookup
+from . import graph, lookup, intelligence
 
 
 PAIR = re.compile(
@@ -28,6 +28,9 @@ def answer(db, question, previous=None, *, related=False):
     text = ' '.join(question.strip().rstrip('?.!').replace('’', "'").split())
     if not text:
         raise ValueError('Ask a question')
+    result = intelligence.answer(db,text)
+    if result is not None:
+        return result, None
     intro = re.fullmatch(r"(?:who (?:could|can|might) introduce me to|how (?:do|can) I get (?:an introduction|introduced) to|best introduction to) (.+)", text, re.I)
     if intro:
         return graph.introduction_report(graph.build(db), intro[1]), None

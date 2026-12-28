@@ -90,3 +90,15 @@ def reconcile(note, data, captured):
             data['former'], data['employer'] = employer, ''
             data['evidence']['former'] = data['evidence'].pop('employer')
             entry['kind'] = 'former'
+
+
+def precedes(a, b):
+    """Strictly finished before the next stint started, at calendar-month precision."""
+    if not a or not b:
+        return 'unknown'
+    end, start = bounds(a['end']), bounds(b['start'])
+    if end[1] < start[0]:
+        return 'definite'
+    earliest_end = max(end[0], bounds(a['start'])[0])
+    latest_start = min(start[1], bounds(b['end'])[1])
+    return 'possible' if earliest_end < latest_start else 'excluded'
