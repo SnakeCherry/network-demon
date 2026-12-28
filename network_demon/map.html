@@ -45,7 +45,7 @@ function inspect(n){
  if(!n){
   const q=$('query').value.toLowerCase();
   add(panel,'p','Select a node to see evidence. Drag to move, scroll to zoom.');
-  add(panel,'small','Shared topics and workplaces do not establish acquaintance. Dates refer to notes.');
+  add(panel,'small','Shared topics and workplaces do not establish acquaintance. Dates show when evidence was recorded, not when people met.');
   for(const v of nodes.filter(v=>title(v).toLowerCase().includes(q))){
    const box=add(panel,'article','');add(box,'button',title(v)).onclick=()=>focusNode(v)
   }

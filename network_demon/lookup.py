@@ -18,7 +18,7 @@ QUESTIONS = [
     (r'studied at|attended', ('education',)),
     (r'likes?|loves?|enjoys?|is interested in', ('likes',)),
     (r'speciali[sz]es in|is an expert in', ('specialism',)),
-    (r'(?:works|worked|has worked) (?:at|for)', ('employer', 'former', 'affiliation')),
+    (r'(?:works|worked|has worked) (?:at|for)|at', ('employer', 'former', 'affiliation')),
     (r'(?:can|offered to) introduce me to', ('introduction',)),
 ]
 

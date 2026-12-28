@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from network_demon import graph, identity, importer, lookup, mobile, store
+from network_demon import conversation, graph, identity, importer, lookup, mobile, store
 
 
 class Importer(unittest.TestCase):
@@ -42,6 +42,9 @@ class Importer(unittest.TestCase):
         self.assertIn('Connected on LinkedIn',lookup.render([lookup.describe(self.db,1)]))
         data = graph.build(self.db)
         self.assertEqual({e['target'] for e in data['edges']},{'company:oak'})
+        reply,_ = conversation.answer(self.db,'Who do I know at Oak?')
+        self.assertIn('Jo Hall',reply)
+        self.assertIn('Ben May',reply)
         self.assertIn('Oak',graph.explain(data,'Jo Hall','Ben May'))
         self.assertNotIn('jo@example',json.dumps(mobile.snapshot(self.db)))
         self.assertEqual(self.db.execute('SELECT count(*) FROM tasks').fetchone()[0],0)
@@ -75,3 +78,16 @@ class Importer(unittest.TestCase):
         report = importer.run(self.db,[file],True)
         self.assertEqual(report['counts'],dict(rows=3,create=1,ambiguous=1,invalid=1))
         self.assertEqual(importer.run(self.db,[file],True)['counts']['repeated'],2)
+
+    def test_weak_keys(self):
+        file = self.file('google','Name,Phone 1 - Value\nJo Hall,07700900123\nJo Hall,07700900123\nJo A Hall,\nJ Hall,07700900123')
+        result = importer.run(self.db,[file],True)
+        self.assertEqual(result['counts'],dict(rows=4,create=1,ambiguous=3))
+        self.assertEqual(result['people'],1)
+
+    def test_split_identifiers(self):
+        file = self.file('google','Name,Email 1 - Value,Phone 1 - Value\nJo Hall,j@example.org,\nBen May,,+447700900123\nJo Hall,j@example.org,+447700900123')
+        importer.run(self.db,[file],True)
+        row, = list(importer.pending(self.db))
+        self.assertEqual([p['id'] for p in row['candidates']],[1,2])
+        self.assertEqual(row['reason'],'ambiguous')

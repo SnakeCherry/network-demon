@@ -9,14 +9,22 @@ from . import contact_files, enrichment, graph, identity, lookup, store
 
 def tokens(name, facts):
     yield 'name', graph.normal(name)
+    parts = graph.normal(name).split()
+    if len(parts) >= 2:
+        yield 'short_name', (parts[0], parts[-1])
     for kind, raw in facts:
         value = contact_files.normalize(kind, raw)
         if kind == 'email' and re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', value):
             yield kind, value
         elif kind == 'phone' and re.fullmatch(r'\+[1-9]\d{7,14}', value):
             yield kind, value
+        elif kind == 'phone' and re.fullmatch(r'\d{7,15}', value):
+            yield 'local_phone', value
         elif kind == 'website' and re.fullmatch(r'https?://(?:www\.)?linkedin\.com/in/[^/?#]+/?',value,re.I):
             yield 'linkedin', value.rstrip('/').split('/')[-1].casefold()
+
+
+STRONG = {'email', 'phone', 'linkedin'}
 
 
 class Index:
@@ -46,7 +54,7 @@ class Index:
         if len(matches)==1:
             key = next(iter(matches))
             shared = {k for k,v in keys & self.keys[key]}
-            if 'name' in shared and len(shared)>1:
+            if 'name' in shared and shared & STRONG:
                 for kind,value in item['facts']:
                     known = self.facts[key][kind]
                     if known and graph.normal(value) not in known:
@@ -80,6 +88,8 @@ def attach(db, index, row, item, key):
 
 
 def run(db, files, apply=False, details=False):
+    if not files:
+        raise ValueError('Provide --linkedin, --apple, --google or --samsung with an export path')
     counts = Counter()
     issues, seen = [], Counter()
     with db:
@@ -98,7 +108,7 @@ def run(db, files, apply=False, details=False):
                 # Identical name-only rows might be different people. Preserve multiplicity
                 # within a file while making a replay of the same file idempotent.
                 occurrence = 0
-                if len(set(tokens(item['name'],item['facts']))) == 1:
+                if not any(k in STRONG for k,_ in tokens(item['name'],item['facts'])):
                     seen[source,path,digest] += 1
                     occurrence = seen[source,path,digest]
                 inserted = db.execute("""INSERT INTO contact_imports(source,digest,occurrence,data)
