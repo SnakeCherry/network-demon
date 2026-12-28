@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, enrichment, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
@@ -145,6 +145,17 @@ def main():
     dismiss_item = commands.add_parser("dismiss-inbox")
     dismiss_item.add_argument("id", type=int)
     dismiss_item.add_argument("--confirm-no-opt-out", action="store_true", required=True)
+    commands.add_parser("claims").add_argument("--contact", type=int)
+    claim = commands.add_parser("claim")
+    claim.add_argument("id", type=int)
+    claim.add_argument("action", choices=("accept", "reject", "revoke"))
+    claim.add_argument("--contact", type=int, required=True)
+    claim.add_argument("--confirm-difference", action="store_true")
+    commands.add_parser("enrich-image").add_argument("id", type=int)
+    public = commands.add_parser("enrich")
+    public.add_argument("contact", type=int)
+    public.add_argument("--wikidata", required=True)
+    public.add_argument("--confirm-identity", required=True, action="store_true")
     args = parser.parse_args()
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
@@ -152,6 +163,24 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "claims":
+            for row in db.execute("SELECT * FROM claims WHERE ? IS NULL OR contact=? ORDER BY id",
+                                  (args.contact, args.contact)):
+                item = dict(row)
+                if row['state'] == 'pending':
+                    item['differences'] = enrichment.conflicts(db, row)
+                print(json.dumps(item, ensure_ascii=False))
+            return
+        if cmd == "claim":
+            print(enrichment.review(db, args.id, args.action, contact=args.contact,
+                                    confirm=args.confirm_difference))
+            return
+        if cmd == "enrich-image":
+            enrichment.from_image(db, args.id)
+            return
+        if cmd == "enrich":
+            enrichment.wikidata(db, args.contact, args.wikidata)
+            return
         if cmd == "process-inbox":
             inbox.run(db, args)
             return

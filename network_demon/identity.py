@@ -54,6 +54,11 @@ def merge(db, keep, duplicate):
         db.execute('INSERT INTO merges(old,kept) VALUES (?,?)', (duplicate, keep))
         db.execute('UPDATE notes SET contact=? WHERE contact=?', (keep, duplicate))
         db.execute('UPDATE images SET contact=? WHERE contact=?', (keep, duplicate))
+        db.execute("UPDATE claims SET state='stale' WHERE state='pending' AND contact IN (?,?)",
+                   (keep, duplicate))
+        db.execute("UPDATE OR IGNORE claims SET contact=? WHERE contact=? AND state='accepted'",
+                   (keep,duplicate))
+        db.execute("UPDATE claims SET state='stale' WHERE contact=? AND state='accepted'", (duplicate,))
         if a['blocked'] or b['blocked']:
             store._block(db, keep)
 

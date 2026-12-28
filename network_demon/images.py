@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import store
+from . import store, enrichment
 
 
 def read_image(path):
@@ -47,6 +47,7 @@ def stage(db, path, *, note=None, reading=None, inbox=None):
     if inbox is not None:
         details.update(path=f'inbox/{inbox}', inbox=inbox, description=description,
                        reader='Qwen3.5-9B' if reading else 'OCR')
+    details["suggested_contact"] = enrichment.suggest(db, lines)
     with db:
         key = db.execute('INSERT INTO images(data) VALUES (?)', (json.dumps(details),)).lastrowid
         if inbox is not None:
@@ -70,3 +71,5 @@ def review(db, key, target, name):
                     line.strip().casefold() for line in lines}:
                 raise ValueError('Verify contact ID and exact name against an image line')
             db.execute('UPDATE images SET contact=? WHERE id=?', (target, key))
+            data = json.loads(row[0])
+            enrichment.propose(db,target,'image:'+data['sha256'],enrichment.card_fields(data))

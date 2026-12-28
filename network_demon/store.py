@@ -19,6 +19,11 @@ def connect(path, *, uri=False):
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, blocked INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS claims(
+            id INTEGER PRIMARY KEY, contact INTEGER REFERENCES contacts, kind TEXT NOT NULL,
+            value TEXT NOT NULL, quote TEXT NOT NULL, source TEXT NOT NULL, stamp TEXT NOT NULL,
+            state TEXT DEFAULT 'pending', created TEXT DEFAULT CURRENT_TIMESTAMP, decided TEXT,
+            UNIQUE(contact,kind,value,source));
         CREATE TABLE IF NOT EXISTS merges(
             old INTEGER PRIMARY KEY REFERENCES contacts, kept INTEGER REFERENCES contacts,
             created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -311,8 +316,14 @@ def network_profiles(db):
     """Read a consistent projection without fetching images or running per-person SQL."""
     db.execute("SAVEPOINT network_snapshot")
     try:
-        people = {row["id"]: dict(row, history=[]) for row in db.execute(
-            "SELECT id,name,blocked FROM active_contacts ORDER BY id")}
+        people = {}
+        for row in db.execute("""SELECT a.id AS person,a.name,a.blocked,c.* FROM active_contacts a
+                                 LEFT JOIN claims c ON c.contact=a.id AND c.state='accepted'
+                                 ORDER BY a.id,c.id"""):
+            person = people.setdefault(row['person'], dict(id=row['person'], name=row['name'],
+                                       blocked=row['blocked'], history=[], claims=[]))
+            if row['id'] is not None:
+                person['claims'].append(dict(row))
         holds = {row[0] for row in db.execute("SELECT contact FROM effective_holds")}
         holds.update(row[0] for row in db.execute("""
             SELECT contact FROM notes JOIN tasks ON tasks.note=notes.id
@@ -344,7 +355,9 @@ def profile(db, key):
         history.append(_encounter(row, person, corrections))
     evidence = [dict(json.loads(row["data"]), image=row["id"]) for row in db.execute(
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
-    return dict(person, history=history, images=evidence,
+    claims = [dict(r) for r in db.execute(
+        "SELECT * FROM claims WHERE state='accepted' AND contact=? ORDER BY id", (key,))]
+    return dict(person, history=history, images=evidence, claims=claims,
                 relationship=relationships.timeline(history))
 
 
