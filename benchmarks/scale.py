@@ -41,7 +41,7 @@ def measure(db, fn, repeats=25):
         start = perf_counter()
         fn()
         times.append(1000*(perf_counter()-start))
-    return dict(selects=sum(s.lstrip().upper().startswith('SELECT') for s in statements),
+    return dict(selects=sum(s.lstrip().upper().startswith(('SELECT','WITH')) for s in statements),
                 median_ms=round(median(times), 3),
                 p95_ms=round(sorted(times)[math.ceil(.95*repeats)-1], 3),
                 digest=hashlib.sha256(json.dumps(output, sort_keys=True).encode()).hexdigest())

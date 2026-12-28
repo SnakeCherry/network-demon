@@ -63,8 +63,11 @@ def connect(path, *, uri=False):
 
 
 def unresolved(db, target):
-    return bool(db.execute("""SELECT 1 FROM outreach_holds
-                              WHERE contact IS NULL OR contact=? LIMIT 1""", (target,)).fetchone())
+    # Materialize only unresolved rows before testing their computed scope.
+    # Predicate pushdown otherwise runs mentions() on already accepted notes.
+    return bool(db.execute("""WITH scopes AS MATERIALIZED (SELECT contact FROM outreach_holds)
+                              SELECT 1 FROM scopes WHERE contact IS NULL OR contact=? LIMIT 1""",
+                           (target,)).fetchone())
 
 
 def held(db, target):
@@ -75,9 +78,10 @@ def held(db, target):
 
 def _pause_drafts(db):
     """The model and the review path can only tighten the interlock."""
-    db.execute("""UPDATE tasks SET state='paused'
+    db.execute("""WITH scopes AS MATERIALIZED (SELECT contact FROM outreach_holds)
+                  UPDATE tasks SET state='paused'
                   WHERE kind='draft' AND state='pending' AND EXISTS (
-                      SELECT 1 FROM outreach_holds h JOIN notes n ON n.id=tasks.note
+                      SELECT 1 FROM scopes h JOIN notes n ON n.id=tasks.note
                       WHERE h.contact IS NULL OR h.contact=n.contact
                   )""")
 
