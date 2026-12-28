@@ -376,3 +376,25 @@ python3 -m unittest
 
 The final split has now been used. Choose new material for future independent
 claims. Record only synthetic fixtures in published output.
+
+## Build a profile over time
+
+Use a short sentence for each detail. For example, “I met Maya Chen at
+London Tech Week. She specialises in robotics. She likes hiking and jazz.”
+Record later encounters with the verified contact ID. For example,
+“She also enjoys pottery. She offered to help me with robot prototyping.
+We discussed sailing.” A discussion alone is no evidence of a hobby.
+
+Inspect the proposed observations before acceptance. Only accepted notes
+contribute to the profile. Use `profile 1` for dated history and the
+relationship summary. Earlier accepted notes are interpreted locally at
+read time and labelled derived. Review those interpretations against the
+quoted source. A later “She dislikes hiking” replaces that preference in
+the summary while the first encounter remains in history. Changes match by
+exact topic ignoring case. A standalone “She no longer likes jazz” can
+update a previously recorded hobby. Check any stop flag carefully before
+acceptance. A confirmed stop blocks outreach indefinitely.
+
+These are simple English patterns. Pronouns can be ambiguous, and a role,
+an offer or a preference may have changed. Verify identity, date and context.
+No profile detail authorises a message or changes delivery settings.

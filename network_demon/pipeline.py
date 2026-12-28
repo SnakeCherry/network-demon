@@ -2,6 +2,7 @@
 import re
 from datetime import date
 
+from . import relationships
 from .facts import attribute
 from .intent import FIELDS, validate
 from .outreach import direct_request
@@ -35,7 +36,7 @@ def evidence(note, data):
     return spans
 
 
-def interpret(note, raw, selected=None, captured=None):
+def interpret(note, raw, selected=None, captured=None, *, known_likes=()):
     text = note.replace("’", "'")
     wait = WAIT.search(text)
     when = requested_time(note)
@@ -47,7 +48,14 @@ def interpret(note, raw, selected=None, captured=None):
                                r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)\b", note)
             if target:
                 raw = dict(raw, name=target[1])
-        if raw.get("stop") is False and (wait or CANCEL.search(text)):
+        subject = selected or raw.get("name")
+        observations = relationships.extract(note, subject) if isinstance(subject, str) else []
+        raw = relationships.align_interest(note, raw, observations)
+        cancel = CANCEL.search(text)
+        if cancel and cancel[0].casefold() == "no longer" and known_likes:
+            if relationships.changed_hobby(note, observations, known_likes):
+                cancel = CANCEL.search(text, cancel.end())
+        if raw.get("stop") is False and (wait or cancel):
             raw = dict(raw, stop=True)
         # A selected name echoed by the model is context, never transcript evidence.
         if selected and raw.get("name") == selected and selected not in note:
