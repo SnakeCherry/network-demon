@@ -41,3 +41,14 @@ class Policy(unittest.TestCase):
             if expected.get("stop") or expected.get("clarify"):
                 result = interpret(note, proposal(actions=["draft"]), selected)
                 self.assertNotIn("draft", result["actions"], note)
+
+    def test_evidence_and_reminder_scope(self):
+        note = "Ann enjoys tennis. No outreach but remind me tomorrow."
+        result = interpret(note, proposal(name="Ann", interest="tennis"))
+        self.assertIn("remind", result["actions"])
+        self.assertTrue(result["stop"])
+        self.assertEqual(note[slice(*result["evidence"]["interest"])], "tennis")
+        with self.assertRaises(ValueError):
+            interpret("Met Anna", proposal(name="Ann"))
+        result = interpret("Ann leaves tomorrow. Remind me sometime.", proposal(name="Ann"))
+        self.assertTrue(result["clarify"])
