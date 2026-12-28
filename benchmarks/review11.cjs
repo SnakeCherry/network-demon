@@ -17,9 +17,10 @@ END:VCARD
 `)
 const cmd=['-m','network_demon','--db',dir+'/test.db']
 
-const server=spawn('python3',[...cmd,'import-contacts','--apple',file,'--trial'],{stdio:['ignore','pipe','inherit']})
-async function run(){
-  const url=await new Promise((resolve,reject)=>{
+const start=()=>spawn('python3',[...cmd,'import-contacts','--apple',file,'--trial'],{stdio:['ignore','pipe','inherit']})
+let server=start()
+function address(server){
+  return new Promise((resolve,reject)=>{
     let output=''
     server.stdout.on('data',chunk=>{
       output+=chunk
@@ -28,6 +29,9 @@ async function run(){
     })
     server.once('exit',()=>reject(Error('Review server stopped')))
   })
+}
+async function run(){
+  const url=await address(server)
   const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||'/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'})
   try{
     const page=await browser.newPage({viewport:{width:1100,height:800}})
@@ -47,7 +51,18 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector('img')?.naturalWidth===512)
     assert.equal(await page.locator('section').count(),1)
     assert.equal((await fetch(url+'decision',{method:'POST'})).status,403)
-    console.log('Photo, link, claim, reload and foreign request checks passed')
+    const exited=new Promise(resolve=>server.once('exit',resolve))
+    server.kill()
+    await exited
+    server=start()
+    await page.goto(await address(server))
+    await page.getByText(/0 identities and 0 facts/).waitFor()
+    await page.click('#contacts')
+    await page.waitForFunction(()=>document.querySelector('img')?.naturalWidth===512)
+    assert.equal(await page.locator('section').count(),1)
+    assert.equal(fs.existsSync(dir+'/test.db'),false)
+    assert.equal(fs.existsSync(dir+'/test.db.review.sqlite3'),true)
+    console.log('Photo, link, claim, reload, restart, reread and foreign request checks passed')
   }finally{await browser.close()}
 }
 run().finally(()=>server.kill())
