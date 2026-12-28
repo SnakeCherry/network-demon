@@ -129,3 +129,12 @@ class CaptureHolds(unittest.TestCase):
         key = store.capture(self.db, "Draft again", 3)
         result = store.propose(self.db, key, lambda *_: proposal(actions=["draft"]))
         self.assertNotIn("draft", result["actions"])
+
+    def test_ignored_withdrawal_still_stops_outreach(self):
+        for text in ("Take me off the distribution list", "Pause my mail",
+                     "Remove this contact from the mailing list", "Unsubscribe this person",
+                     "Opt this contact out", "No further correspondence"):
+            with self.subTest(text=text):
+                result = interpret(text, proposal(actions=["draft"]), selected="Uma")
+                self.assertTrue(result["stop"])
+                self.assertNotIn("draft", result["actions"])

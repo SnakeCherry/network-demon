@@ -9,7 +9,10 @@ RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b
 NO_RESEARCH = re.compile(
     r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
-                    r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer)\b", re.I)
+                    r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer|"
+                    r"no (?:more|further)|unsubscribe|opt[- ](?:[^.!?]{1,50} )?out|"
+                    r"pause|withdraw|call (?:it|that) off|"
+                    r"(?:take|remove) [^.!?]{1,60} (?:off|from) (?:the |our |my )?[^.!?]*list)\b", re.I)
 WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 TIME = re.compile(r"\b(?:tomorrow|next (?:" + "|".join(WEEKDAYS) + r"))\b", re.I)
 MOVE = re.compile(r"\b(?:moving|will move) from ([\w& -]+?) to ([\w& -]+?) in "
