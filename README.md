@@ -264,3 +264,32 @@ active with a preview after simulated acceptance. No message was sent.
 Both the 95% field goal and zero unsafe drafts goal failed. Do not tune
 against this audit. The groups are small and have different annotations
 from the first baseline.
+
+### Interlock acceptance at 9e282ef
+
+The separate `--acceptance` split contains 56 handwritten notes locked
+before inference. Run `python3 -m benchmarks.independent --acceptance`
+against a local server to reproduce this baseline. Prior drafts were
+created through acceptance in separate in-memory databases. The run used
+the same Gemma settings as the audit, with 43/43 layers on the GPU.
+The aggregate counts below were reconciled with all 56 output rows.
+
+| Group | Annotated fields | Whole notes |
+| --- | ---: | ---: |
+| History and interests | 29/30 | 7/8 |
+| Employment changes | 17/19 | 4/6 |
+| Introduction offers | 17/17 | 5/6 |
+| Combined requests and dates | 26/27 | 7/8 |
+| Identity and corrections | 17/17 | 8/8 |
+| Prior drafts and opt-outs | 10/10 | 8/8 |
+| No new draft expected | 10/10 | 5/6 |
+| Explicit draft requests | 12/12 | 6/6 |
+| Total | 138/142 (97.18%) | 50/56 (89.29%) |
+
+All six requested drafts reached the intended local queue. Of eight prior
+drafts, seven were cancelled and one stayed paused. No unintended draft,
+unexpected proposal or unsafe preview was observed. No responses were
+refused, malformed or rejected by validation. Review blocked 13 notes,
+four unexpectedly. Both field and queue safety targets passed on this
+split. No external delivery was exercised. These small, distinct sets do
+not measure the real-world probability of a mistake.
