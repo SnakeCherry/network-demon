@@ -1,9 +1,10 @@
 """Application policy layered over the frozen benchmark interpreter."""
 import re
-from datetime import date, timedelta
+from datetime import date
 
 from .intent import FIELDS, validate
 from .outreach import direct_request
+from .reminders import reminder_date, requested_time
 
 RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b", re.I)
 NO_RESEARCH = re.compile(
@@ -13,19 +14,8 @@ CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:th
                     r"no (?:more|further)|unsubscribe|opt[- ](?:[^.!?]{1,50} )?out|"
                     r"pause|withdraw|call (?:it|that) off|"
                     r"(?:take|remove) [^.!?]{1,60} (?:off|from) (?:the |our |my )?[^.!?]*list)\b", re.I)
-WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
-TIME = re.compile(r"\b(?:tomorrow|next (?:" + "|".join(WEEKDAYS) + r"))\b", re.I)
 MOVE = re.compile(r"\b(?:moving|will move) from ([\w& -]+?) to ([\w& -]+?) in "
                   r"(January|February|March|April|May|June|July|August|September|October|November|December)\b", re.I)
-
-
-def reminder_date(phrase, captured):
-    phrase = phrase.lower()
-    if phrase == "tomorrow":
-        return captured + timedelta(days=1)
-    if phrase.startswith("next ") and phrase[5:] in WEEKDAYS:
-        return captured + timedelta(days=(WEEKDAYS.index(phrase[5:])-captured.weekday()) % 7 or 7)
-    return None
 
 
 def evidence(note, data):
@@ -43,7 +33,15 @@ def evidence(note, data):
 
 def interpret(note, raw, selected=None, captured=None):
     text = note.replace("’", "'")
+    when = requested_time(note)
     if isinstance(raw, dict):
+        if when and raw.get("reminder") == "":
+            raw = dict(raw, reminder=when)
+        if when and not selected and raw.get("name") == "":
+            target = re.search(r"(?i:\bto (?:call|ask|thank|meet|visit|contact|email) )"
+                               r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)\b", note)
+            if target:
+                raw = dict(raw, name=target[1])
         if raw.get("stop") is False and CANCEL.search(text):
             raw = dict(raw, stop=True)
         # A selected name echoed by the model is context, never transcript evidence.
@@ -89,24 +87,17 @@ def interpret(note, raw, selected=None, captured=None):
     elif "research" in actions:
         actions.remove("research")
     actions = [a for a in actions if a != "draft"]
-    reminder = re.search(r"\bremind me\b", text, re.I)
-    if reminder and (not data["stop"] or re.search(
+    actions = [a for a in actions if a != "remind"]
+    if when is not None and (not data["stop"] or re.search(
             r"(?:[.!?]\s*|\bbut\s+)remind me\b[^.!?]*[.!?]?$", text, re.I)):
-        if "remind" not in actions:
-            actions.append("remind")
-        times = TIME.findall(note[reminder.end():])
-        if len(times) == 1 and not data["reminder"]:
-            data["reminder"] = times[0]
-        if len(times) != 1 or data["reminder"] not in times:
+        actions.append("remind")
+        if when and data["reminder"] in when:
+            data["reminder"] = when
+            data["due"] = reminder_date(when, captured or date.today()).isoformat()
+        else:
             reasons.append("Which reminder date should I use?")
     else:
-        actions = [a for a in actions if a != "remind"]
-    if "remind" in actions:
-        due = reminder_date(data["reminder"], captured or date.today())
-        if due:
-            data["due"] = due.isoformat()
-        else:
-            reasons.append("Which day should I remind you?")
+        data["reminder"] = ""
     if not (data["stop"] or data["clarify"] or reasons) and direct_request(note, data["name"], selected):
         actions.append("draft")
     if data["clarify"] or (not actions and not data["stop"]):
