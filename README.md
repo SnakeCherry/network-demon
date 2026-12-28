@@ -593,3 +593,27 @@ Telegram is a cloud transport. It keeps uncollected updates for at most
 Check inbox before relying on capture. A failed network download retries
 without advancing the cursor. Permanent failures require review.
 [Telegram update retention and offsets](https://core.telegram.org/bots/api#getting-updates)
+
+## Process the inbox on the Mac
+
+Run one `python3 -m network_demon process-inbox --watch` worker in another
+terminal with the trusted ND_SERVER path from the staged setup. Omit --watch
+for a single pass. Use --capture-only to postpone Gemma interpretation.
+Whisper and OCR still run. Add --projector with the local projector path
+for Qwen image processing. Each media file is processed separately.
+
+Review local receipts with `inbox`, proposals with `queue` and pending
+screenshots with `images`. A receipt means the original is stored locally.
+A review state means processing finished, not approval. Use the note and
+image IDs in the ordinary review commands. A replied image can inherit
+source context from the exact original message. It still needs separate
+human identity verification. Out-of-order replies can be linked while
+the image is pending. Standalone images never inherit a nearby contact.
+
+Use `retry-inbox 4` for a failed item or a repeated file that really is
+another encounter. The worker resumes from the last durable stage.
+Pending speech and text pause outreach. A new note keeps the message's
+original timestamp for relative dates. If the original is unsupported
+or unavailable, resend and review it. Only after checking for opt-outs
+use `dismiss-inbox 4 --confirm-no-opt-out` on the unusable original.
+Dismissing an item cannot resume an existing paused draft.
