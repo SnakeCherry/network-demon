@@ -28,6 +28,9 @@ def answer(db, question, previous=None):
     text = ' '.join(question.strip().rstrip('?.!').replace('’', "'").split())
     if not text:
         raise ValueError('Ask a question')
+    intro = re.fullmatch(r"(?:who (?:could|can|might) introduce me to|how (?:do|can) I get (?:an introduction|introduced) to|best introduction to) (.+)", text, re.I)
+    if intro:
+        return graph.introduction_report(graph.build(db), intro[1]), None
     pair = PAIR.fullmatch(text)
     if pair:
         first, second = (part for part in pair.groups() if part)

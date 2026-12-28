@@ -125,6 +125,7 @@ def main():
         query = commands.add_parser(cmd, help=help_text)
         query.add_argument("terms", nargs="+")
         query.add_argument("--json", action="store_true")
+    commands.add_parser("introduce").add_argument("target", nargs="+")
     network = commands.add_parser("graph")
     network.add_argument("--html", type=Path)
     route = commands.add_parser("links")
@@ -158,6 +159,9 @@ def main():
                 except ValueError as error:
                     previous = None
                     print(error)
+            return
+        if cmd == "introduce":
+            print(graph.introduction_report(graph.build(db), " ".join(args.target)))
             return
         if cmd == "graph":
             data = graph.build(db)

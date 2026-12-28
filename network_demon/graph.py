@@ -173,3 +173,68 @@ def rank(graph, routes, mode='count'):
         return (0 if explicit else len(path), -period[0], -period[1], -scores.get(target, 0),
                 normal(graph['nodes'][target]['label']), target, path[1])
     return sorted(routes, key=priority)
+
+
+def recommend(data, target, today=None, depth=3):
+    """Best shortest route from each eligible contact, working backwards from the target."""
+    from datetime import date, timezone, datetime
+    today = today or datetime.now(timezone.utc).date()
+    end = resolve(data, target)
+    nodes = data['nodes']
+    eligible = {k for k, v in nodes.items() if v['kind'] == 'person' and not v.get('status')}
+    if end not in eligible:
+        return []
+    incoming = defaultdict(list)
+    for edge in data['edges']:
+        if edge['kind'] not in ('connection', 'introduction'):
+            continue
+        if edge['source'] not in eligible or edge['target'] not in eligible:
+            continue
+        if not edge.get('date') or date.fromisoformat(edge['date']) > today:
+            continue
+        incoming[edge['target']].append(edge)
+
+    def preference(route):
+        return (len(route), -min(strength(e) for e in route),
+                tuple((e['target'], -e['note']) for e in route))
+
+    def strength(e):
+        # Evidence priority, not an estimate of trust. One year is a product heuristic.
+        age = (today - date.fromisoformat(e['date'])).days
+        return (2 if e['kind'] == 'introduction' else 1) / (1 + age/365)
+
+    best = {end: []}
+    frontier = [end]
+    for _ in range(depth):
+        following = {}
+        for key in frontier:
+            for edge in incoming[key]:
+                source = edge['source']
+                if source in best:
+                    continue
+                route = [edge] + best[key]
+                if source not in following or preference(route) < preference(following[source]):
+                    following[source] = route
+        if not following:
+            break
+        best.update(following)
+        frontier = list(following)
+    return [dict(id=k, name=nodes[k]['label'], edges=route,
+                 oldest_days=max((today-date.fromisoformat(e['date'])).days for e in route))
+            for k, route in sorted(((k, route) for k, route in best.items() if route),
+                                   key=lambda pair: (preference(pair[1]), pair[0]))]
+
+
+def introduction_report(data, target):
+    results = recommend(data, target)
+    if not results:
+        return 'No eligible introduction path in accepted evidence.'
+    lines = ['Check willingness first. Dates are note dates.']
+    for item in results[:5]:
+        route = item['edges']
+        key = item['id']
+        names = [f"{item['name']} (#{key})"] + [data['nodes'][e['target']]['label'] for e in route]
+        lines.append(' → '.join(names) + f" · oldest evidence {item['oldest_days']} days ago")
+        for edge in route:
+            lines.append(f"  {lookup.LABELS[edge['kind']]} · {edge['date']} · note {edge['note']} · {edge['quote']}")
+    return '\n'.join(lines)
