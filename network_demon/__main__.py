@@ -164,9 +164,10 @@ def main():
     contacts.add_argument("--rules",type=Path,default=contact_rules.DEFAULT)
     mode = contacts.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true")
-    mode.add_argument("--trial", action="store_true", help="Review in a fresh disposable database")
+    mode.add_argument("--trial", action="store_true", help="Resume a saved review separate from the live database")
     contacts.add_argument("--details", action="store_true")
-    commands.add_parser("review-contacts", help="Private visual review on this Mac")
+    review = commands.add_parser("review-contacts", help="Private visual review on this Mac")
+    review.add_argument("--trial", action="store_true", help="Resume saved trial without importing files")
     commands.add_parser("import-review")
     resolve = commands.add_parser("resolve-import")
     resolve.add_argument("id",type=int)
@@ -178,9 +179,14 @@ def main():
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
     os.umask(0o077)
-    trial = args.command == "import-contacts" and args.trial
+    trial = getattr(args, "trial", False)
     if trial:
-        args.db = Path(":memory:")
+        if str(args.db) == ":memory:":
+            parser.error("Saved trials need a file-backed --db path")
+        args.db = args.db.with_name(args.db.name + ".review.sqlite3")
+        if args.command == "review-contacts" and not args.db.exists():
+            parser.error("No saved trial here. Start with import-contacts --trial.")
+        print(f"Review progress saved separately in {args.db}", file=sys.stderr)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
@@ -190,14 +196,14 @@ def main():
             report = importer.run(db,files,args.apply or trial,args.details,contact_rules.load(args.rules))
             if trial:
                 from . import import_review
-                report.update(applied=False,temporary=True)
+                report.update(applied=False,review_saved=True)
             print(json.dumps(report,indent=2,ensure_ascii=False))
             if trial:
                 import_review.serve(db,trial=True)
             return
         if cmd == "review-contacts":
             from . import import_review
-            import_review.serve(db)
+            import_review.serve(db,trial=trial)
             return
         if cmd == "import-review":
             for row in importer.pending(db):

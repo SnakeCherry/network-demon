@@ -26,6 +26,7 @@ function button(box,label,request,question,primary=false){
         body:JSON.stringify({...request,version:data.version})})
       if(!response.ok)throw Error((await response.json()).error)
       await load()
+      $('#status').textContent='Decision saved · '+$('#status').textContent
     }catch(err){$('#status').textContent=err.message+' Reload to check the latest state.'}
     finally{busy=false}
   }
