@@ -1,0 +1,137 @@
+"""Read-only local lookup. Match evidence across encounters, never across identities."""
+import re
+
+from . import store
+
+LABELS = {
+    'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
+    'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
+    'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
+    'likes': 'Likes', 'dislikes': 'Dislikes', 'past_interest': 'Past interest',
+    'discussion': 'Discussed', 'promise': 'You promised or offered',
+}
+HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former')
+QUESTIONS = [
+    (r'(?:can|could|might) help(?: me)? (?:with|on)|can advise me on', HELP),
+    (r'likes?|loves?|enjoys?|is interested in', ('likes',)),
+    (r'speciali[sz]es in|is an expert in', ('specialism',)),
+    (r'(?:works|worked|has worked) (?:at|for)', ('employer', 'former')),
+    (r'(?:can|offered to) introduce me to', ('introduction',)),
+]
+
+
+def evidence(profile):
+    for kind, entries in profile['relationship'].items():
+        yield from entries
+    for event in reversed(profile['history']):
+        for kind in ('employer', 'former', 'introduction', 'interest'):
+            fact = event['facts'].get(kind)
+            if not fact:
+                continue
+            if kind == 'introduction':
+                value, quote = fact['name'], fact['evidence']
+            elif kind == 'interest':
+                # Keep older supported interests from compound sentences without
+                # reintroducing superseded preferences.
+                if any(item['kind'] in ('likes', 'dislikes', 'past_interest')
+                       for item in event['observations']):
+                    continue
+                if any(entry['value'].casefold() == fact.casefold() and entry['note'] >= event['id']
+                       for label in ('likes', 'dislikes', 'past_interest')
+                       for entry in profile['relationship'].get(label, [])):
+                    continue
+                kind, value, quote = 'likes', fact, event['body']
+            else:
+                value, quote = fact, event['body']
+            yield dict(kind=kind, note=event['id'], created=event['created'], value=value, quote=quote)
+
+
+def describe(db, key):
+    person = store.profile(db, key)
+    if person['blocked']:
+        status = 'Outreach blocked'
+    elif store.held(db, key):
+        status = 'Outreach on hold'
+    else:
+        status = None
+    entries = list(evidence(person))
+    entries.sort(key=lambda item: (list(LABELS).index(item['kind']), -item['note']))
+    return dict(id=key, name=person['name'], status=status, entries=entries,
+                encounters=len(person['history']),
+                latest=person['history'][-1]['created'] if person['history'] else None)
+
+
+def unique_contact(db, name):
+    matches = store.matches(db, name.strip())
+    if len(matches) != 1:
+        raise ValueError("Need one exact name. Check person or contacts and use --contact ID")
+    return matches[0]
+
+
+def people(db, identity):
+    if identity.isdecimal():
+        keys = [int(identity)]
+    else:
+        keys = store.matches(db, identity) or store.candidates(db, identity)
+    return [describe(db, key) for key in keys]
+
+
+def parse(question):
+    text = re.sub(r'^who\s+', '', question.strip().rstrip('?'), flags=re.I)
+    kinds = tuple(LABELS)
+    for pattern, fields in QUESTIONS:
+        prefix = re.match('(?:' + pattern + r')\s+', text, re.I)
+        if prefix:
+            kinds = fields
+            text = text[prefix.end():]
+            break
+    groups = []
+    for alternative in re.split(r'\s+or\s+', text, flags=re.I):
+        words = re.findall(r'[\w+#]+', alternative.casefold())
+        terms = set(words) - {'and', 'a', 'an', 'the', 'my', 'with', 'in', 'for', 'of'}
+        if not terms:
+            raise ValueError('Give a topic, employer or interest')
+        groups.append(terms)
+    return kinds, groups
+
+
+def find(db, question):
+    kinds, groups = parse(question)
+    actionable = kinds in (HELP, ('introduction',))
+    results = []
+    for row in db.execute('SELECT id FROM contacts ORDER BY id'):
+        person = describe(db, row['id'])
+        if actionable and person['status']:
+            continue
+        candidates = []
+        for item in person['entries']:
+            if item['kind'] in kinds:
+                tokens = set(re.findall(r'[\w+#]+', item['value'].casefold()))
+                candidates.append((item, tokens))
+        terms = set().union(*(words for _, words in candidates))
+        satisfied = [group for group in groups if group <= terms]
+        if not satisfied:
+            continue
+        wanted = set.union(*satisfied)
+        hits = [item for item, words in candidates if words & wanted]
+        hits.sort(key=lambda item: (kinds.index(item['kind']), -item['note']))
+        results.append(dict(person, entries=hits))
+    return sorted(results, key=lambda p: (kinds.index(p['entries'][0]['kind']),
+                                         -p['entries'][0]['note'], p['id']))
+
+
+def render(people):
+    if not people:
+        return 'No matching evidence in accepted notes.'
+    lines = []
+    for person in people:
+        suffix = ' · ' + person['status'] if person['status'] else ''
+        last = person['latest'][:10] if person['latest'] else 'unknown'
+        lines.append(f"{person['name']} (#{person['id']}) · Notes {person['encounters']} · Last note {last}{suffix}")
+        for item in person['entries']:
+            tag = ' · derived' if item.get('derived') else ''
+            lines.append(f"  {LABELS[item['kind']]} · {item['value']}  "
+                         f"[{item['created'][:10]} · note {item['note']}{tag}]")
+            lines.append(f"    “{item['quote']}”")
+        lines.append('')
+    return '\n'.join(lines).rstrip()
