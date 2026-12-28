@@ -103,3 +103,29 @@ class CaptureHolds(unittest.TestCase):
         store.propose(self.db, key, lambda *_: proposal(name="Sumi"))
         with self.assertRaises(ValueError):
             store.dismiss_hold(self.db, key)
+
+    def test_resolve_failed_note_as_opt_out_without_accepting_facts(self):
+        key = store.capture(self.db, "Take Hugo off our list.")
+        store.resolve_stop(self.db, key, 2)
+        self.assertEqual(self.states(), ["pending", "cancelled"])
+        self.assertTrue(store.contact(self.db, 2)["blocked"])
+        self.assertEqual(len(store.profile(self.db, 2)["history"]), 1)
+        with self.assertRaises(ValueError):
+            store.dismiss_hold(self.db, key)
+
+    def test_conflicting_name_pauses_both(self):
+        key = store.capture(self.db, "Take Hugo off the list.", 1)
+        self.assertEqual(self.states(), ["paused", "paused"])
+        store.resolve_stop(self.db, key, 2)
+        self.assertEqual(self.states(), ["pending", "cancelled"])
+
+    def test_partial_name_and_blocked_contact_suppress_draft_suggestions(self):
+        self.request("Draft for Alba Ray", name="Alba Ray", actions=["draft"])
+        key = store.capture(self.db, "Draft for Alba")
+        result = store.propose(self.db, key, lambda *_: proposal(name="Alba", actions=["draft"]))
+        self.assertTrue(result["clarify"])
+        self.assertNotIn("draft", result["actions"])
+        store.resolve_stop(self.db, key, 3)
+        key = store.capture(self.db, "Draft again", 3)
+        result = store.propose(self.db, key, lambda *_: proposal(actions=["draft"]))
+        self.assertNotIn("draft", result["actions"])

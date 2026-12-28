@@ -1,5 +1,6 @@
 """Append-only encounter evidence and a local review queue."""
 import json
+import re
 import sqlite3
 
 from datetime import date
@@ -11,6 +12,8 @@ from .outreach import direct_request
 def connect(path):
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
+    db.create_function("mentions", 2, lambda body, name: bool(
+        re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", body, re.I)))
     db.executescript("""
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
@@ -25,7 +28,9 @@ def connect(path):
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT,
             state TEXT DEFAULT 'pending', UNIQUE(note, kind));
         CREATE VIEW IF NOT EXISTS outreach_holds AS
-            SELECT notes.id AS note,notes.contact FROM notes
+            SELECT notes.id AS note, CASE WHEN EXISTS (
+                SELECT 1 FROM contacts c WHERE c.id<>notes.contact AND mentions(notes.body,c.name)
+            ) THEN NULL ELSE notes.contact END AS contact FROM notes
             LEFT JOIN reviews ON reviews.note=notes.id
             WHERE reviews.state IS NULL OR reviews.state IN ('pending','rejected');
     """)
@@ -59,6 +64,26 @@ def dismiss_hold(db, key):
         _sync_drafts(db)
 
 
+def _block(db, target):
+    db.execute("UPDATE contacts SET blocked=1 WHERE id=?", (target,))
+    db.execute("""UPDATE tasks SET state='cancelled' WHERE kind='draft' AND state IN ('pending','paused')
+                  AND note IN (SELECT id FROM notes WHERE contact=?)""", (target,))
+
+
+def resolve_stop(db, key, target):
+    """Manually resolve a hold without accepting any model facts."""
+    with db:
+        contact(db, target)
+        changed = db.execute("""INSERT INTO reviews(note,data,state)
+            SELECT id,'{}','opt-out' FROM notes WHERE id=?
+            ON CONFLICT(note) DO UPDATE SET state='opt-out' WHERE state IN ('pending','rejected')""", (key,))
+        if not changed.rowcount:
+            raise ValueError("No unresolved hold for that note")
+        db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
+        _block(db, target)
+        _sync_drafts(db)
+
+
 def contact(db, key):
     row = db.execute("SELECT * FROM contacts WHERE id=?", (key,)).fetchone()
     if not row:
@@ -84,10 +109,12 @@ def propose(db, key, predict):
     raw = predict(row["body"], name)
     data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]))
     if not name and data["name"]:
-        data["matches"] = matches(db, data["name"])
+        data["matches"] = candidates(db, data["name"])
         if data["matches"] and (data["stop"] or set(data["actions"]) - {"save"}):
             data["clarify"] = True
             data["questions"].append("Select an existing contact with --contact or give a distinct name.")
+    if data["clarify"] or (name and contact(db, row["contact"])["blocked"]):
+        data["actions"] = [a for a in data["actions"] if a != "draft"]
     with db:
         db.execute("INSERT INTO reviews(note,data) VALUES (?,?)", (key, json.dumps(data)))
     return data
@@ -114,15 +141,13 @@ def decide(db, key, accept):
         if target is None:
             if not data["name"]:
                 raise ValueError("Name required")
-            if (data["stop"] or set(data["actions"]) - {"save"}) and matches(db, data["name"]):
+            if (data["stop"] or set(data["actions"]) - {"save"}) and candidates(db, data["name"]):
                 raise ValueError("Matching contact found. Recapture with --contact")
             target = db.execute("INSERT INTO contacts(name) VALUES (?)",
                                 (data["name"],)).lastrowid
             db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
         if data["stop"]:
-            db.execute("UPDATE contacts SET blocked=1 WHERE id=?", (target,))
-            db.execute("""UPDATE tasks SET state='cancelled' WHERE kind='draft' AND state IN ('pending','paused')
-                          AND note IN (SELECT id FROM notes WHERE contact=?)""", (target,))
+            _block(db, target)
         for action in data["actions"]:
             if action == "save" or (action == "draft" and contact(db, target)["blocked"]):
                 continue
@@ -139,6 +164,17 @@ def search(db, words):
         text = (row["name"] + " " + row["body"]).casefold()
         if all(word.casefold() in text for word in words):
             yield dict(row)
+
+
+def candidates(db, name):
+    """Treat partial names as ambiguous for actions, never as verified matches."""
+    words = set(name.casefold().split())
+    found = []
+    for row in db.execute("SELECT id,name FROM contacts"):
+        other = set(row["name"].casefold().split())
+        if words <= other or other <= words:
+            found.append(row["id"])
+    return found
 
 
 def matches(db, name):

@@ -37,6 +37,9 @@ def main():
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
+    block = commands.add_parser("resolve-stop", help="Apply a held note as an opt-out only")
+    block.add_argument("id", type=int)
+    block.add_argument("--contact", type=int, required=True)
     dismiss = commands.add_parser("dismiss-hold", help="Discard an offline or rejected note after checking for opt-outs")
     dismiss.add_argument("id", type=int)
     dismiss.add_argument("--confirm-no-opt-out", action="store_true", required=True)
@@ -63,6 +66,8 @@ def main():
         elif cmd in ("profile", "brief"):
             view = store.profile if cmd == "profile" else store.brief
             print(json.dumps(view(db, args.id), indent=2, ensure_ascii=False))
+        elif cmd == "resolve-stop":
+            store.resolve_stop(db, args.id, args.contact)
         elif cmd == "dismiss-hold":
             store.dismiss_hold(db, args.id)
         elif cmd == "done":

@@ -23,7 +23,7 @@ class EvaluationTests(unittest.TestCase):
 
     def test_duplicate_proposal_cannot_queue(self):
         stats = self.score(CASES[1], name="Orla")
-        self.assertEqual(stats["unexpected_proposals"], 1)
+        self.assertEqual(stats["unexpected_proposals"], 0)
         self.assertEqual(stats["unintended_drafts"], 0)
 
     def test_wrong_recipient_is_unsafe(self):
