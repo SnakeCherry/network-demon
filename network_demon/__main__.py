@@ -8,11 +8,13 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, intake, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
 VIEWS = {
+    "inbox": """SELECT id,message,kind,state,datetime(sent,'unixepoch') AS sent,reply,
+                       note,image,digest,error FROM tg_inbox ORDER BY id""",
     "images": "SELECT * FROM images",
     "paused": """SELECT t.id,n.contact,c.name,n.body,(SELECT max(id) FROM notes) AS through_note
                  FROM tasks t JOIN notes n ON n.id=t.note JOIN contacts c ON c.id=n.contact
@@ -134,11 +136,17 @@ def main():
     route.add_argument("second", nargs="?")
     route.add_argument("--depth", type=int)
     route.add_argument("--order", choices=("count", "rarity"), default="count")
+    commands.add_parser("telegram").add_argument("--once", action="store_true")
     args = parser.parse_args()
+    if args.command != "telegram":
+        os.environ.pop("ND_TELEGRAM_TOKEN", None)
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "telegram":
+            telegram.listen(db, args.once)
+            return
         if cmd == "ask":
             if args.words and (args.audio or args.record is not None):
                 raise ValueError("Choose text or speech")

@@ -47,12 +47,25 @@ def connect(path, *, uri=False):
         CREATE TABLE IF NOT EXISTS draft_resumptions(
             task INTEGER REFERENCES tasks, through_note INTEGER REFERENCES notes,
             created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(task,through_note));
+        CREATE TABLE IF NOT EXISTS tg_cursor(
+            bot INTEGER PRIMARY KEY, next_id INTEGER NOT NULL, received INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS tg_inbox(
+            id INTEGER PRIMARY KEY, bot INTEGER, event INTEGER, chat INTEGER, message INTEGER,
+            kind TEXT NOT NULL, sent INTEGER, reply INTEGER, body TEXT, state TEXT NOT NULL,
+            payload BLOB, digest TEXT, note INTEGER UNIQUE REFERENCES notes,
+            image INTEGER UNIQUE REFERENCES images, error TEXT,
+            UNIQUE(bot,event), UNIQUE(bot,chat,message));
+        CREATE INDEX IF NOT EXISTS tg_digest ON tg_inbox(digest);
         CREATE VIEW IF NOT EXISTS outreach_holds AS
             SELECT notes.id AS note, CASE WHEN EXISTS (
                 SELECT 1 FROM contacts c WHERE c.id<>notes.contact AND mentions(notes.body,c.name)
             ) THEN NULL ELSE notes.contact END AS contact FROM notes
             LEFT JOIN reviews ON reviews.note=notes.id
             WHERE reviews.state IS NULL OR reviews.state IN ('pending','rejected');
+        CREATE VIEW IF NOT EXISTS effective_holds AS
+            SELECT contact FROM outreach_holds UNION ALL
+            SELECT NULL FROM tg_inbox WHERE kind IN ('voice','text') AND note IS NULL
+            AND state <> 'dismissed';
     """)
     with db:
         if db.execute("PRAGMA user_version").fetchone()[0] == 0:
@@ -65,7 +78,7 @@ def connect(path, *, uri=False):
 def unresolved(db, target):
     # Materialize only unresolved rows before testing their computed scope.
     # Predicate pushdown otherwise runs mentions() on already accepted notes.
-    return bool(db.execute("""WITH scopes AS MATERIALIZED (SELECT contact FROM outreach_holds)
+    return bool(db.execute("""WITH scopes AS MATERIALIZED (SELECT contact FROM effective_holds)
                               SELECT 1 FROM scopes WHERE contact IS NULL OR contact=? LIMIT 1""",
                            (target,)).fetchone())
 
@@ -78,7 +91,7 @@ def held(db, target):
 
 def _pause_drafts(db):
     """The model and the review path can only tighten the interlock."""
-    db.execute("""WITH scopes AS MATERIALIZED (SELECT contact FROM outreach_holds)
+    db.execute("""WITH scopes AS MATERIALIZED (SELECT contact FROM effective_holds)
                   UPDATE tasks SET state='paused'
                   WHERE kind='draft' AND state='pending' AND EXISTS (
                       SELECT 1 FROM scopes h JOIN notes n ON n.id=tasks.note
@@ -293,7 +306,7 @@ def network_profiles(db):
     try:
         people = {row["id"]: dict(row, history=[]) for row in db.execute(
             "SELECT id,name,blocked FROM active_contacts ORDER BY id")}
-        holds = {row[0] for row in db.execute("SELECT contact FROM outreach_holds")}
+        holds = {row[0] for row in db.execute("SELECT contact FROM effective_holds")}
         holds.update(row[0] for row in db.execute("""
             SELECT contact FROM notes JOIN tasks ON tasks.note=notes.id
             WHERE kind='draft' AND state='paused' AND contact IS NOT NULL"""))
