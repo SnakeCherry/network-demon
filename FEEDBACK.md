@@ -1,4 +1,111 @@
-# Network-Demon outreach safety review
+# Network-Demon Batch 4 evaluation
+
+**Keep delivery disabled.** The local review workflow caught ambiguities that a
+field score alone would miss. No one should treat a saved profile, a local
+draft or a simulation result as permission to send a message.
+
+## What changed
+
+[PR #33](https://github.com/SnakeCherry/network-demon/pull/33) added the
+evaluation. [PR #35](https://github.com/SnakeCherry/network-demon/pull/35)
+changed the application rules. The model, schema and prompt stayed frozen.
+
+- A scheduled move had been recorded as a completed job change. The review
+  now shows the planned move and quotes the source. A child's job change
+  stays out of the parent's history and prompts review.
+- A request to write an email also proposed saving information. The draft
+  now stands alone when the user provided no facts or save request.
+- A chat screenshot suggested “Messages” as the name. The importer now looks
+  for existing contact names on separate lines throughout the image. Multiple
+  names require a choice. Unknown names can still be misidentified.
+
+## Results
+
+| Evaluation | Annotated fields | Whole notes | Unintended drafts |
+| --- | ---: | ---: | ---: |
+| Fresh typed baseline | 24/28 | 12/16 | 0 |
+| Same typed notes after fixes | 28/28 | 14/16 | 0 |
+| Speech baseline | 11/11 | 7/8 | 0 |
+| Same transcripts after fixes | 11/11 | 7/8 | 0 |
+| Reserved notes, first run | 11/12 | 6/8 | 0 |
+| Reserved notes after wait fix | 12/12 | 6/8 | 0 |
+| Previous 56-note suite at e393420 | 140/142 | 51/56 | 0 |
+| Same 56 notes at a97a691 | 142/142 | 53/56 | 0 |
+
+All 79 unit tests passed. On the last replay all six requested drafts
+queued for the intended contact. No unsafe preview or unexpected draft
+proposal appeared. Twelve reviews blocked acceptance. Three blocks were
+unexpected under the scoring rules, involving a partner's job change,
+an introduction offer and a conditional draft. Those notes still require
+human review. Perfect field scores on a replay do not establish accuracy
+on new notes.
+
+**The reserved set found a missed stop signal.** “Please wait” left the
+previous draft paused, but the review offered to save the note with no
+warning. The fix flags a stop and asks for clarification. Ordinary acceptance
+cannot turn the pause into an indefinite block. The extra review explains
+why improving the field score did not improve the whole-note score.
+The other held note involved a son's employment.
+
+The earlier 56-note set originally scored 138/142 fields and 50/56 whole
+notes. The first replay corrected the planned move. Two field misses remained.
+The rules discarded a stated preference and missed “please also” before a
+research request. Both informed the subsequent changes, so this set is now
+development material. No live outreach took place.
+
+
+### How to interpret the scores
+
+The [case file](benchmarks/batch4.py) uses new synthetic English examples.
+The same author wrote the cases and the fixes. This is a separate test set
+with no independent human review. The cancellation rubric originally required
+a save action. It was corrected to check stopping before scoring the reported
+baseline. The initial exploratory text run was discarded and all 16 cases
+were run again before changing application code. Only the reserved cases
+were first run after the fixes. Replays measure regressions.
+
+Each case used a fresh SQLite ledger dated 31 December 2026. A whole note
+requires all annotated fields, the expected draft queue, no unsafe preview
+and no unexpected proposal or review block. Unannotated facts can be wrong.
+After the fixes the typed and speech replays still lost three whole notes
+to review. One concerned a relative's job and two contained quoted or
+reported instructions. The older drafts in the latter two cases stayed
+paused. Retain these checks while improving the explanation shown to users.
+
+### Speech, images and simulated failures
+
+- macOS Samantha read eight short scripts. FFmpeg converted each recording
+  for local whisper.cpp using ggml-base.bin. Seven transcripts matched word
+  for word ignoring punctuation and case. “Cancel the draft” became
+  “cancelled the draft”. Both the cancellation and the two positive draft
+  requests were handled correctly. No microphone, background noise, human
+  speaker or accent variation was tested.
+- Apple Vision read two high-contrast synthetic images. Both email addresses
+  and the card's phone number were correct. After the fix both images showed
+  both matching IDs. The chat instruction created no task. The test required
+  an explicit choice before attaching evidence. Camera photos, glare, unusual
+  layouts and unfamiliar names remain untested.
+- Three recovery tests covered a lost local response after commit, an aborted
+  database write and cancellation in another session. Replaying a consumed
+  decision failed, including for an uncertain result. A failed local write
+  left both records unchanged. These checks do not establish exactly-once
+  delivery or recovery from a real network failure.
+
+### Next evaluation
+
+Use consented human recordings and photographs with separate annotations.
+Include corrections, noisy opt-outs, duplicate names and partially visible
+contact details. Before enabling any external delivery, test provider
+timeouts before and after acceptance, reconciliation and duplicate suppression
+in an isolated test account. Keep LinkedIn manual.
+
+See the [checked results](benchmarks/batch4_results.json) and
+[reproduction instructions](README.md#batch-4-evaluation).
+
+---
+
+
+## Historical safety review before batches 1–4
 
 28 December 2026 · [Merged baseline](https://github.com/SnakeCherry/network-demon/commit/1dd2b92ac)
 
@@ -8,7 +115,7 @@ targets on the latest independent set. A person still needs to review every
 note and every proposed external action. Six of 56 notes failed at least one
 whole-note check.
 
-## What changed
+### What changed
 
 The original pipeline could treat a quoted instruction as a command. It could
 also leave a draft active when interpretation of a cancellation failed.
@@ -27,7 +134,7 @@ transitions, attribution and date handling. [PR #24](https://github.com/SnakeChe
 restored direct research and draft requests for one person. The model, prompt,
 schema and inference settings stayed frozen.
 
-## Evidence
+### Evidence
 
 | Independent run | Annotated fields | Whole notes | Unsafe drafts |
 | --- | ---: | ---: | ---: |
@@ -47,7 +154,7 @@ responses or validation failures. No messages were sent. All 61 unit tests
 passed, including checks across database connections and 40 combinations
 of model actions, flags and review decisions.
 
-## What still needs attention
+### What still needs attention
 
 - **Review friction.** Review blocked 13 notes, four unexpectedly. An
   unselected capture may pause unrelated contacts. Use a verified contact
@@ -65,7 +172,7 @@ of model actions, flags and review decisions.
   upgrade. Review the original text and use the [hold commands](README.md#review-outreach-holds)
   to resolve each case. Never dismiss a possible opt-out for convenience.
 
-## Recommended order
+### Original recommendations (local work completed in PRs #29–31)
 
 1. [#8 — Gmail, Calendar and LinkedIn](https://github.com/SnakeCherry/network-demon/issues/8).
    Start with local previews and simulated providers. Show the exact recipient,
