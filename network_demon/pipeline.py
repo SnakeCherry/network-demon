@@ -5,8 +5,12 @@ from datetime import date, timedelta
 from .intent import validate
 
 RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b", re.I)
-DRAFT = re.compile(r"\b(?:draft|compose|write|prepare)\b", re.I)
-CANCEL = re.compile(r"\b(?:never|forget (?:that|it)|actually no|not yet|scratch that|"
+DRAFT = re.compile(
+    r"(?:^|[.!?,]\s*|\b(?:and|then|please|could you|can you)\s+)"
+    r"(?:draft\b|(?:compose|write|prepare) (?:me )?(?:a |an |the )?(?:message|email|intro|follow.up|draft)\b)", re.I)
+NO_RESEARCH = re.compile(
+    r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
+CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
                     r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer)\b", re.I)
 WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 TIME = re.compile(r"\b(?:tomorrow|next (?:" + "|".join(WEEKDAYS) + r"))\b", re.I)
@@ -26,12 +30,11 @@ def reminder_date(phrase, captured):
 def interpret(note, raw, selected=None, captured=None):
     data = validate(note, raw, selected)
     text = note.replace("’", "'")
-    actions = data["actions"]
     reasons = []
     corrected = re.match(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry),? ([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]", note)
     if corrected and data["name"] == corrected[1]:
         data = validate(note, dict(raw, name=corrected[2]), selected)
-        actions = data["actions"]
+    actions = data["actions"]
     if re.search(r"\b[A-Z]\w+ and [A-Z]\w+\b.*\b(?:he|she|him|her|they|them|his|their)\b", text, re.S):
         reasons.append("Which person does the pronoun refer to?")
     if data["name"] and data["name"].lower() in {"he","she","him","her","they","them","it"}:
@@ -55,15 +58,16 @@ def interpret(note, raw, selected=None, captured=None):
     if intro:
         data["introduction"] = dict(name=intro[1], evidence=intro[0])
     data["stop"] |= bool(CANCEL.search(text))
-    if RESEARCH.search(text) and not re.search(r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", text, re.I):
+    if RESEARCH.search(text) and not NO_RESEARCH.search(text):
         actions = [a for a in actions if a != "search"]
         if "research" not in actions:
             actions.append("research")
-        if not any(data[k] for k in ("employer","former","interest","transition","introduction") if k in data) and not re.search(r"\bsave\b", text, re.I):
+        facts = ("employer", "former", "interest", "transition", "introduction")
+        if not any(data.get(k) for k in facts) and not re.search(r"\bsave\b", text, re.I):
             actions = [a for a in actions if a != "save"]
     elif "research" in actions:
         actions.remove("research")
-    if data["stop"] or not DRAFT.search(text):
+    if data["stop"] or not DRAFT.search(text) or reasons or data["clarify"]:
         actions = [a for a in actions if a != "draft"]
     elif "draft" not in actions:
         actions.append("draft")

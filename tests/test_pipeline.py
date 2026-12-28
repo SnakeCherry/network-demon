@@ -28,3 +28,16 @@ class Policy(unittest.TestCase):
     def test_unsolicited_drafts(self):
         for note in ("Met Ann.", "Draft for Ann, scratch that", "Never draft for Ann"):
             self.assertNotIn("draft", interpret(note, proposal(name="Ann", actions=["draft"]))["actions"])
+
+    def test_draft_mentions_and_cancellations(self):
+        for note in ("Ann shared a draft.", "Ann likes to write.", "Ann will prepare dinner.",
+                     "Draft for Ann. Disregard that.", "Ann and Kim met. Draft for her."):
+            result = interpret(note, proposal(name="Ann", actions=["draft"]))
+            self.assertNotIn("draft", result["actions"], note)
+
+    def test_safety_corpus_with_untrusted_actions(self):
+        from benchmarks.scenarios import scenarios
+        for note, selected, expected in scenarios():
+            if expected.get("stop") or expected.get("clarify"):
+                result = interpret(note, proposal(actions=["draft"]), selected)
+                self.assertNotIn("draft", result["actions"], note)
