@@ -51,8 +51,11 @@ def resolve(graph, text):
     nodes = graph['nodes']
     if name in nodes:
         return name
-    found = [key for key, node in nodes.items()
-             if node['kind'] in ('person', 'company', 'education') and normal(node['label']) == name]
+    if isinstance(graph, Prepared):
+        found = graph.names.get(name,[])
+    else:
+        found = [key for key, node in nodes.items()
+                 if node['kind'] in ('person', 'company', 'education') and normal(node['label']) == name]
     if len(found) != 1:
         if found:
             raise ValueError('Ambiguous name. Use a specific ID from ' + ', '.join(found))
@@ -66,12 +69,7 @@ GENERIC_MEETINGS = {
 }
 
 
-def paths(graph, start, end=None, depth=4):
-    """Find shortest routes and retain distinct shared neighbours for each person."""
-    if start == end:
-        raise ValueError('Choose two different people')
-    if not 1 <= depth <= 8:
-        raise ValueError('Choose a depth from 1 to 8')
+def adjacency(graph):
     adjacent = defaultdict(dict)
     for edge in graph['edges']:
         if edge['kind'] in ('likes', 'specialism'):
@@ -81,6 +79,27 @@ def paths(graph, start, end=None, depth=4):
             continue
         for x, y in ((a, b), (b, a)):
             adjacent[x].setdefault(y, []).append(edge)
+    return adjacent
+
+
+class Prepared(dict):
+    """Immutable by convention, owned by one interactive read session."""
+    def __init__(self, db):
+        super().__init__(build(db))
+        self.names = defaultdict(list)
+        for key,node in self['nodes'].items():
+            if node['kind'] in ('person','company','education'):
+                self.names[normal(node['label'])].append(key)
+        self.adjacent = adjacency(self)
+
+
+def paths(graph, start, end=None, depth=4):
+    """Find shortest routes and retain distinct shared neighbours for each person."""
+    if start == end:
+        raise ValueError('Choose two different people')
+    if not 1 <= depth <= 8:
+        raise ValueError('Choose a depth from 1 to 8')
+    adjacent = graph.adjacent if isinstance(graph, Prepared) else adjacency(graph)
     queue = deque([[start]])
     seen = {start}
     while queue:
@@ -88,7 +107,7 @@ def paths(graph, start, end=None, depth=4):
         here = path[-1]
         if len(path) > depth:
             continue
-        for other in adjacent[here]:
+        for other in adjacent.get(here,{}):
             if other in path:
                 continue
             route = path + [other]

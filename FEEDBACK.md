@@ -1,5 +1,7 @@
 # Network-Demon Batch 4 evaluation
 
+[Batch 12 · Question guide, model requirements and benchmarks](BATCH12.md) covers timelines, activity ranking and interactive graph performance.
+
 [Batch 11 · Visual contact review](BATCH11.md) covers temporary trials, private school tags, numbers, photos and note suggestions.
 
 [Batch 10 · Import LinkedIn, Apple, Google and Samsung contacts](BATCH10.md) includes preview, identity review and graph instructions.

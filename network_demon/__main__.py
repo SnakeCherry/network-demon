@@ -52,6 +52,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")
     ask = commands.add_parser("ask", help="Ask about people or connections")
+    ask.add_argument("--capabilities", action="store_true", help="List model requirements and examples")
+    ask.add_argument("--explain", action="store_true", help="Show retrieval method and actual model use")
     ask.add_argument("--semantic", action="store_true", help="Also check related expertise locally")
     ask.add_argument("words", nargs="*")
     for action in (ask, note):
@@ -178,6 +180,9 @@ def main():
     args = parser.parse_args()
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
+    if args.command == "ask" and args.capabilities:
+        print(conversation.CAPABILITIES)
+        return
     os.umask(0o077)
     trial = getattr(args, "trial", False)
     if trial:
@@ -249,9 +254,19 @@ def main():
             if args.words and (args.audio or args.record is not None):
                 raise ValueError("Choose text or speech")
             question = speech(args)
+            def show(result,trace,spoken=False):
+                print(result)
+                if args.explain:
+                    models = (['Whisper (speech)'] if spoken else []) + trace['models']
+                    print("Method · " + trace['route'] + " · Models used for this question · " +
+                          (', '.join(models) if models else 'none'))
+            trace = {}
             if question is not None or args.words:
-                print(conversation.answer(db, question if question is not None else " ".join(args.words), related=args.semantic)[0])
+                reply,_ = conversation.answer(db, question if question is not None else " ".join(args.words),
+                                              related=args.semantic,trace=trace)
+                show(reply,trace,question is not None)
                 return
+            session = conversation.Session(db)
             previous = None
             while True:
                 try:
@@ -261,8 +276,8 @@ def main():
                 if question.strip().casefold() in ("exit", "quit", ""):
                     break
                 try:
-                    result, previous = conversation.answer(db, question, previous, related=args.semantic)
-                    print(result)
+                    result, previous = session.answer(question,previous,related=args.semantic,trace=trace)
+                    show(result,trace)
                 except ValueError as error:
                     previous = None
                     print(error)

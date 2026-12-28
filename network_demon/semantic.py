@@ -67,6 +67,8 @@ def find(db, question, score=similarity):
             scores = {v: 1.0 for v in values if v.casefold() in expansions}
             match = 'initials'
     if not scores:
+        if score is None:
+            return []
         match = 'related'
         scores = dict(zip(values, score(topic, values), strict=True))
         best = max(scores.values())

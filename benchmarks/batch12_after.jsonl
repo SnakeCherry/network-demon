@@ -1,0 +1,4 @@
+{"passed": 8, "outcomes": [true, true, true, true, true, true, true, true]}
+{"people": 1000, "first_ms": 6.497, "median_next_ms": 0.017, "peak_mib": 31.4}
+{"people": 10000, "first_ms": 65.545, "median_next_ms": 0.021, "peak_mib": 54.3}
+{"people": 100000, "first_ms": 805.115, "median_next_ms": 0.016, "peak_mib": 289.3}

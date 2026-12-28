@@ -4,6 +4,27 @@ import re
 from . import graph, lookup, intelligence
 
 
+CAPABILITIES = """Questions about approved records on this Mac
+
+No model needed for typed questions
+  Profiles and follow-ups      What does Jo like? Where do they work?
+  Direct and possible links    How are Jo and Ben connected?
+  Introduction evidence        Who can introduce me to Ben?
+  Education intersection       Who attended both River and North?
+  Recorded chronology          Who went from River to North?
+  Employment periods           Who worked at Oak in 2020?
+  Documented activity          Who is my strongest connection at Oak?
+  Literal expertise or unique initials    Who can help with ML?
+
+Optional local MiniLM with --semantic
+  Related expertise wording    Who can help with photovoltaics?
+  Checks for literal and initials matches before embedding eligible topics.
+
+Audio questions use Whisper for transcription. Use --explain to see actual use.
+Shared institutions alone cannot confirm acquaintance. Missing dates cannot
+establish chronology. Note frequency cannot establish personal trust."""
+
+
 PAIR = re.compile(
     r"(?:(?:how )?(?:do|did|might|could) (.+?) and (.+?) (?:know|meet|have met) (?:one another|each other)"
     r"|how are (.+?) and (.+?) (?:connected|linked|related)"
@@ -23,21 +44,48 @@ PERSON = [
 ]
 
 
-def answer(db, question, previous=None, *, related=False):
+class Session:
+    """Reuse graph indexes only while the same connection sees an unchanged ledger."""
+    def __init__(self, db):
+        self.db = db
+        self._stamp = self._network = None
+
+    def network(self):
+        if self.db.in_transaction:
+            return graph.build(self.db)
+        stamp = (self.db.total_changes,self.db.execute("PRAGMA data_version").fetchone()[0])
+        if self._stamp != stamp:
+            self._network = None
+            self._network = graph.Prepared(self.db)
+            self._stamp = stamp
+        return self._network
+
+    def answer(self, question, previous=None, **kwargs):
+        return answer(self.db,question,previous,network=self.network,**kwargs)
+
+
+def answer(db, question, previous=None, *, related=False, trace=None, network=None):
     """Return the response and a single unambiguous subject for a follow-up."""
+    if trace is None:
+        trace = {}
+    trace.update(route='profile lookup',models=[])
+    def network_data():
+        trace['route'] = 'relationship graph'
+        return network() if network else graph.build(db)
     text = ' '.join(question.strip().rstrip('?.!').replace('’', "'").split())
     if not text:
         raise ValueError('Ask a question')
     result = intelligence.answer(db,text)
     if result is not None:
+        trace['route'] = 'dated activity' if intelligence.STRONG.fullmatch(text) else 'affiliation history'
         return result, None
     intro = re.fullmatch(r"(?:who (?:could|can|might) introduce me to|how (?:do|can) I get (?:an introduction|introduced) to|best introduction to) (.+)", text, re.I)
     if intro:
-        return graph.introduction_report(graph.build(db), intro[1]), None
+        return graph.introduction_report(network_data(), intro[1]), None
     pair = PAIR.fullmatch(text)
     if pair:
         first, second = (part for part in pair.groups() if part)
-        return graph.explain(graph.build(db), first, second), None
+        return graph.explain(network_data(), first, second), None
     linked = LINKED.fullmatch(text)
     if linked:
         target = linked[1] or linked[2]
@@ -47,7 +95,7 @@ def answer(db, question, previous=None, *, related=False):
             if not previous:
                 raise ValueError('Which person do you mean?')
             target = str(previous)
-        return graph.explain(graph.build(db), target), None
+        return graph.explain(network_data(), target), None
     for pattern, kinds in PERSON:
         match = re.fullmatch(pattern, text, re.I)
         if not match:
@@ -76,9 +124,19 @@ def answer(db, question, previous=None, *, related=False):
     text = re.sub(r"^who (?:could|can) I ask about ", "Who can help with ", text, flags=re.I)
     text = re.sub(r"^who (?:can|could) help me (?:to )?(?:find|understand) ",
                   "Who can help with ", text, flags=re.I)
+    trace['route'] = 'field and keyword search'
     if related:
-        from .semantic import find
-        people = find(db, text)
+        from . import semantic
+        def score(topic, values):
+            trace['models'].append('MiniLM')
+            trace['route'] = 'related expertise'
+            return semantic.similarity(topic,values)
+        people = semantic.find(db,text,score)
     else:
-        people = lookup.find(db, text)
+        people = lookup.find(db,text)
+        if not people and re.search(r'\b[A-Z]{2,5}$',text) and lookup.parse(text)[0] in (lookup.HELP,('specialism',)):
+            from . import semantic
+            people = semantic.find(db,text,score=None)
+    if people and any(e.get('match')=='initials' for e in people[0]['entries']):
+        trace['route'] = 'unique initials'
     return lookup.render(people), people[0]['id'] if len(people) == 1 else None
