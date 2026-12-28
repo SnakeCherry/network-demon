@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143e38">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Network Demon</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script>
+</head><body>
+<header><img src="icon.png" alt="" width="38" height="38"><strong>Network Demon</strong><small id="ready">Preparing…</small></header>
+<main>
+<section id="ask">
+<div class="line"><h1>My network</h1><button id="reset" class="bare">Clear chat</button></div>
+<p id="stamp"></p>
+<form id="search"><input type="search" id="query" aria-label="Ask about your network" placeholder="Ask about someone…" required><button>Ask</button></form>
+<div id="chat" aria-live="polite"></div>
+<div id="start">
+<article id="welcome"><h2>Bring your network offline</h2><p>Load an approved profile file from your Mac. Questions stay on this device.</p>
+<button data-page="files">Import profiles</button></article>
+<h2 id="peopleTitle">People</h2><div id="people"></div></div>
+</section>
+<section id="capture" hidden><h1>New capture</h1><p>Save a note, voice memo or image for review on your Mac.</p>
+<form id="note"><textarea rows="5" maxlength="10000" placeholder="Who did you meet? What stood out?" aria-label="New note" required></textarea><button>Save note</button></form>
+<article><h2>Voice memo</h2><button id="mic">Start recording</button>
+<label>Or choose an audio file<input type="file" id="voice" accept="audio/*"></label></article>
+<article><h2>Card or photo</h2><label>Choose a JPEG or PNG<input type="file" id="image" accept="image/jpeg,image/png"></label></article>
+<p>Choosing a file saves it locally. Maximum 15 MB each.</p></section>
+<section id="files" hidden><h1>On this device</h1>
+<article><h2>Profiles</h2><p id="summary"></p><label>Replace with an approved copy<input id="load" type="file" accept=".json,application/json"></label>
+<button id="forget" class="bare">Remove profiles</button></article>
+<h2>Outbox</h2><p>Export to Files and transfer privately. Keep each item until your Mac confirms import. Clearing browser data can erase unsent captures.</p>
+<button id="send">Export outbox</button><div id="items"></div></section>
+</main>
+<aside role="status" hidden></aside>
+<nav aria-label="Sections"><button data-page="ask" aria-current="page">Network</button><button data-page="capture">＋ Capture</button><button data-page="files">Files <span id="count"></span></button></nav>
+</body></html>

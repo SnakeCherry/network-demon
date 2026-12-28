@@ -1,0 +1,228 @@
+import {answer} from './recall.mjs'
+const $ = s=>document.querySelector(s)
+const create = (tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
+let db, snapshot, previous, timer
+function notify(text) {
+  clearTimeout(timer)
+  $('aside').textContent=text
+  $('aside').hidden=false
+  timer=setTimeout(()=>$('aside').hidden=true,5000)
+}
+function transaction(store,action,write=false) {
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(store,write?'readwrite':'readonly',{durability:'strict'})
+    tx.onabort=()=>reject(tx.error || Error('Storage failed'))
+    const request=action(tx.objectStore(store))
+    tx.oncomplete=()=>resolve(request.result)
+  })
+}
+function clearChat() {
+  previous=null
+  $('#query').value=''
+  $('#chat').replaceChildren()
+  $('#start').hidden=false
+}
+function navigate(page) {
+  for(const panel of document.querySelectorAll('section')) panel.hidden=panel.id!==page
+  for(const tab of document.querySelectorAll('nav button')) {
+    if(tab.dataset.page===page) tab.setAttribute('aria-current','page')
+    else tab.removeAttribute('aria-current')
+  }
+  scrollTo(0,0)
+}
+for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=>navigate(button.dataset.page)
+$('#reset').onclick=clearChat
+function ask(q) {
+  if(!snapshot) return notify('Import a profile file in Files first.')
+  const result=answer(snapshot.people,q,previous)
+  previous=result.subject
+  $('#start').hidden=true
+  const frame=create('article','')
+  frame.append(create('h2',q))
+  if(result.message) frame.append(create('p',result.message))
+  for(const person of result.rows) {
+    const card=create('button',person.name+' · #'+person.id,'result')
+    card.onclick=()=>ask('Tell me about #'+person.id)
+    if(person.restricted) card.append(create('small','Outreach restricted'))
+    for(const e of person.entries) {
+      card.append(create('div',e.kind.replaceAll('_',' ')+' · '+e.value),
+        create('small',e.date+' · '+e.ref))
+    }
+    frame.append(card)
+  }
+  if(result.subject) {
+    for(const [label,query] of [['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
+      const chip=create('button',label,'bare')
+      // Bind chips to their original card even after a different conversation.
+      chip.onclick=()=>ask(query.replace(/they|them/,'#'+result.subject))
+      frame.append(chip)
+    }
+  }
+  $('#chat').prepend(frame)
+  $('#query').value=''
+}
+$('#search').onsubmit=e=>{e.preventDefault();ask($('#query').value)}
+function profiles(data) {
+  clearChat()
+  snapshot=data
+  const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
+  $('#stamp').textContent=$('#summary').textContent=label
+  $('#welcome').hidden=!!data
+  $('#forget').hidden=!data
+  $('#peopleTitle').hidden=!data
+  $('#people').replaceChildren()
+  for(const p of data?.people || []) {
+    const btn=create('button',p.name+' · #'+p.id)
+    btn.append(create('small',p.entries.find(e=>['specialism','role','employer'].includes(e.kind))?.value || 'View profile'))
+    btn.onclick=()=>ask('Tell me about #'+p.id)
+    $('#people').append(btn)
+  }
+}
+async function replace(data) {
+  await transaction('profiles',s=>data?s.put(data,1):s.delete(1),true)
+  profiles(data)
+}
+$('#forget').onclick=async()=>{
+  if(confirm('Remove this profile copy and chat? Captures will stay.')) await replace(null)
+}
+$('#load').onchange=async e=>{
+  try {
+    const data=JSON.parse(await e.target.files[0].text())
+    const ids=new Set()
+    if(data.format!=='nd-profiles-1' || !Number.isFinite(Date.parse(data.created)) ||
+      !Array.isArray(data.people) || !data.people.every(p=>{
+        if(!Number.isSafeInteger(p.id)||ids.has(p.id)||typeof p.name!=='string'||typeof p.restricted!=='boolean') return false
+        ids.add(p.id)
+        return Array.isArray(p.entries) && p.entries.every(x=>['kind','value','date','ref'].every(k=>typeof x[k]==='string'))
+      })) throw Error()
+    if(snapshot && !confirm('Replace the current profile copy and clear chat?')) return
+    await replace(data)
+    navigate('ask')
+  } catch {notify('Import failed. Check the profile file and free storage.')}
+  finally {e.target.value=''}
+}
+function download(items) {
+  const blob=new Blob([JSON.stringify({format:'nd-outbox-1',items})],{type:'application/json'})
+  if(blob.size>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
+  const url=URL.createObjectURL(blob)
+  const link=Object.assign(document.createElement('a'),{href:url,download:'nd-'+Date.now()+'.json'})
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),60000)
+}
+const outbox=()=>transaction('items',s=>s.getAll())
+async function refresh() {
+  // List metadata one record at a time. A backlog of media may exceed phone RAM.
+  const items=[]
+  let size=0
+  await transaction('items',s=>{
+    const request=s.openCursor()
+    request.onsuccess=()=>{
+      const cursor=request.result
+      if(!cursor) return
+      const {id,kind,sent,data}=cursor.value
+      size+=data.length
+      items.push({id,kind,sent,data:kind==='text'?data:''})
+      cursor.continue()
+    }
+    return request
+  })
+  $('#send').onclick=async()=>{
+    if(size>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
+    download(await outbox())
+  }
+  $('#count').textContent=items.length
+  $('#send').disabled=!items.length
+  $('#items').replaceChildren()
+  for(const item of items.sort((a,b)=>b.sent-a.sent)) {
+    const card=create('article','')
+    card.append(create('small',item.kind+' · '+new Date(item.sent*1000).toLocaleString()+' · '+item.id.slice(0,8)))
+    card.append(create('p',item.kind==='text'?item.data:'Saved on this device'))
+    const save=create('button','Export')
+    save.onclick=async()=>{
+      const stored=await transaction('items',s=>s.get(item.id))
+      if(stored) download([stored])
+      else await refresh()
+    }
+    const remove=create('button','Delete','bare')
+    remove.onclick=async()=>{
+      if(!confirm('Delete local capture? Check your Mac received it first.')) return
+      await transaction('items',s=>s.delete(item.id),true)
+      await refresh()
+    }
+    card.append(save,remove)
+    $('#items').append(card)
+  }
+}
+async function capture(kind,data) {
+  const item={kind,data,id:crypto.randomUUID(),sent:Math.floor(Date.now()/1000)}
+  await transaction('items',s=>s.add(item),true)
+  notify('Saved on this device. Export from Files.')
+  navigator.storage?.persist?.().catch(()=>{})
+  refresh()
+}
+$('#note').onsubmit=async e=>{
+  e.preventDefault()
+  const box=$('textarea'), value=box.value.trim()
+  if(!value) return notify('Write a note first.')
+  $('#note button').disabled=true
+  try {await capture('text',value); if(box.value.trim()===value) box.value=''}
+  catch {notify('Not saved. Check device storage and retry.')}
+  finally {$('#note button').disabled=false}
+}
+async function media(kind,file) {
+  if(!file.size || file.size>15000000) throw Error('Choose a nonempty file under 15 MB.')
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  const head=String.fromCharCode(...bytes.slice(0,12))
+  if(!(kind==='image' ? /^(\x89PNG\r\n\x1a\n|\xff\xd8\xff)/.test(head) :
+    /^(OggS|\x1aE\xdf\xa3|RIFF|ID3|\xff\xfb|[\s\S]{4}ftyp)/.test(head))) throw Error('Unsupported file format.')
+  let raw=''
+  for(let i=0;i<bytes.length;i+=16384) raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
+  await capture(kind,btoa(raw))
+}
+for(const kind of ['image','voice']) $('#'+kind).onchange=async e=>{
+  try {await media(kind,e.target.files[0])}
+  catch(err){notify('Not saved. '+err.message)}
+  finally {e.target.value=''}
+}
+const mic=$('#mic')
+let recorder
+mic.onclick=async()=>{
+  if(recorder?.state==='recording') return recorder.stop()
+  mic.disabled=true
+  let stream
+  try {
+    stream=await navigator.mediaDevices.getUserMedia({audio:true})
+    const parts=[]
+    const r=recorder=new MediaRecorder(stream)
+    r.ondataavailable=e=>parts.push(e.data)
+    r.onstop=async()=>{
+      clearTimeout(limit)
+      stream.getTracks().forEach(t=>t.stop())
+      mic.textContent='Start recording'
+      try {await media('voice',new Blob(parts,{type:r.mimeType}))}
+      catch(err){notify('Recording not saved. '+err.message)}
+    }
+    r.start()
+    const limit=setTimeout(()=>{if(r.state==='recording') r.stop()},180000)
+    mic.textContent='Stop & save · 3 min max'
+  } catch {
+    stream?.getTracks().forEach(t=>t.stop())
+    notify('Microphone unavailable. Choose a voice file instead.')
+  } finally {mic.disabled=false}
+}
+try {
+  db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('nd-phone',1)
+    req.onupgradeneeded=()=>{
+      req.result.createObjectStore('profiles')
+      req.result.createObjectStore('items',{keyPath:'id'})
+    }
+    req.onsuccess=()=>resolve(req.result)
+    req.onerror=()=>reject(req.error)
+  })
+  profiles(await transaction('profiles',s=>s.get(1)))
+  await refresh()
+  await navigator.serviceWorker.register('./sw.js')
+  await navigator.serviceWorker.ready
+  $('#ready').textContent='Offline ready'
+} catch {$('#ready').textContent=db?'Offline unavailable':'Storage unavailable'}
