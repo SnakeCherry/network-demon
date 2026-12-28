@@ -27,6 +27,9 @@ def connect(path, *, uri=False):
         CREATE TABLE IF NOT EXISTS tasks(
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT,
             state TEXT DEFAULT 'pending', UNIQUE(note, kind));
+        CREATE TABLE IF NOT EXISTS previews(
+            id INTEGER PRIMARY KEY, task INTEGER REFERENCES tasks, payload TEXT NOT NULL,
+            state TEXT NOT NULL DEFAULT 'ready');
         CREATE TABLE IF NOT EXISTS draft_resumptions(
             task INTEGER REFERENCES tasks, through_note INTEGER REFERENCES notes,
             created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(task,through_note));
