@@ -1,0 +1,35 @@
+import unittest
+from network_demon import store
+from tests.test_intent import proposal
+
+
+class Ledger(unittest.TestCase):
+    def setUp(self):
+        self.db = store.connect(":memory:")
+        self.addCleanup(self.db.close)
+
+    def note(self, body, selected=None, **kw):
+        key = store.capture(self.db, body, selected)
+        store.propose(self.db, key, lambda *_: proposal(**kw))
+        return key
+
+    def test_explicit_identity_and_history(self):
+        for _ in range(2):
+            store.decide(self.db, self.note("Ann likes golf", name="Ann"), True)
+        self.assertEqual({r["contact"] for r in store.search(self.db, ["GOLF"])}, {1, 2})
+        with self.assertRaises(ValueError):
+            store.decide(self.db, 1, True)
+
+    def test_cancellation_is_sticky(self):
+        person = store.decide(self.db, self.note("Draft for Ann", name="Ann", actions=["draft"]), True)
+        store.decide(self.db, self.note("Research but don't email", person, actions=["research"]), True)
+        store.decide(self.db, self.note("Draft again", person, actions=["draft"]), True)
+        rows = self.db.execute("SELECT kind,state FROM tasks ORDER BY id")
+        self.assertEqual(list(map(tuple, rows)), [("draft", "cancelled"), ("research", "pending")])
+
+    def test_ambiguous_review_rolls_back(self):
+        key = self.note("Email him", actions=["draft"])
+        with self.assertRaises(ValueError):
+            store.decide(self.db, key, True)
+        store.decide(self.db, key, False)
+        self.assertFalse(list(store.search(self.db, [])))
