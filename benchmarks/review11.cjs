@@ -1,5 +1,5 @@
 const {chromium}=require('../runs/mobile-test/node_modules/playwright-core')
-const {spawn,execFileSync}=require('node:child_process')
+const {spawn}=require('node:child_process')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const dir=fs.mkdtempSync('runs/review11-')
@@ -16,11 +16,16 @@ ORG:Oak
 END:VCARD
 `)
 const cmd=['-m','network_demon','--db',dir+'/test.db']
-execFileSync('python3',[...cmd,'import-contacts','--apple',file,'--apply'])
-const server=spawn('python3',[...cmd,'review-contacts'],{stdio:['ignore','pipe','inherit']})
+
+const server=spawn('python3',[...cmd,'import-contacts','--apple',file,'--trial'],{stdio:['ignore','pipe','inherit']})
 async function run(){
   const url=await new Promise((resolve,reject)=>{
-    server.stdout.once('data',chunk=>resolve(chunk.toString().trim()))
+    let output=''
+    server.stdout.on('data',chunk=>{
+      output+=chunk
+      const url=output.match(/http:\/\/127[.]0[.]0[.]1:\d+\/[-_a-zA-Z0-9]+\//)
+      if(url)resolve(url[0])
+    })
     server.once('exit',()=>reject(Error('Review server stopped')))
   })
   const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||'/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'})
@@ -29,6 +34,8 @@ async function run(){
     page.setDefaultTimeout(5000)
     page.on('dialog',dialog=>dialog.accept())
     await page.goto(url)
+    await page.locator('#trial').waitFor()
+    assert.equal(fs.existsSync(dir+'/test.db'),false)
     await page.waitForFunction(()=>document.querySelector('img')?.naturalWidth===512)
     await page.getByText('Link to #1').click()
     await page.getByText(/0 identities/).waitFor()

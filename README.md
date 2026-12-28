@@ -1,5 +1,7 @@
 # Network-Demon
 
+[Batch 11 · Visual contact review](BATCH11.md) covers temporary trials, private school tags, numbers, photos and note suggestions.
+
 [Batch 10 · Import LinkedIn, Apple, Google and Samsung contacts](BATCH10.md) includes preview, identity review and graph instructions.
 
 [Progress through Batch 9 and proposed next steps](STATUS.md)

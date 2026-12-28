@@ -162,7 +162,9 @@ def main():
     for source in ("linkedin","apple","google","samsung"):
         contacts.add_argument("--"+source, type=Path)
     contacts.add_argument("--rules",type=Path,default=contact_rules.DEFAULT)
-    contacts.add_argument("--apply", action="store_true")
+    mode = contacts.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true")
+    mode.add_argument("--trial", action="store_true", help="Review in a fresh disposable database")
     contacts.add_argument("--details", action="store_true")
     commands.add_parser("review-contacts", help="Private visual review on this Mac")
     commands.add_parser("import-review")
@@ -176,13 +178,22 @@ def main():
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
     os.umask(0o077)
+    trial = args.command == "import-contacts" and args.trial
+    if trial:
+        args.db = Path(":memory:")
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
         if cmd == "import-contacts":
             files = [(s,getattr(args,s)) for s in ("linkedin","apple","google","samsung")
                      if getattr(args,s)]
-            print(json.dumps(importer.run(db,files,args.apply,args.details,contact_rules.load(args.rules)),indent=2,ensure_ascii=False))
+            report = importer.run(db,files,args.apply or trial,args.details,contact_rules.load(args.rules))
+            if trial:
+                from . import import_review
+                report.update(applied=False,temporary=True)
+            print(json.dumps(report,indent=2,ensure_ascii=False))
+            if trial:
+                import_review.serve(db,trial=True)
             return
         if cmd == "review-contacts":
             from . import import_review

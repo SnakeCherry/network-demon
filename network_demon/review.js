@@ -47,16 +47,16 @@ function identity(box,row){
     button(card,'Link to #'+c.id,{id:row.id,action:'link',contact:c.id},
       'Attach '+row.name+' to '+c.name+' (#'+c.id+')? Review differing values in Facts.',true)
   }
-  const alt=add(right,'select')
+  const alt=add(right,'input')
+  alt.setAttribute('list','choices')
+  alt.placeholder='Find another contact by name or #ID'
   alt.setAttribute('aria-label','Other existing contact')
-  add(alt,'option','Choose another contact').value=''
-  for(const person of data.contacts)add(alt,'option',person.name+' #'+person.id).value=person.id
-  alt.onchange=()=>{
+  const other=add(right,'div')
+  alt.oninput=()=>{
     other.replaceChildren()
-    const c=data.contacts.find(p=>p.id===Number(alt.value))
+    const c=data.contacts.find(p=>p.name+' #'+p.id===alt.value || '#'+p.id===alt.value)
     if(c)button(other,'Link to #'+c.id,{id:row.id,action:'link',contact:c.id},'Confirm '+row.name+' belongs to '+c.name+' #'+c.id+'?')
   }
-  const other=add(right,'div')
   const actions=add(left,'nav')
   if(!row.unnamed)button(actions,'Create separate contact',{id:row.id,action:'new'},'Create a separate profile for '+row.name+'?')
   button(actions,'Skip',{id:row.id,action:'skip'},'Skip this record on future imports too?')
@@ -65,7 +65,7 @@ function render(){
   const main=$('main')
   main.replaceChildren()
   const q=$('#filter').value.trim().toLowerCase()
-  for(const tab of document.querySelectorAll('nav[id] button,body>nav button'))tab.setAttribute('aria-pressed',tab.id===page)
+  for(const tab of document.querySelectorAll('body>nav button'))tab.setAttribute('aria-pressed',tab.id===page)
   const rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id).toLowerCase().includes(q)))
   $('#status').textContent=rows.length+' shown · '+data.pending.length+' identities and '+data.claims.length+' facts awaiting review'
   let start=0
@@ -96,6 +96,9 @@ function render(){
 }
 async function load(){
   data=await (await fetch('data')).json()
+  $('#trial').hidden=!data.trial
+  $('#choices').replaceChildren()
+  for(const p of data.contacts)add($('#choices'),'option',p.name+' #'+p.id)
   render()
 }
 for(const tab of document.querySelectorAll('body>nav button'))tab.onclick=()=>{

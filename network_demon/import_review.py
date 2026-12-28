@@ -74,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             file = Path(__file__).with_name('review.js' if route else 'review.html')
             return self.reply(file.read_bytes(), 'text/javascript' if route else 'text/html; charset=utf-8')
         if route=='data':
-            return self.reply(json.dumps(snapshot(self.server.db)).encode())
+            return self.reply(json.dumps(dict(snapshot(self.server.db),trial=self.server.trial)).encode())
         if route.startswith('image/'):
             row = self.server.db.execute('SELECT payload FROM import_photos WHERE digest=?',(route[6:],)).fetchone()
             if row:
@@ -99,9 +99,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(b'{}')
 
 
-def serve(db):
+def serve(db,trial=False):
     with HTTPServer(('127.0.0.1',0),Handler) as server:
         server.db = db
+        server.trial = trial
         server.prefix = '/'+secrets.token_urlsafe(24)+'/'
         server.address = '127.0.0.1:'+str(server.server_port)
         print('http://'+server.address+server.prefix,flush=True)
