@@ -4,6 +4,27 @@ import re
 from . import graph, lookup, intelligence
 
 
+CAPABILITIES = """Questions about approved records on this Mac
+
+No model needed for typed questions
+  Profiles and follow-ups      What does Jo like? Where do they work?
+  Direct and possible links    How are Jo and Ben connected?
+  Introduction evidence        Who can introduce me to Ben?
+  Education intersection       Who attended both River and North?
+  Recorded chronology          Who went from River to North?
+  Employment periods           Who worked at Oak in 2020?
+  Documented activity          Who is my strongest connection at Oak?
+  Literal expertise or unique initials    Who can help with ML?
+
+Optional local MiniLM with --semantic
+  Related expertise wording    Who can help with photovoltaics?
+  Checks for literal and initials matches before embedding eligible topics.
+
+Audio questions use Whisper for transcription. Use --explain to see actual use.
+Shared institutions alone cannot confirm acquaintance. Missing dates cannot
+establish chronology. Note frequency cannot establish personal trust."""
+
+
 PAIR = re.compile(
     r"(?:(?:how )?(?:do|did|might|could) (.+?) and (.+?) (?:know|meet|have met) (?:one another|each other)"
     r"|how are (.+?) and (.+?) (?:connected|linked|related)"

@@ -52,6 +52,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")
     ask = commands.add_parser("ask", help="Ask about people or connections")
+    ask.add_argument("--capabilities", action="store_true", help="List model requirements and examples")
     ask.add_argument("--explain", action="store_true", help="Show retrieval method and actual model use")
     ask.add_argument("--semantic", action="store_true", help="Also check related expertise locally")
     ask.add_argument("words", nargs="*")
@@ -179,6 +180,9 @@ def main():
     args = parser.parse_args()
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
+    if args.command == "ask" and args.capabilities:
+        print(conversation.CAPABILITIES)
+        return
     os.umask(0o077)
     trial = getattr(args, "trial", False)
     if trial:
