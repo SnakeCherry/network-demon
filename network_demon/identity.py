@@ -61,6 +61,16 @@ def merge(db, keep, duplicate):
 def apply_change(event, change):
     kind, old, new = (change[field] for field in ('kind', 'old', 'new'))
     facts = event['facts']
+    if kind == 'education':
+        matches = [p for p in event['periods'] if p['kind'] == kind and p['value'] == old]
+        if not matches:
+            raise ValueError('Check the school name on this note')
+        for entry in matches:
+            if new:
+                entry.update(value=new, corrected=True)
+            else:
+                event['periods'].remove(entry)
+        return
     if kind in ('employer', 'former', 'interest'):
         if facts.get(kind) != old:
             raise ValueError('Check the current value on this note')
@@ -69,6 +79,7 @@ def apply_change(event, change):
         else:
             del facts[kind]
         if kind != 'interest':
+            event['periods'] = [p for p in event['periods'] if p['kind'] != kind]
             return
         kind = 'likes'
     elif kind == 'likes' and 'interest' in facts:
