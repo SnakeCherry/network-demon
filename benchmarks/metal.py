@@ -1,6 +1,7 @@
 """Sequential, loopback-only comparison. Reject partial GPU offload."""
 import argparse
 import json
+import os
 import re
 import socket
 import subprocess
@@ -19,6 +20,20 @@ def require_gpu(log):
     return int(match[1])
 
 
+def stop_server(proc):
+    """Reap this server directly to avoid cumulative RSS across models."""
+    proc.terminate()
+    deadline = time.monotonic() + 15
+    while True:
+        pid, status, usage = os.wait4(proc.pid, os.WNOHANG)
+        if pid:
+            proc.returncode = os.waitstatus_to_exitcode(status)
+            return usage.ru_maxrss / 2**30  # Darwin reports bytes
+        if time.monotonic() > deadline:
+            proc.kill()
+        time.sleep(.05)
+
+
 def benchmark(server, model, out, suite):
     out.mkdir(parents=True)
     with socket.socket() as sock:
@@ -30,6 +45,7 @@ def benchmark(server, model, out, suite):
                "--reasoning", "off", "-lv", "4", "-ngl", "99"]
     log = out / "server.log"
     start = time.monotonic()
+    stats = {}
     with log.open("w") as stream:
         proc = subprocess.Popen(command, stdout=stream, stderr=stream)
         try:
@@ -52,12 +68,8 @@ def benchmark(server, model, out, suite):
             if suite != "legacy":
                 stats["structured"] = scenarios.evaluate(port, out / "structured.jsonl")
         finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait()
+            if proc.returncode is None:
+                stats["peak_rss_gib"] = stop_server(proc)
     (out / "metrics.json").write_text(json.dumps(stats, indent=2))
     print(stats)
 
@@ -73,7 +85,8 @@ def main():
         subprocess.run(["clang", "-fmodules-cache-path=" + tmp + "/cache",
                         "-framework", "Foundation", "-framework", "Metal",
                         Path(__file__).with_name("metal.m"), "-o", probe], check=True)
-        subprocess.run([probe], check=True)
+        if subprocess.run([probe]).returncode:
+            raise SystemExit("Metal command failed. Run in a Mac terminal with GPU access.")
     run = Path("runs") / time.strftime("%Y%m%d-%H%M%S")
     for model in args.models:
         benchmark(args.server, model, run / model.stem, args.suite)
