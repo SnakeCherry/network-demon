@@ -6,7 +6,7 @@ import sqlite3
 from datetime import date
 
 from .pipeline import interpret
-from . import relationships
+from . import relationships, identity
 from .outreach import direct_request
 
 
@@ -19,6 +19,14 @@ def connect(path, *, uri=False):
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, blocked INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS merges(
+            old INTEGER PRIMARY KEY REFERENCES contacts, kept INTEGER REFERENCES contacts,
+            created TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE VIEW IF NOT EXISTS active_contacts AS
+            SELECT * FROM contacts WHERE id NOT IN (SELECT old FROM merges);
+        CREATE TABLE IF NOT EXISTS corrections(
+            id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT NOT NULL,
+            old TEXT NOT NULL, new TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS notes(
             id INTEGER PRIMARY KEY, body TEXT NOT NULL,
             contact INTEGER REFERENCES contacts, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -138,7 +146,7 @@ def resolve_stop(db, key, target):
 
 
 def contact(db, key):
-    row = db.execute("SELECT * FROM contacts WHERE id=?", (key,)).fetchone()
+    row = db.execute("SELECT * FROM active_contacts WHERE id=?", (key,)).fetchone()
     if not row:
         raise ValueError("Unknown contact")
     return row
@@ -148,6 +156,10 @@ def capture(db, body, selected=None):
     if not body.strip():
         raise ValueError("Empty note")
     with db:
+        if selected is not None:
+            if not db.in_transaction:
+                db.execute("BEGIN IMMEDIATE")
+            contact(db, selected)
         key = db.execute("INSERT INTO notes(body,contact) VALUES (?,?)",
                          (body, selected)).lastrowid
         _pause_drafts(db)
@@ -167,6 +179,7 @@ def propose(db, key, predict):
     data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]), known_likes=known)
     data["observations"] = relationships.extract(row["body"], name or data["name"])
     if not name and data["name"]:
+        data["candidates"] = identity.suggestions(db, data["name"])
         data["matches"] = candidates(db, data["name"])
         if data["matches"] and (data["stop"] or set(data["actions"]) - {"save"}):
             data["clarify"] = True
@@ -178,7 +191,7 @@ def propose(db, key, predict):
     return data
 
 
-def decide(db, key, accept):
+def decide(db, key, accept, *, link=None, confirm_new=True):
     with db:
         state = "accepted" if accept else "rejected"
         changed = db.execute("UPDATE reviews SET state=? WHERE note=? AND state='pending'",
@@ -193,6 +206,12 @@ def decide(db, key, accept):
         if data["clarify"] or "search" in data["actions"]:
             raise ValueError("Resolve ambiguity in a new note or use search")
         target = row["contact"]
+        if link is not None:
+            if target or data["stop"] or data["actions"] != ["save"] or not data["name"]:
+                raise ValueError("Only unassigned save-only notes can be linked")
+            contact(db, link)
+            target = link
+            db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
         selected = contact(db, target)["name"] if target else None
         if "draft" in data["actions"] and not direct_request(row["body"], data["name"], selected):
             raise ValueError("Recapture a direct draft request for one recipient")
@@ -201,6 +220,8 @@ def decide(db, key, accept):
                 raise ValueError("Name required")
             if (data["stop"] or set(data["actions"]) - {"save"}) and candidates(db, data["name"]):
                 raise ValueError("Matching contact found. Recapture with --contact")
+            if not confirm_new and identity.suggestions(db, data["name"]):
+                raise ValueError("Possible existing person. Accept with --contact ID or --new")
             target = db.execute("INSERT INTO contacts(name) VALUES (?)",
                                 (data["name"],)).lastrowid
             db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
@@ -228,7 +249,7 @@ def candidates(db, name):
     """Treat partial names as ambiguous for actions, never as verified matches."""
     words = set(name.casefold().split())
     found = []
-    for row in db.execute("SELECT id,name FROM contacts"):
+    for row in db.execute("SELECT id,name FROM active_contacts"):
         other = set(row["name"].casefold().split())
         if words <= other or other <= words:
             found.append(row["id"])
@@ -236,7 +257,7 @@ def candidates(db, name):
 
 
 def matches(db, name):
-    return [row["id"] for row in db.execute("SELECT id,name FROM contacts")
+    return [row["id"] for row in db.execute("SELECT id,name FROM active_contacts")
             if row["name"].casefold() == name.casefold()]
 
 
@@ -254,6 +275,10 @@ def profile(db, key):
         else:
             item["observations"] = [dict(value, derived=True) for value in
                                     relationships.extract(item["body"], person["name"])]
+        item["corrections"] = [dict(change) for change in db.execute(
+            "SELECT * FROM corrections WHERE note=? ORDER BY id", (item["id"],))]
+        for change in item["corrections"]:
+            identity.apply_change(item, change)
         history.append(item)
     evidence = [dict(json.loads(row["data"]), image=row["id"]) for row in db.execute(
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]

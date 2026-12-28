@@ -25,7 +25,7 @@ def stage(db, path):
     name = next((line for line in lines if all(w.isalpha() for w in line.split())
                  and len(line.split()) <= 4), None)
     # A screenshot can start with a window title and mention several people.
-    known = {row["name"].casefold() for row in db.execute("SELECT name FROM contacts")}
+    known = {row["name"].casefold() for row in db.execute("SELECT name FROM active_contacts")}
     names = list(dict.fromkeys(line for line in lines if line.casefold() in known))
     if names:
         name = names[0] if len(names) == 1 else None

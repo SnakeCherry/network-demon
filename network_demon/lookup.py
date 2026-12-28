@@ -43,7 +43,8 @@ def evidence(profile):
                 kind, value, quote = 'likes', fact, event['body']
             else:
                 value, quote = fact, event['body']
-            yield dict(kind=kind, note=event['id'], created=event['created'], value=value, quote=quote)
+            yield dict(kind=kind, corrected=any(c["kind"] == kind for c in event.get("corrections", [])),
+                       note=event['id'], created=event['created'], value=value, quote=quote)
 
 
 def describe(db, key):
@@ -99,7 +100,7 @@ def find(db, question):
     kinds, groups = parse(question)
     actionable = kinds in (HELP, ('introduction',))
     results = []
-    for row in db.execute('SELECT id FROM contacts ORDER BY id'):
+    for row in db.execute('SELECT id FROM active_contacts ORDER BY id'):
         person = describe(db, row['id'])
         if actionable and person['status']:
             continue
@@ -130,6 +131,8 @@ def render(people):
         lines.append(f"{person['name']} (#{person['id']}) · Notes {person['encounters']} · Last note {last}{suffix}")
         for item in person['entries']:
             tag = ' · derived' if item.get('derived') else ''
+            if item.get('corrected'):
+                tag += ' · corrected'
             lines.append(f"  {LABELS[item['kind']]} · {item['value']}  "
                          f"[{item['created'][:10]} · note {item['note']}{tag}]")
             lines.append(f"    “{item['quote']}”")
