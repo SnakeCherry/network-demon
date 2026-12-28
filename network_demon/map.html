@@ -24,8 +24,8 @@ article button{width:100%;text-align:left;font-weight:600}p{margin:6px 0}
 <script>
 const graph=GRAPH_DATA;
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
-const colors={person:'#126859',company:'#b3521e',met:'#9965a8',likes:'#356cb6',specialism:'#81601c'};
-const names={person:'Person',company:'Company',met:'Meeting',likes:'Interest',specialism:'Specialism'};
+const colors={person:'#126859',company:'#b3521e',education:'#973f71',met:'#9965a8',likes:'#356cb6',specialism:'#81601c'};
+const names={person:'Person',company:'Company',education:'Education',met:'Meeting',likes:'Interest',specialism:'Specialism'};
 const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
 const nodes=Object.entries(graph.nodes).map(([id,n],i)=>{
  const a=i*2.4,r=Math.sqrt(i)*82;

@@ -6,7 +6,7 @@ import sqlite3
 from datetime import date
 
 from .pipeline import interpret
-from . import relationships, identity
+from . import relationships, identity, temporal
 from .outreach import direct_request
 
 
@@ -182,6 +182,7 @@ def propose(db, key, predict):
         known = {entry["value"].casefold() for entry in prior.get("likes", [])}
     data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]), known_likes=known)
     data["observations"] = relationships.extract(row["body"], name or data["name"])
+    data["periods"] = temporal.extract(row["body"], name or data["name"], data)
     if not name and data["name"]:
         data["candidates"] = identity.suggestions(db, data["name"])
         data["matches"] = candidates(db, data["name"])
@@ -275,6 +276,10 @@ def _encounter(row, person, corrections):
     else:
         item["observations"] = [dict(value, derived=True) for value in
                                 relationships.extract(item["body"], person["name"])]
+    item["periods"] = data.get("periods")
+    if item["periods"] is None:
+        item["periods"] = [dict(period, derived=True) for period in
+                           temporal.extract(item["body"], person["name"], item["facts"])]
     item["corrections"] = corrections
     for change in item["corrections"]:
         identity.apply_change(item, change)

@@ -1,7 +1,7 @@
 """Build a local graph on demand, so edits, withdrawals and merges take effect immediately."""
 from collections import defaultdict, deque
 
-from . import lookup, store
+from . import lookup, store, temporal
 
 
 def normal(text):
@@ -24,7 +24,9 @@ def build(db):
             kind, label = item['kind'], item['value']
             ref = dict(source=key, kind=kind, note=item['note'], date=item['created'][:10],
                        quote=item['quote'], corrected=item.get('corrected', False))
-            if kind in ('employer', 'former', 'met', 'likes', 'specialism'):
+            if item.get('periods'):
+                ref['periods'] = item['periods']
+            if kind in ('employer', 'former', 'education', 'met', 'likes', 'specialism'):
                 category = 'company' if kind in ('employer', 'former') else kind
                 target = category + ':' + normal(label)
                 nodes.setdefault(target, dict(label=label, kind=category))
@@ -48,7 +50,7 @@ def resolve(graph, text):
     if name in nodes:
         return name
     found = [key for key, node in nodes.items()
-             if node['kind'] in ('person', 'company') and normal(node['label']) == name]
+             if node['kind'] in ('person', 'company', 'education') and normal(node['label']) == name]
     if len(found) != 1:
         if found:
             raise ValueError('Ambiguous name. Use a specific ID from ' + ', '.join(found))
@@ -117,6 +119,10 @@ def explain(graph, first, second=None, depth=None, order='count'):
             e['kind'] == 'connection' for e in route['evidence'][0])
         title = 'Recorded relationship' if direct else 'Possible link'
         lines.append(title + ' · ' + ' → '.join(map(label, route['path'])))
+        for _, _, state, context in temporal.assess(route):
+            text = {'overlap': 'Periods overlap', 'possible': 'Possible overlap at date boundary',
+                    'separate': 'Recorded periods do not overlap', 'unknown': 'Dates incomplete'}[state]
+            lines.append('  ' + text + (' · shared ' + ', '.join(context) if context else ''))
         for group in route['evidence']:
             for e in group:
                 flag = ' · corrected' if e['corrected'] else ''
@@ -127,7 +133,7 @@ def explain(graph, first, second=None, depth=None, order='count'):
     if any(e['source'] in (start, end) for e in graph['unresolved']):
         lines.append('Some named connections lack a unique contact match. See graph for details.')
     if any(line.startswith('Possible link') for line in lines):
-        lines.append('Shared workplaces, meeting contexts and offers do not prove acquaintance or overlapping dates.')
+        lines.append('Shared workplaces, meeting contexts and offers do not prove acquaintance.')
     return '\n'.join(lines)
 
 
@@ -148,7 +154,7 @@ def rank(graph, routes, mode='count'):
         raise ValueError("Choose count or rarity")
     people = defaultdict(set)
     for edge in graph['edges']:
-        if edge['kind'] in ('employer', 'former', 'met'):
+        if edge['kind'] in ('employer', 'former', 'education', 'met'):
             people[edge['target']].add(edge['source'])
     supports = defaultdict(set)
     for route in routes:
@@ -163,6 +169,7 @@ def rank(graph, routes, mode='count'):
         explicit = len(path) == 2 and any(e['kind'] == 'connection'
                                           for e in route['evidence'][0])
         target = path[-1]
-        return (0 if explicit else len(path), -scores.get(target, 0),
+        period = min(temporal.assess(route), default=(1, 0))
+        return (0 if explicit else len(path), -period[0], -period[1], -scores.get(target, 0),
                 normal(graph['nodes'][target]['label']), target, path[1])
     return sorted(routes, key=priority)

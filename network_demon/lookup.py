@@ -6,13 +6,14 @@ from . import store
 LABELS = {
     'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
     'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
-    'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
+    'education': 'Studied at', 'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
     'likes': 'Likes', 'dislikes': 'Dislikes', 'past_interest': 'Past interest',
     'discussion': 'Discussed', 'promise': 'You promised or offered',
 }
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former')
 QUESTIONS = [
     (r'(?:can|could|might) help(?: me)? (?:with|on)|can advise me on', HELP),
+    (r'studied at|attended', ('education',)),
     (r'likes?|loves?|enjoys?|is interested in', ('likes',)),
     (r'speciali[sz]es in|is an expert in', ('specialism',)),
     (r'(?:works|worked|has worked) (?:at|for)', ('employer', 'former')),
@@ -24,6 +25,9 @@ def evidence(profile):
     for kind, entries in profile['relationship'].items():
         yield from entries
     for event in reversed(profile['history']):
+        for period in event.get('periods', []):
+            if period['kind'] == 'education':
+                yield dict(period, note=event['id'], created=event['created'], periods=[period])
         for kind in ('employer', 'former', 'introduction', 'interest'):
             fact = event['facts'].get(kind)
             if not fact:
@@ -43,7 +47,8 @@ def evidence(profile):
                 kind, value, quote = 'likes', fact, event['body']
             else:
                 value, quote = fact, event['body']
-            yield dict(kind=kind, corrected=any(c["kind"] == kind for c in event.get("corrections", [])),
+            periods = [p for p in event.get('periods', []) if p['kind'] == kind]
+            yield dict(kind=kind, **({'periods': periods} if periods else {}), corrected=any(c["kind"] == kind for c in event.get("corrections", [])),
                        note=event['id'], created=event['created'], value=value, quote=quote)
 
 
@@ -137,6 +142,10 @@ def render(people):
         lines.append(f"{person['name']} (#{person['id']}) · Notes {person['encounters']} · Last note {last}{suffix}")
         for item in person['entries']:
             tag = ' · derived' if item.get('derived') else ''
+            for period in item.get('periods', []):
+                tag += f" · {period['start']} to {period['end']}"
+                if period.get('derived'):
+                    tag += ' · derived'
             if item.get('corrected'):
                 tag += ' · corrected'
             lines.append(f"  {LABELS[item['kind']]} · {item['value']}  "

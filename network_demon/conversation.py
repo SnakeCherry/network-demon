@@ -15,6 +15,7 @@ PERSON = [
     (r"what (?:does|did) (.+?) (?:like|enjoy)|what (?:is|was) (.+?) interested in", ('likes',)),
     (r"how (?:do I know|did I meet) (.+)", ('met', 'relationship')),
     (r"what does (.+?) speciali[sz]e in", ('specialism', 'role', 'work')),
+    (r"where did (.+?) study|where was (.+?) educated", ('education',)),
     (r"where (?:does|did) (.+?) work|where has (.+?) worked", ('employer', 'former')),
     (r"what (?:did we|did I) (?:discuss|talk about) with (.+)", ('discussion',)),
     (r"what (?:can|could|might) (.+?) help me with", lookup.HELP),
