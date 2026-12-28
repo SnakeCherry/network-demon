@@ -18,3 +18,11 @@ class Corpus(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 require_gpu(log)
         self.assertEqual(require_gpu("offloaded 42/42 layers to GPU"), 42)
+
+    def test_server_cleanup(self):
+        import subprocess
+        import sys
+        from benchmarks.metal import stop_server
+        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"])
+        self.assertGreaterEqual(stop_server(proc), 0)
+        self.assertIsNotNone(proc.returncode)
