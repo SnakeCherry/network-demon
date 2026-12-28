@@ -54,3 +54,16 @@ class Ledger(unittest.TestCase):
         key = self.note("Draft for Ann", name="Ann", actions=["draft"])
         with self.assertRaises(ValueError):
             store.decide(self.db, key, True)
+
+    def test_reconnection_and_intro_sources(self):
+        key = self.note("James offered to introduce me to Sarah.", name="James")
+        person = store.decide(self.db, key, True)
+        self.assertFalse(list(store.reconnect(self.db, 90)))
+        item, = store.reconnect(self.db, 0)
+        self.assertEqual(item["topics"]["introduction"]["note"], key)
+        offer, = store.introductions(self.db)
+        self.assertEqual(offer["offer"]["name"], "Sarah")
+        self.assertEqual(offer["candidates"], [])
+        store.decide(self.db, self.note("Don't reach out", person), True)
+        self.assertFalse(list(store.reconnect(self.db, 0)))
+        self.assertFalse(list(store.introductions(self.db)))

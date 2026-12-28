@@ -3,14 +3,14 @@ import argparse
 import json
 import os
 import sqlite3
-import sys
 import subprocess
-from .voice import transcribe
+import sys
 from contextlib import closing
 from pathlib import Path
 
 from . import store
 from .intent import infer
+from .voice import transcribe
 
 VIEWS = {
     "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id
@@ -37,6 +37,8 @@ def main():
     for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
     commands.add_parser("due")
+    commands.add_parser("introductions")
+    commands.add_parser("reconnect").add_argument("--days", type=int, default=90)
     for cmd in VIEWS:
         commands.add_parser(cmd)
     commands.add_parser("search").add_argument("words", nargs="+")
@@ -59,8 +61,10 @@ def main():
             print(json.dumps(view(db, args.id), indent=2, ensure_ascii=False))
         elif cmd == "done":
             store.finish(db, args.id)
-        elif cmd == "due":
-            for row in store.due(db):
+        elif cmd in ("due", "introductions", "reconnect"):
+            views = {"due": store.due, "introductions": store.introductions,
+                     "reconnect": lambda db: store.reconnect(db, args.days)}
+            for row in views[cmd](db):
                 print(json.dumps(row, ensure_ascii=False))
         elif cmd in ("accept", "reject"):
             target = store.decide(db, args.id, cmd == "accept")
