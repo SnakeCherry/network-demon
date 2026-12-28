@@ -1,10 +1,11 @@
 """Local, replay-safe address book import. One transaction per invocation."""
 import hashlib
+from difflib import SequenceMatcher
 import json
 import re
 from collections import Counter, defaultdict
 
-from . import contact_files, enrichment, graph, identity, lookup, store
+from . import contact_files, contact_rules, enrichment, graph, identity, lookup, store
 
 
 def tokens(name, facts):
@@ -29,6 +30,7 @@ STRONG = {'email', 'phone', 'linkedin'}
 
 class Index:
     def __init__(self, db):
+        self.names = {}
         self.by_key = defaultdict(set)
         self.keys = defaultdict(set)
         self.facts = defaultdict(lambda: defaultdict(set))
@@ -38,6 +40,7 @@ class Index:
             self.add(key, person['name'], facts)
 
     def add(self, key, name, facts):
+        self.names[key] = name
         for token in tokens(name, facts):
             self.by_key[token].add(key)
             self.keys[key].add(token)
@@ -46,21 +49,49 @@ class Index:
                 kind = 'affiliation'
             self.facts[key][kind].add(graph.normal(contact_files.normalize(kind,value)))
 
+    def score(self, item, key):
+        shared = {k for k,v in set(tokens(item['name'],item['facts'])) & self.keys[key]}
+        reasons = sorted(shared)
+        points = 65 if shared & STRONG else 35 if 'local_phone' in shared else 0
+        if 'name' in shared:
+            points += 30
+        elif 'short_name' in shared:
+            points += 20
+        elif SequenceMatcher(None,graph.normal(item['name']),graph.normal(self.names[key])).ratio() >= .8:
+            points += 10
+            reasons.append('similar spelling')
+        if len(shared & STRONG)>1:
+            points += 5
+        for kind,value in item['facts']:
+            if kind in ('phone','email') and self.facts[key][kind] and graph.normal(value) not in self.facts[key][kind]:
+                reasons.append('different '+kind)
+                points -= 20
+        return dict(score=max(0,points), signals=reasons)
+
     def candidates(self, item):
         keys = set(tokens(item['name'],item['facts']))
         matches = set().union(*(self.by_key[k] for k in keys))
+        if item.get('unnamed'):
+            return 'unnamed',sorted(matches)
         if not matches:
             return 'create', []
         if len(matches)==1:
             key = next(iter(matches))
             shared = {k for k,v in keys & self.keys[key]}
-            if 'name' in shared and shared & STRONG:
+            if 'name' in shared and shared & STRONG and len(item['name'].split()) >= 2:
                 for kind,value in item['facts']:
                     known = self.facts[key][kind]
                     if known and graph.normal(value) not in known:
                         return 'conflict', [key]
                 return 'match', [key]
-        return 'ambiguous', sorted(matches)
+        return 'ambiguous', sorted(matches,key=lambda k:(-self.score(item,k)['score'],k))
+
+
+def propose_notes(db, key, source, notes):
+    stamp = enrichment.revision(db,key)
+    for kind,value,quote in contact_rules.proposed(notes):
+        db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp)
+                      VALUES (?,?,?,?,?,?)""",(key,kind,value,quote,source+':note',stamp))
 
 
 def attach(db, index, row, item, key):
@@ -82,12 +113,18 @@ def attach(db, index, row, item, key):
               (key,kind,value,f"{kind} · {value}",source,stamp,state,state))
         if inserted.rowcount and not pending:
             accepted.append((kind,value))
+    for institution in item.get('education',[]):
+        db.execute('''INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,decided)
+                      VALUES (?,'education',?,?,?,?,'accepted',CURRENT_TIMESTAMP)''',
+                   (key,institution,item['original_name'],source+':tag',stamp))
+    propose_notes(db,key,source,item.get('notes',[]))
     index.add(key, store.contact(db,key)['name'],accepted)
     db.execute("UPDATE contact_imports SET state='attached',contact=? WHERE id=?", (key,row['id']))
     return key
 
 
-def run(db, files, apply=False, details=False):
+def run(db, files, apply=False, details=False, rules=None):
+    rules = rules or {}
     if not files:
         raise ValueError('Provide --linkedin, --apple, --google or --samsung with an export path')
     counts = Counter()
@@ -103,21 +140,48 @@ def run(db, files, apply=False, details=False):
                     counts['invalid'] += 1
                     issues.append(dict(info,error=error))
                     continue
-                data = json.dumps(item,sort_keys=True)
-                digest = hashlib.sha256(data.encode()).hexdigest()
+                photos = item.pop('photos',[])
+                # Preserve Batch 10 receipt keys even when local rules change.
+                core = {k:item[k] for k in ('name','facts')}
+                digest = hashlib.sha256(json.dumps(core,sort_keys=True).encode()).hexdigest()
                 # Identical name-only rows might be different people. Preserve multiplicity
                 # within a file while making a replay of the same file idempotent.
                 occurrence = 0
                 if not any(k in STRONG for k,_ in tokens(item['name'],item['facts'])):
                     seen[source,path,digest] += 1
                     occurrence = seen[source,path,digest]
+                contact_rules.prepare(item,rules)
+                if 'education' in item:
+                    counts['tagged'] += 1
+                if 'original_phones' in item:
+                    counts['normalised_numbers'] += len(item['original_phones'])
+                counts['notes'] += len(item.get('notes',[]))
+                counts['photos'] += len(photos)
+                data = json.dumps(item,sort_keys=True)
                 inserted = db.execute("""INSERT INTO contact_imports(source,digest,occurrence,data)
                     VALUES (?,?,?,?) ON CONFLICT(source,digest,occurrence) DO NOTHING""",
                     (source,digest,occurrence,data))
+                if inserted.rowcount:
+                    receipt = inserted.lastrowid
+                else:
+                    old = db.execute('''SELECT id,data,contact FROM contact_imports
+                        WHERE source=? AND digest=? AND occurrence=?''',(source,digest,occurrence)).fetchone()
+                    receipt = old['id']
+                    previous = json.loads(old['data'])
+                    new_notes = [n for n in item.get('notes',[]) if n not in previous.get('notes',[])]
+                    if new_notes:
+                        if old['contact']:
+                            propose_notes(db,old['contact'],'import:'+source,new_notes)
+                        previous.setdefault('notes',[]).extend(new_notes)
+                        db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous,sort_keys=True),receipt))
+                for photo in photos:
+                    fingerprint = hashlib.sha256(photo).hexdigest()
+                    db.execute('INSERT OR IGNORE INTO import_photos VALUES (?,?)',(fingerprint,photo))
+                    db.execute('INSERT OR IGNORE INTO import_photo_links VALUES (?,?)',(receipt,fingerprint))
                 if not inserted.rowcount:
                     counts['repeated'] += 1
                     continue
-                row = dict(id=inserted.lastrowid,source=source)
+                row = dict(id=receipt,source=source)
                 action,candidates = index.candidates(item)
                 counts[action] += 1
                 if details:
@@ -130,7 +194,7 @@ def run(db, files, apply=False, details=False):
         companies = Counter()
         pairs = {(e['source'],e['target']) for e in result['edges'] if e['target'].startswith('company:')}
         companies.update(org for _,org in pairs)
-        report = dict(applied=apply, counts=dict(counts), details=issues,
+        report = dict(applied=apply, counts=dict(+counts), details=issues,
                       people=len(index.keys), companies=len(companies),
                       shared_companies=sum(n>1 for n in companies.values()),
                       awaiting_review=db.execute("SELECT count(*) FROM contact_imports WHERE state='pending'").fetchone()[0])
@@ -145,7 +209,7 @@ def pending(db):
         item = json.loads(row['data'])
         reason, ids = index.candidates(item)
         yield dict(id=row['id'],source=row['source'],**item,reason=reason,
-                   candidates=[dict(id=k,name=store.contact(db,k)['name'],
+                   candidates=[dict(id=k,name=store.contact(db,k)['name'],**index.score(item,k),
                                     fields={f:sorted(v) for f,v in index.facts[k].items() if v}) for k in ids])
 
 
@@ -158,4 +222,7 @@ def resolve(db, key, target=None, skip=False):
         if skip:
             db.execute("UPDATE contact_imports SET state='skipped' WHERE id=?", (key,))
             return dict(skipped=key)
-        return dict(contact=attach(db,Index(db),row,json.loads(row['data']),target))
+        item = json.loads(row['data'])
+        if item.get('unnamed') and target is None:
+            raise ValueError('Attach the unnamed record to a verified contact or skip it')
+        return dict(contact=attach(db,Index(db),row,item,target))

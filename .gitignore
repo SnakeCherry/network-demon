@@ -13,3 +13,6 @@ nd-*.json
 Connections.csv
 Google-Contacts.csv
 contacts.csv
+
+# Private import preferences
+contact-rules.local.json
