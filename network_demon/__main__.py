@@ -1,0 +1,64 @@
+"""Local, text-only review console."""
+import argparse
+import json
+import os
+import sqlite3
+import sys
+from contextlib import closing
+from pathlib import Path
+
+from . import store
+from .intent import infer
+
+VIEWS = {
+    "contacts": "SELECT * FROM contacts",
+    "notes": """SELECT notes.*, reviews.state, reviews.data FROM notes
+                LEFT JOIN reviews ON notes.id=reviews.note ORDER BY notes.id DESC""",
+    "tasks": """SELECT tasks.*, notes.contact, notes.body, reviews.data FROM tasks
+                JOIN notes ON tasks.note=notes.id JOIN reviews ON reviews.note=tasks.note""",
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, default=Path.home()/".network-demon"/"notes.sqlite3")
+    parser.add_argument("--port", type=int, default=8080)
+    commands = parser.add_subparsers(dest="command", required=True)
+    note = commands.add_parser("note", help="Read one note from stdin")
+    note.add_argument("--contact", type=int)
+    note.add_argument("--offline", action="store_true", help="Capture without inference")
+    for cmd in ("interpret", "accept", "reject"):
+        commands.add_parser(cmd).add_argument("id", type=int)
+    for cmd in VIEWS:
+        commands.add_parser(cmd)
+    commands.add_parser("search").add_argument("words", nargs="+")
+    args = parser.parse_args()
+    os.umask(0o077)
+    args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with closing(store.connect(args.db)) as db:
+        cmd = args.command
+        if cmd == "note":
+            args.id = store.capture(db, sys.stdin.read().strip(), args.contact)
+            print(f"Captured note {args.id}", flush=True)
+            if args.offline:
+                return
+        if cmd in ("note", "interpret"):
+            data = store.propose(db, args.id, lambda n, s: infer(n, s, args.port))
+            print(json.dumps(data, indent=2))
+        elif cmd in ("accept", "reject"):
+            target = store.decide(db, args.id, cmd == "accept")
+            print(f"Recorded for contact {target}" if target else "Rejected")
+        else:
+            rows = store.search(db, args.words) if cmd == "search" else db.execute(VIEWS[cmd])
+            for row in rows:
+                item = dict(row)
+                if item.get("data"):
+                    item["data"] = json.loads(item["data"])
+                print(json.dumps(item, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, sqlite3.Error, KeyError, IndexError) as error:
+        sys.exit(f"Could not complete command. {error}")
