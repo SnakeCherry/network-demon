@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review contacts · Network Demon</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0 auto;padding:28px 20px;color:#183e37;background:#f6f6ef;max-width:1100px}
+header,nav,.pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font:normal 2.3rem Georgia;margin:12px 0}h2{font-size:1.2rem;margin:8px 0}
+small,p{color:#516861}small{display:block}button,input{font:inherit;padding:11px 14px;border:1px solid #bac9bc;border-radius:12px;color:inherit;background:white;max-width:100%}
+button{cursor:pointer;font-weight:600}button[aria-pressed=true],.primary{background:#164b40;color:white}
+button:hover{border-color:#1d6454}input{width:100%;margin:14px 0}
+section{background:white;padding:20px;border-radius:18px;margin:16px 0;overflow-wrap:anywhere;border:1px solid #dee6dc}
+.pair{align-items:flex-start;gap:18px}.pair>div{flex:1 1 290px;min-width:0}
+article{padding:14px;background:#eef4e9;border-radius:14px;margin-bottom:12px}b{color:#225646}
+img{width:82px;height:82px;object-fit:cover;border-radius:16px;margin:6px 8px 0 0}
+#status{position:sticky;top:0;background:#f6f6ef;padding:10px 0}
+</style>
+<header><h1>Contact review</h1><small>Network Demon · On this Mac</small></header>
+<nav><button id="pending">Identities</button><button id="claims">Facts</button><button id="contacts">Photos & contacts</button></nav>
+<input id="filter" type="search" placeholder="Search names or IDs" aria-label="Search names or IDs">
+<div id="status" role="status"></div><main></main><script src="review.js"></script></html>

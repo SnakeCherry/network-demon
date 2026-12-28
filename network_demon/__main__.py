@@ -164,6 +164,7 @@ def main():
     contacts.add_argument("--rules",type=Path,default=contact_rules.DEFAULT)
     contacts.add_argument("--apply", action="store_true")
     contacts.add_argument("--details", action="store_true")
+    commands.add_parser("review-contacts", help="Private visual review on this Mac")
     commands.add_parser("import-review")
     resolve = commands.add_parser("resolve-import")
     resolve.add_argument("id",type=int)
@@ -182,6 +183,10 @@ def main():
             files = [(s,getattr(args,s)) for s in ("linkedin","apple","google","samsung")
                      if getattr(args,s)]
             print(json.dumps(importer.run(db,files,args.apply,args.details,contact_rules.load(args.rules)),indent=2,ensure_ascii=False))
+            return
+        if cmd == "review-contacts":
+            from . import import_review
+            import_review.serve(db)
             return
         if cmd == "import-review":
             for row in importer.pending(db):
