@@ -65,3 +65,24 @@ class Graph(unittest.TestCase):
             self.assertNotIn('</script><img', path.read_text())
             with self.assertRaises(FileExistsError):
                 graph.export_html(graph.build(self.db), path)
+
+    def test_context_rank_and_repeated_notes(self):
+        self.add('Jo', 'Jo works at Oak. Jo worked at Pine.', employer='Oak', former='Pine')
+        self.add('Ash', 'Ash works at Oak.', employer='Oak')
+        self.add('Zoe', 'Zoe works at Oak. Zoe worked at Pine.', employer='Oak', former='Pine')
+        self.add('Kay', 'Kay knows Jo.')
+        for _ in range(3):
+            key = store.capture(self.db, 'Ash works at Oak.', 2)
+            store.propose(self.db, key, lambda *_: proposal(employer='Oak'))
+            store.decide(self.db, key, True)
+        data = graph.build(self.db)
+        for mode in ('count', 'rarity'):
+            for _ in range(2):
+                routes = graph.rank(data, list(graph.paths(data, '1', depth=2)), mode)
+                self.assertEqual(list(dict.fromkeys(r['path'][-1] for r in routes)), ['4','3','2'])
+                data['edges'].reverse()
+
+    def test_generic_meeting_never_establishes_path(self):
+        self.add('Mo', 'I met Mo at work.')
+        self.add('Lin', 'I met Lin at work.')
+        self.assertIn('No supported path', graph.explain(graph.build(self.db), 'Mo', 'Lin'))

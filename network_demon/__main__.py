@@ -126,6 +126,7 @@ def main():
     route.add_argument("first")
     route.add_argument("second", nargs="?")
     route.add_argument("--depth", type=int)
+    route.add_argument("--order", choices=("count", "rarity"), default="count")
     args = parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -161,7 +162,7 @@ def main():
                 print(json.dumps(data, indent=2))
             return
         if cmd == "links":
-            print(graph.explain(graph.build(db), args.first, args.second, args.depth))
+            print(graph.explain(graph.build(db), args.first, args.second, args.depth, args.order))
             return
         if cmd == "duplicates":
             print(json.dumps(list(identities.duplicates(db)), indent=2))

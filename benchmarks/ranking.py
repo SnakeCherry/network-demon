@@ -32,10 +32,10 @@ def fixture(seed, n=96):
     return dict(nodes=nodes, edges=edges), queries
 
 
-def run(seeds=20):
+def run(first_seed=0, seeds=20):
     scenarios = ('team', 'large_employer', 'random')
     stats = {name: {mode: [] for mode in MODES} for name in scenarios}
-    for seed in range(seeds):
+    for seed in range(first_seed, first_seed+seeds):
         data, queries = fixture(seed)
         for start, peers in queries:
             routes = list(graph.paths(data, start, depth=2))
@@ -56,4 +56,4 @@ def run(seeds=20):
 
 
 if __name__ == '__main__':
-    print(json.dumps(run(), indent=2))
+    print(json.dumps(dict(development=run(), confirmation=run(1000, 50)), indent=2))
