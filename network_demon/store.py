@@ -183,6 +183,7 @@ def propose(db, key, predict):
     data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]), known_likes=known)
     data["observations"] = relationships.extract(row["body"], name or data["name"])
     data["periods"] = temporal.extract(row["body"], name or data["name"], data)
+    temporal.reconcile(row["body"], data, date.fromisoformat(row["day"]))
     if not name and data["name"]:
         data["candidates"] = identity.suggestions(db, data["name"])
         data["matches"] = candidates(db, data["name"])

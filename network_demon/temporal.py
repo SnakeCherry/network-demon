@@ -74,3 +74,19 @@ def assess(route):
             next_group = route['evidence'][i+1]
             if group[0]['target'] == next_group[0]['target']:
                 yield compare(group, next_group)
+
+
+def reconcile(note, data, captured):
+    """One explicitly ended stint cannot support two simultaneous job labels."""
+    employer = data['employer']
+    if not employer or note.casefold().count(employer.casefold()) != 1:
+        return
+    for entry in data['periods']:
+        if entry['value'].casefold() != employer.casefold() or entry['kind'] == 'education':
+            continue
+        if bounds(entry['end'])[1] >= captured.year*12 + captured.month:
+            continue
+        if not data['former'] or data['former'] == employer:
+            data['former'], data['employer'] = employer, ''
+            data['evidence']['former'] = data['evidence'].pop('employer')
+            entry['kind'] = 'former'
