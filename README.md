@@ -5,6 +5,34 @@ for capture and search. Interpretation uses a local llama.cpp server.
 
 See the [outreach safety review and next steps](FEEDBACK.md) for current results and limits.
 
+## Timelines, introductions and related expertise
+
+Read [Batch 7 results and limitations](BATCH7.md). Try a recap such as
+“Maya Chen worked at Oak in London on the Risk team from 2018 to 2022.
+She studied at Durham University from 2014 to 2017.” Inspect periods before
+accepting. For finer detail use 2018-05 to 2022-03. City and team are optional.
+
+```sh
+python3 -m network_demon ask 'Where did Maya Chen study?'
+python3 -m network_demon ask 'How do Maya Chen and Sam Cole know each other?'
+python3 -m network_demon introduce 'Maya Chen'
+python3 -m network_demon ask 'Who could introduce me to Maya Chen?'
+```
+
+Use introduce or ask for eligible routes. The older introductions command
+lists historical offers, including unverified names. Check the direction,
+evidence dates and current willingness before contacting anyone.
+
+Optional related-meaning search runs offline with a previously cached
+sentence-transformers/all-MiniLM-L6-v2 model. The local test environment
+already has these dependencies. For a fresh checkout, create an isolated
+environment with `uv venv --python 3.13 .venv` and install with
+`uv pip install -r requirements-semantic.txt`. Provision the model separately.
+
+```sh
+.venv/bin/python -m network_demon ask --semantic 'Who can help with town planning?'
+```
+
 ## Speak a recap or ask a question
 
 ```sh
