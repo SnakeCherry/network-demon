@@ -1,0 +1,89 @@
+"""Application policy layered over the frozen benchmark interpreter."""
+import re
+from datetime import date, timedelta
+
+from .intent import validate
+
+RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b", re.I)
+DRAFT = re.compile(r"\b(?:draft|compose|write|prepare)\b", re.I)
+CANCEL = re.compile(r"\b(?:never|forget (?:that|it)|actually no|not yet|scratch that|"
+                    r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer)\b", re.I)
+WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+TIME = re.compile(r"\b(?:tomorrow|next (?:" + "|".join(WEEKDAYS) + r"))\b", re.I)
+MOVE = re.compile(r"\b(?:moving|will move) from ([\w& -]+?) to ([\w& -]+?) in "
+                  r"(January|February|March|April|May|June|July|August|September|October|November|December)\b", re.I)
+
+
+def reminder_date(phrase, captured):
+    phrase = phrase.lower()
+    if phrase == "tomorrow":
+        return captured + timedelta(days=1)
+    if phrase.startswith("next ") and phrase[5:] in WEEKDAYS:
+        return captured + timedelta(days=(WEEKDAYS.index(phrase[5:])-captured.weekday()) % 7 or 7)
+    return None
+
+
+def interpret(note, raw, selected=None, captured=None):
+    data = validate(note, raw, selected)
+    text = note.replace("’", "'")
+    actions = data["actions"]
+    reasons = []
+    corrected = re.match(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry),? ([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]", note)
+    if corrected and data["name"] == corrected[1]:
+        data = validate(note, dict(raw, name=corrected[2]), selected)
+        actions = data["actions"]
+    if re.search(r"\b[A-Z]\w+ and [A-Z]\w+\b.*\b(?:he|she|him|her|they|them|his|their)\b", text, re.S):
+        reasons.append("Which person does the pronoun refer to?")
+    if data["name"] and data["name"].lower() in {"he","she","him","her","they","them","it"}:
+        reasons.append("Who is the contact?")
+    if data["employer"] and re.search(r"\b(?:hosted by|follows|interested in) " +
+                                      re.escape(data["employer"]) + r"\b", note, re.I):
+        data["employer"] = ""
+    for field in ("former", "employer"):
+        if data[field] and re.search(r"\b(?:sister|brother|partner|wife|husband)\b[^.!?]*?\b" +
+                                     re.escape(data[field]) + r"\b", note, re.I):
+            reasons.append("Whose job is this?")
+    if data["interest"] and not re.search(
+            r"\b(?:enjoys?|likes?|loves?|interest in|interested in|passionate about|into)\s+(?:\w+\s+){0,3}"
+            + re.escape(data["interest"]) + r"\b", note, re.I):
+        reasons.append("Is this a personal interest?")
+    move = MOVE.search(note)
+    if move:
+        data["transition"] = dict(previous=move[1], destination=move[2], when=move[3], evidence=move[0])
+        data["former"] = data["employer"] = ""
+    intro = re.search(r"(?i:offered to introduce me to) ([A-Z][\w-]*(?: [A-Z][\w-]*)?)", note)
+    if intro:
+        data["introduction"] = dict(name=intro[1], evidence=intro[0])
+    data["stop"] |= bool(CANCEL.search(text))
+    if RESEARCH.search(text) and not re.search(r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", text, re.I):
+        actions = [a for a in actions if a != "search"]
+        if "research" not in actions:
+            actions.append("research")
+        if not any(data[k] for k in ("employer","former","interest","transition","introduction") if k in data) and not re.search(r"\bsave\b", text, re.I):
+            actions = [a for a in actions if a != "save"]
+    elif "research" in actions:
+        actions.remove("research")
+    if data["stop"] or not DRAFT.search(text):
+        actions = [a for a in actions if a != "draft"]
+    elif "draft" not in actions:
+        actions.append("draft")
+    if re.search(r"\bremind me\b", text, re.I) and not data["stop"]:
+        if "remind" not in actions:
+            actions.append("remind")
+        times = TIME.findall(note)
+        if len(times) == 1 and not data["reminder"]:
+            data["reminder"] = times[0]
+        if len(times) > 1:
+            reasons.append("Which reminder date should I use?")
+    else:
+        actions = [a for a in actions if a != "remind"]
+    if "remind" in actions:
+        due = reminder_date(data["reminder"], captured or date.today())
+        if due:
+            data["due"] = due.isoformat()
+        else:
+            reasons.append("Which day should I remind you?")
+    if data["clarify"] or (not actions and not data["stop"]):
+        reasons.append("Confirm the person and instructions in a corrected note.")
+    data.update(actions=actions, clarify=bool(reasons), questions=reasons)
+    return data
