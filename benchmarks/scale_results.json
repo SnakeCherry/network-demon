@@ -1,0 +1,184 @@
+{
+  "before": [
+    {
+      "size": 10,
+      "query": "graph",
+      "selects": 81,
+      "median_ms": 8.482,
+      "p95_ms": 8.641,
+      "digest": "dde8a082fb9e77ab20c4a22268bc0079425f48f917e1996fd8e8c2032b0a2c4d"
+    },
+    {
+      "size": 10,
+      "query": "help",
+      "selects": 81,
+      "median_ms": 8.388,
+      "p95_ms": 8.735,
+      "digest": "2f8b8ed753883f7a65ac4badc9e5527ffcd2823daef7896e363b56410e7f7516"
+    },
+    {
+      "size": 25,
+      "query": "graph",
+      "selects": 201,
+      "median_ms": 136.751,
+      "p95_ms": 137.857,
+      "digest": "d0299511881d2ada84ab518b91759a5ee1d84f6a3fab2c8f273c1abf2a96b177"
+    },
+    {
+      "size": 25,
+      "query": "help",
+      "selects": 201,
+      "median_ms": 136.95,
+      "p95_ms": 138.197,
+      "digest": "36e9be094d871cef5f3d08e3bb9984853e798af71d39a44cc815fe6deb900252"
+    },
+    {
+      "size": 40,
+      "query": "graph",
+      "selects": 321,
+      "median_ms": 565.617,
+      "p95_ms": 569.594,
+      "digest": "489a181d89d4d51610b6261da2f1f5a18a71a71506ca3d643031cfa07f72653c"
+    },
+    {
+      "size": 40,
+      "query": "help",
+      "selects": 321,
+      "median_ms": 565.685,
+      "p95_ms": 571.653,
+      "digest": "1204be27db9822d15483fb3dcea08f76aaaf4a7a8cc1fc35270dc35dd5627706"
+    }
+  ],
+  "mid": [
+    {
+      "size": 10,
+      "query": "graph",
+      "selects": 81,
+      "median_ms": 0.314,
+      "p95_ms": 0.348,
+      "digest": "dde8a082fb9e77ab20c4a22268bc0079425f48f917e1996fd8e8c2032b0a2c4d"
+    },
+    {
+      "size": 10,
+      "query": "help",
+      "selects": 81,
+      "median_ms": 0.343,
+      "p95_ms": 0.366,
+      "digest": "2f8b8ed753883f7a65ac4badc9e5527ffcd2823daef7896e363b56410e7f7516"
+    },
+    {
+      "size": 25,
+      "query": "graph",
+      "selects": 201,
+      "median_ms": 0.954,
+      "p95_ms": 1.14,
+      "digest": "d0299511881d2ada84ab518b91759a5ee1d84f6a3fab2c8f273c1abf2a96b177"
+    },
+    {
+      "size": 25,
+      "query": "help",
+      "selects": 201,
+      "median_ms": 1.021,
+      "p95_ms": 1.153,
+      "digest": "36e9be094d871cef5f3d08e3bb9984853e798af71d39a44cc815fe6deb900252"
+    },
+    {
+      "size": 40,
+      "query": "graph",
+      "selects": 321,
+      "median_ms": 1.754,
+      "p95_ms": 1.845,
+      "digest": "489a181d89d4d51610b6261da2f1f5a18a71a71506ca3d643031cfa07f72653c"
+    },
+    {
+      "size": 40,
+      "query": "help",
+      "selects": 321,
+      "median_ms": 1.815,
+      "p95_ms": 1.92,
+      "digest": "1204be27db9822d15483fb3dcea08f76aaaf4a7a8cc1fc35270dc35dd5627706"
+    }
+  ],
+  "after": [
+    {
+      "size": 10,
+      "query": "graph",
+      "selects": 5,
+      "median_ms": 0.178,
+      "p95_ms": 0.201,
+      "digest": "dde8a082fb9e77ab20c4a22268bc0079425f48f917e1996fd8e8c2032b0a2c4d"
+    },
+    {
+      "size": 10,
+      "query": "help",
+      "selects": 5,
+      "median_ms": 0.201,
+      "p95_ms": 0.243,
+      "digest": "2f8b8ed753883f7a65ac4badc9e5527ffcd2823daef7896e363b56410e7f7516"
+    },
+    {
+      "size": 25,
+      "query": "graph",
+      "selects": 5,
+      "median_ms": 0.419,
+      "p95_ms": 0.509,
+      "digest": "d0299511881d2ada84ab518b91759a5ee1d84f6a3fab2c8f273c1abf2a96b177"
+    },
+    {
+      "size": 25,
+      "query": "help",
+      "selects": 5,
+      "median_ms": 0.467,
+      "p95_ms": 0.51,
+      "digest": "36e9be094d871cef5f3d08e3bb9984853e798af71d39a44cc815fe6deb900252"
+    },
+    {
+      "size": 40,
+      "query": "graph",
+      "selects": 5,
+      "median_ms": 0.683,
+      "p95_ms": 0.759,
+      "digest": "489a181d89d4d51610b6261da2f1f5a18a71a71506ca3d643031cfa07f72653c"
+    },
+    {
+      "size": 40,
+      "query": "help",
+      "selects": 5,
+      "median_ms": 0.744,
+      "p95_ms": 0.835,
+      "digest": "1204be27db9822d15483fb3dcea08f76aaaf4a7a8cc1fc35270dc35dd5627706"
+    },
+    {
+      "size": 150,
+      "query": "graph",
+      "selects": 5,
+      "median_ms": 2.639,
+      "p95_ms": 2.708,
+      "digest": "4a9a8d5164f1e2c86ee553a3e0e9c35ebec87a786c510b42b4c39ddf531dac35"
+    },
+    {
+      "size": 150,
+      "query": "help",
+      "selects": 5,
+      "median_ms": 2.815,
+      "p95_ms": 2.962,
+      "digest": "6550f93fedf195e353158c90c1d0596a66d6a6054d07c3f12d57e54a28ab16ce"
+    },
+    {
+      "size": 500,
+      "query": "graph",
+      "selects": 5,
+      "median_ms": 8.745,
+      "p95_ms": 10.365,
+      "digest": "7b97f98e02f3f25801ef87e4c33a32e0d969412e520a96299f8802006f7c1fa2"
+    },
+    {
+      "size": 500,
+      "query": "help",
+      "selects": 5,
+      "median_ms": 9.464,
+      "p95_ms": 9.901,
+      "digest": "b50bed66cb0063e52c0c2193601188281bfc35b44d568dd6b440c7c13cd80816"
+    }
+  ]
+}

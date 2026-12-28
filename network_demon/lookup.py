@@ -49,9 +49,15 @@ def evidence(profile):
 
 def describe(db, key):
     person = store.profile(db, key)
+    person['held'] = store.held(db, key)
+    return _describe(person)
+
+
+def _describe(person):
+    key = person['id']
     if person['blocked']:
         status = 'Outreach blocked'
-    elif store.held(db, key):
+    elif person['held']:
         status = 'Outreach on hold'
     else:
         status = None
@@ -100,8 +106,8 @@ def find(db, question):
     kinds, groups = parse(question)
     actionable = kinds in (HELP, ('introduction',))
     results = []
-    for row in db.execute('SELECT id FROM active_contacts ORDER BY id'):
-        person = describe(db, row['id'])
+    for profile in store.network_profiles(db).values():
+        person = _describe(profile)
         if actionable and person['status']:
             continue
         candidates = []

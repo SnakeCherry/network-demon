@@ -11,14 +11,15 @@ def normal(text):
 def build(db):
     nodes, edges, unresolved = {}, [], []
     names = defaultdict(list)
-    for row in db.execute('SELECT id,name,blocked FROM active_contacts ORDER BY id'):
+    profiles = store.network_profiles(db)
+    for row in profiles.values():
         key = str(row['id'])
         names[normal(row['name'])].append(key)
         nodes[key] = dict(label=row['name'], kind='person',
                           status='blocked' if row['blocked'] else
-                          'held' if store.held(db, row['id']) else '')
+                          'held' if row['held'] else '')
     for key in list(nodes):
-        person = store.profile(db, int(key))
+        person = profiles[int(key)]
         for item in lookup.evidence(person):
             kind, label = item['kind'], item['value']
             ref = dict(source=key, kind=kind, note=item['note'], date=item['created'][:10],
