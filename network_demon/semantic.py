@@ -10,6 +10,10 @@ MIN_SCORE = .50
 MARGIN = .08
 
 
+class ModelUnavailable(ValueError):
+    """Optional encoder is missing or cannot start."""
+
+
 @lru_cache(maxsize=1)
 def encoder():
     os.environ['HF_HUB_OFFLINE'] = '1'
@@ -18,8 +22,8 @@ def encoder():
         from sentence_transformers import SentenceTransformer
         return SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2',
                                    local_files_only=True, device='cpu', trust_remote_code=False)
-    except (ImportError, OSError) as error:
-        raise ValueError('Install the optional search environment and cache MiniLM locally') from error
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        raise ModelUnavailable('Install the optional search environment and cache MiniLM locally') from error
 
 
 def similarity(topic, values):
@@ -27,7 +31,7 @@ def similarity(topic, values):
     return (vectors[1:] @ vectors[0]).tolist()
 
 
-def find(db, question, score=similarity, *, scope=None):
+def find(db, question, score=similarity, *, scope=None, profiles=None):
     kinds, _ = lookup.parse(question)
     if kinds not in (lookup.HELP, ('specialism',)):
         return lookup.find(db, question,scope=scope)
@@ -41,7 +45,9 @@ def find(db, question, score=similarity, *, scope=None):
     fields = FIELDS if kinds == lookup.HELP else kinds
     options = []
     allowed = set(scope) if scope is not None else None
-    for profile in store.network_profiles(db).values():
+    if profiles is None:
+        profiles = store.network_profiles(db)
+    for profile in profiles.values():
         if allowed is not None and profile["id"] not in allowed:
             continue
         if profile['held'] or profile['blocked']:

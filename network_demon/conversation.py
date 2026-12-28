@@ -14,9 +14,11 @@ No model needed for typed questions
   Recorded chronology          Who went from River to North?
   Employment periods           Who worked at Oak in 2020?
   Documented activity          Who is my strongest connection at Oak?
+  Narrow a list                Which of those went to North?
+  Pick a result                What does the second person like?
   Literal expertise or unique initials    Who can help with ML?
 
-Optional local MiniLM with --semantic
+Automatic local MiniLM for unmatched expertise when installed. --literal disables it.
   Related expertise wording    Who can help with photovoltaics?
   Checks for literal and initials matches before embedding eligible topics.
 
@@ -153,18 +155,27 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
     text = re.sub(r"^who (?:can|could) help me (?:to )?(?:find|understand) ",
                   "Who can help with ", text, flags=re.I)
     trace['route'] = 'field and keyword search'
-    if related:
+    kinds,_ = lookup.parse(text)
+    expertise = kinds in (lookup.HELP,('specialism',))
+    if expertise and re.search(r'\b(not|without|except|excluding|never)\b',text,re.I):
+        trace['route'] = 'unsupported exclusion'
+        return 'Please ask for one positive area of expertise.',None
+    people = lookup.find(db,text,scope=scope)
+    unavailable = False
+    if not people and expertise and (related or re.search(r'\b[A-Z]{2,5}$',text)):
         from . import semantic
         def score(topic, values):
+            values_scored = semantic.similarity(topic,values)
             trace['models'].append('MiniLM')
             trace['route'] = 'related expertise'
-            return semantic.similarity(topic,values)
-        people = semantic.find(db,text,score,scope=scope)
-    else:
-        people = lookup.find(db,text,scope=scope)
-        if not people and re.search(r'\b[A-Z]{2,5}$',text) and lookup.parse(text)[0] in (lookup.HELP,('specialism',)):
-            from . import semantic
-            people = semantic.find(db,text,score=None,scope=scope)
+            return values_scored
+        try:
+            people = semantic.find(db,text,score if related else None,scope=scope)
+        except semantic.ModelUnavailable:
+            if related != 'auto':
+                raise
+            unavailable = True
+            trace['route'] = 'field search · local encoder unavailable'
     if people and any(e.get('match')=='initials' for e in people[0]['entries']):
         trace['route'] = 'unique initials'
     if scope is not None:
@@ -172,4 +183,6 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
         people.sort(key=lambda p:positions[p['id']])
         trace['route'] = 'within previous results · '+trace['route']
     trace['ids'] = [p['id'] for p in people]
+    if unavailable:
+        return 'No literal match. Related expertise search is unavailable locally.',None
     return lookup.render(people), people[0]['id'] if len(people) == 1 else None

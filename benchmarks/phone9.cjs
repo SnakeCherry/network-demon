@@ -88,6 +88,34 @@ mobile.export(db,"${dir}/dialogue.json")`)
       assert.ok(texts.join(' ').includes(detail),q)
     }
     console.log(JSON.stringify({offlineTurns:turns.length,elapsedWithAutomationMs:Date.now()-start}))
+    if(process.env.ND_TEST_ENCODER==='1'){
+      const prompts=JSON.parse(execFileSync('.venv/bin/python',['-c',`from benchmarks.batch7 import FINAL,skills,store
+from network_demon import mobile
+import json
+db=store.connect(':memory:')
+skills(db)
+mobile.export(db,"${dir}/plain.json")
+mobile.export(db,"${dir}/prepared.json",topics=[q for q,_ in FINAL])
+print(json.dumps(FINAL))`],{encoding:'utf8'}))
+      for(const variant of ['plain','prepared']){
+        await page.click('nav [data-page=files]')
+        page.once('dialog',dialog=>dialog.accept())
+        await page.setInputFiles('#load',dir+'/'+variant+'.json')
+        await page.locator('#query').waitFor()
+        let correct=0, related=0
+        for(const [topic,want] of prompts){
+          await ask('Who can help with '+topic+'?')
+          const frame=page.locator('#chat article').first()
+          const texts=await frame.locator('button.result').allInnerTexts()
+          const id=texts.length?Number(texts[0].match(/#(\d+)/)[1]):null
+          if(id===want)correct++
+          if((await frame.innerText()).includes('MiniLM prepared'))related++
+          if(want===null)assert.equal(id,null)
+        }
+        assert.equal(correct,variant==='plain'?9:17)
+        console.log(JSON.stringify({variant,correct,related}))
+      }
+    }
     assert.deepEqual(errors,[])
     console.log(JSON.stringify({offlineReload:true,followUp:true,first,replay,errors}))
   } finally {await browser.close()}

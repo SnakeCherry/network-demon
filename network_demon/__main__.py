@@ -54,7 +54,9 @@ def main():
     ask = commands.add_parser("ask", help="Ask about people or connections")
     ask.add_argument("--capabilities", action="store_true", help="List model requirements and examples")
     ask.add_argument("--explain", action="store_true", help="Show retrieval method and actual model use")
-    ask.add_argument("--semantic", action="store_true", help="Also check related expertise locally")
+    routing = ask.add_mutually_exclusive_group()
+    routing.add_argument("--semantic", action="store_true", help="Require local encoder if escalation is needed")
+    routing.add_argument("--literal",action="store_true",help="Never use MiniLM for search")
     ask.add_argument("words", nargs="*")
     for action in (ask, note):
         source = action.add_mutually_exclusive_group()
@@ -160,6 +162,7 @@ def main():
     public.add_argument("--confirm-identity", required=True, action="store_true")
     for name in ("mobile-export", "mobile-import"):
         commands.add_parser(name).add_argument("path", type=Path)
+    commands.choices["mobile-export"].add_argument("--topics",type=Path,help="Prepare offline related expertise from one topic per line")
     contacts = commands.add_parser("import-contacts", help="Preview local contact files or apply explicitly")
     for source in ("linkedin","apple","google","samsung"):
         contacts.add_argument("--"+source, type=Path)
@@ -218,7 +221,7 @@ def main():
             print(json.dumps(importer.resolve(db,args.id,args.contact,args.skip)))
             return
         if cmd == "mobile-export":
-            mobile.export(db, args.path)
+            mobile.export(db, args.path, topics=args.topics.read_text(encoding="utf-8").splitlines() if args.topics else ())
             return
         if cmd == "mobile-import":
             print(json.dumps(mobile.receive(db, args.path)))
@@ -251,6 +254,7 @@ def main():
             telegram.listen(db, args.once)
             return
         if cmd == "ask":
+            strategy = False if args.literal else True if args.semantic else 'auto'
             if args.words and (args.audio or args.record is not None):
                 raise ValueError("Choose text or speech")
             question = speech(args)
@@ -263,7 +267,7 @@ def main():
             trace = {}
             if question is not None or args.words:
                 reply,_ = conversation.answer(db, question if question is not None else " ".join(args.words),
-                                              related=args.semantic,trace=trace)
+                                              related=strategy,trace=trace)
                 show(reply,trace,question is not None)
                 return
             session = conversation.Session(db)
@@ -276,7 +280,7 @@ def main():
                 if question.strip().casefold() in ("exit", "quit", ""):
                     break
                 try:
-                    result, previous = session.answer(question,previous,related=args.semantic,trace=trace)
+                    result, previous = session.answer(question,previous,related=strategy,trace=trace)
                     show(result,trace)
                 except ValueError as error:
                     previous = None

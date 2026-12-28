@@ -39,6 +39,7 @@ function ask(q) {
   $('#start').hidden=true
   const frame=create('article','')
   frame.append(create('h2',q))
+  if(result.method)frame.append(create('small',result.method))
   if(result.message) frame.append(create('p',result.message))
   for(const [i,person] of result.rows.entries()) {
     const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name+' · #'+person.id,'result')

@@ -10,19 +10,35 @@ from datetime import datetime, timezone
 from . import lookup, store
 
 
-def snapshot(db):
+def snapshot(db, *, topics=()):
     people = []
-    for person in store.network_profiles(db).values():
+    profiles = store.network_profiles(db)
+    suggested = {}
+    if topics:
+        from . import semantic
+        for topic in dict.fromkeys(text.strip() for text in topics if text.strip()):
+            if len(topic)>120 or re.search(r'\b(and|or|not|without|except|excluding|never)\b',topic,re.I):
+                raise ValueError('Provide a single positive topic per line, up to 120 characters')
+            for match in semantic.find(db,'Who can help with '+topic,semantic.similarity,profiles=profiles):
+                for e in match['entries']:
+                    if e.get('match')=='related':
+                        key = (match['id'],e['kind'],e['value'])
+                        suggested.setdefault(key,{})[topic.lower()] = e['similarity']
+    for person in profiles.values():
         entries = [dict(kind=e['kind'], value=e['value'], date=e['created'][:10],
                         ref=lookup.citation(e)) for e in lookup.evidence(person)
                    if e['kind'] not in ('email', 'phone', 'website', 'contact_note')]
+        for entry in entries:
+            related = suggested.get((person['id'],entry['kind'],entry['value']))
+            if related:
+                entry['related'] = related
         people.append(dict(id=person['id'], name=person['name'], entries=entries,
                            restricted=bool(person['blocked'] or person['held'])))
     return dict(format='nd-profiles-1', created=datetime.now(timezone.utc).isoformat(), people=people)
 
 
-def export(db, path):
-    data = json.dumps(snapshot(db)).encode()
+def export(db, path, *, topics=()):
+    data = json.dumps(snapshot(db,topics=topics)).encode()
     with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'wb') as file:
         file.write(data)
 
