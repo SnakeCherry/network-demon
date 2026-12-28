@@ -7,6 +7,7 @@ PREDICATES = {
     'dislikes': r"dislikes?|hates?|(?:doesn't|does not|don't|do not) like",
     'past_interest': r"used to (?:like|love|enjoy)|no longer (?:likes?|loves?|enjoys?)|stopped (?:liking|enjoying)",
     'specialism': r"speciali[sz]es? in|(?:is|are) (?:an expert|a specialist) in",
+    'connection': r"knows?|worked with|works with|went to school with|was introduced to|is friends with",
     'work': r"works? on|(?:is|are) working on|leads?|runs?|builds?",
     'role': r"(?:is|are) an?",
     'offer': r"offered to (?:help me (?:with|on)|advise me on|review|help with)|offered me help with",

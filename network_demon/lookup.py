@@ -5,7 +5,7 @@ from . import store
 
 LABELS = {
     'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
-    'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
+    'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
     'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
     'likes': 'Likes', 'dislikes': 'Dislikes', 'past_interest': 'Past interest',
     'discussion': 'Discussed', 'promise': 'You promised or offered',
