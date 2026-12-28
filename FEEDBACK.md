@@ -2,7 +2,7 @@
 
 28 December 2026 · [Merged baseline](https://github.com/SnakeCherry/network-demon/commit/1dd2b92ac)
 
-**Decision: proceed with local, approval-gated workflow development. Keep delivery disabled.**
+**Proceed with local, approval-gated workflow development. Keep delivery disabled.**
 Gemma 4 E4B and the application rules met the field accuracy and draft safety
 targets on the latest independent set. A person still needs to review every
 note and every proposed external action. Six of 56 notes failed at least one
@@ -36,8 +36,8 @@ schema and inference settings stayed frozen.
 | [Explicit resumption](https://github.com/SnakeCherry/network-demon/pull/26) | **138/142 (97.18%)** | **50/56 (89.29%)** | **0** |
 
 The runs used different handwritten synthetic transcripts and annotations.
-Their scores are snapshots, not a controlled measurement of improvement.
-None of the held-out sets were replayed for tuning. The 99.83% familiar
+Differences in difficulty limit direct comparisons.
+Development and regression tests used separate material. The 99.83% familiar
 template replay is excluded from this comparison.
 
 The final run queued all six requested drafts for the correct contact.
