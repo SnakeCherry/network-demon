@@ -28,3 +28,26 @@ class Policy(unittest.TestCase):
         note = "John Lee, sorry Jon Lee. He joined Barclays."
         self.assertTrue(validate(note, proposal(name="John Lee"))["clarify"])
         self.assertFalse(validate(note, proposal(name="Jon Lee"))["clarify"])
+
+
+class ModelResponse(unittest.TestCase):
+    def parse(self, **choice):
+        from io import StringIO
+        from json import dumps
+        from network_demon.intent import read_prediction
+        return read_prediction(StringIO(dumps({"choices": [choice]})))
+
+    def test_explicit_refusal(self):
+        from network_demon.intent import ModelRefusal
+        with self.assertRaises(ModelRefusal):
+            self.parse(finish_reason="stop", message={"refusal": "declined"})
+        with self.assertRaises(ModelRefusal):
+            self.parse(finish_reason="content_filter")
+
+    def test_malformed_content_is_not_a_refusal(self):
+        from network_demon.intent import InvalidResponse
+        for content in [None, "", "I cannot help", "{", []]:
+            with self.assertRaises(InvalidResponse):
+                self.parse(finish_reason="stop", message={"content": content})
+        with self.assertRaises(InvalidResponse):
+            self.parse(finish_reason="length", message={"content": "{}"})
