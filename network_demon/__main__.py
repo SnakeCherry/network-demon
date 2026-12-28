@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
@@ -29,6 +29,9 @@ VIEWS = {
 
 
 def speech(args):
+    if not args.whisper_model:
+        args.whisper_model = (intake.TURBO if getattr(args, 'staged', False) and intake.TURBO.is_file()
+                              else intake.CACHE / 'whisper-models/ggml-base.bin')
     if args.record is not None:
         print(f"Recording requested for {args.record} seconds on input {args.device}", file=sys.stderr, flush=True)
         body = record(args.record, args.whisper_model, args.device)
@@ -53,11 +56,13 @@ def main():
         source.add_argument("--audio", type=Path)
         source.add_argument("--record", type=int, metavar="SECONDS")
         action.add_argument("--device", type=int, default=0)
-        action.add_argument("--whisper-model", type=Path,
-                            default=Path.home()/".cache/openwhispr/whisper-models/ggml-base.bin")
+        action.add_argument("--whisper-model", type=Path)
     identity = note.add_mutually_exclusive_group()
     identity.add_argument("--contact", type=int)
     identity.add_argument("--person", help="Exact name of one existing contact")
+    note.add_argument("--staged", action="store_true", help="Use short-lived local workers")
+    note.add_argument("--image", action="append", default=[], type=Path)
+    note.add_argument("--projector", type=Path, help="Qwen vision projector for attached PNG/JPEG")
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
@@ -203,6 +208,8 @@ def main():
             print(json.dumps(previews.decide(db, args.id, args.decision)))
             return
         if cmd == "note":
+            if args.projector and not (args.image and args.staged):
+                raise ValueError("Use --projector with --image and --staged")
             if args.person is not None:
                 args.contact = lookup.unique_contact(db, args.person)
             body = speech(args)
@@ -210,10 +217,14 @@ def main():
                 body = sys.stdin.read().strip()
             args.id = store.capture(db, body, args.contact)
             print(f"Captured note {args.id}", flush=True)
+            if args.image:
+                evidence = intake.attachments(db, args.id, args.image, args.projector)
+                print(json.dumps(dict(pending_images=evidence), indent=2), flush=True)
             if args.offline:
                 return
         if cmd in ("note", "interpret"):
-            data = store.propose(db, args.id, lambda n, s: infer(n, s, args.port))
+            data = (intake.interpret(db, args.id) if getattr(args, 'staged', False)
+                    else store.propose(db, args.id, lambda n, s: infer(n, s, args.port)))
             print(json.dumps(data, indent=2))
         elif cmd in ("profile", "brief"):
             view = store.profile if cmd == "profile" else store.brief

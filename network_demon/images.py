@@ -17,14 +17,21 @@ def read_image(path):
     return result.stdout.decode(), hashlib.sha256(raw).hexdigest()
 
 
-def stage(db, path):
-    text, digest = read_image(path)
+def stage(db, path, *, note=None, reading=None):
+    text, digest, description = reading if reading else (*read_image(path), '')
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    if not lines:
+    if not lines and not description.strip():
         raise ValueError('No text detected')
     name = next((line for line in lines if all(w.isalpha() for w in line.split())
                  and len(line.split()) <= 4), None)
     # A screenshot can start with a window title and mention several people.
+    if note is not None:
+        transcript = db.execute('SELECT body FROM notes WHERE id=?', (note,)).fetchone()[0]
+        anchors = [line for line in lines if len(line.split()) in (2, 3, 4)
+                   and all(w.isalpha() for w in line.split())
+                   and db.execute('SELECT mentions(?,?)', (transcript, line)).fetchone()[0]]
+        if len(anchors) == 1:
+            name = anchors[0]
     known = {row["name"].casefold() for row in db.execute("SELECT name FROM active_contacts")}
     names = list(dict.fromkeys(line for line in lines if line.casefold() in known))
     if names:
@@ -32,6 +39,9 @@ def stage(db, path):
     details = dict(path=str(path.resolve()), sha256=digest, text=text, suggested_name=name,
                    emails=re.findall(r'[\w.+-]+@[\w.-]+\.\w+', text),
                    phones=re.findall(r'\+?\d[\d ().-]{6,}\d', text))
+    if note is not None:
+        details.update(source_note=note, description=description,
+                       reader='Qwen3.5-9B' if reading else 'OCR')
     matches = sorted({key for candidate in names or ([name] if name else [])
                       for key in store.candidates(db, candidate)})
     with db:
