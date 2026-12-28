@@ -1,5 +1,7 @@
 # Network-Demon Batch 4 evaluation
 
+[Batch 9 mobile setup and benchmarks](BATCH9.md) cover offline questions, audio and image capture, and private file transfer.
+
 See [Batch 8 setup, review and benchmark results](BATCH8.md) for optional Telegram intake, image matching and contact enrichment. Automatic delivery remains disabled.
 
 **Keep delivery disabled.** The local review workflow caught ambiguities that a

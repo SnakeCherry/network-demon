@@ -50,6 +50,14 @@ function ask(q) {
     }
     frame.append(card)
   }
+  if(result.subject) {
+    for(const [label,query] of [['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
+      const chip=create('button',label,'bare')
+      // Bind chips to their original card even after a different conversation.
+      chip.onclick=()=>ask(query.replace(/they|them/,'#'+result.subject))
+      frame.append(chip)
+    }
+  }
   $('#chat').prepend(frame)
   $('#query').value=''
 }
@@ -59,7 +67,7 @@ function profiles(data) {
   snapshot=data
   const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
   $('#stamp').textContent=$('#summary').textContent=label
-  $("#welcome").hidden=!!data
+  $('#welcome').hidden=!!data
   $('#forget').hidden=!data
   $('#peopleTitle').hidden=!data
   $('#people').replaceChildren()
@@ -103,7 +111,25 @@ function download(items) {
 }
 const outbox=()=>transaction('items',s=>s.getAll())
 async function refresh() {
-  const items=await outbox()
+  // List metadata one record at a time. A backlog of media may exceed phone RAM.
+  const items=[]
+  let size=0
+  await transaction('items',s=>{
+    const request=s.openCursor()
+    request.onsuccess=()=>{
+      const cursor=request.result
+      if(!cursor) return
+      const {id,kind,sent,data}=cursor.value
+      size+=data.length
+      items.push({id,kind,sent,data:kind==='text'?data:''})
+      cursor.continue()
+    }
+    return request
+  })
+  $('#send').onclick=async()=>{
+    if(size>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
+    download(await outbox())
+  }
   $('#count').textContent=items.length
   $('#send').disabled=!items.length
   $('#items').replaceChildren()
@@ -112,7 +138,11 @@ async function refresh() {
     card.append(create('small',item.kind+' · '+new Date(item.sent*1000).toLocaleString()+' · '+item.id.slice(0,8)))
     card.append(create('p',item.kind==='text'?item.data:'Saved on this device'))
     const save=create('button','Export')
-    save.onclick=()=>download([item])
+    save.onclick=async()=>{
+      const stored=await transaction('items',s=>s.get(item.id))
+      if(stored) download([stored])
+      else await refresh()
+    }
     const remove=create('button','Delete','bare')
     remove.onclick=async()=>{
       if(!confirm('Delete local capture? Check your Mac received it first.')) return
@@ -123,7 +153,6 @@ async function refresh() {
     $('#items').append(card)
   }
 }
-$('#send').onclick=async()=>download(await outbox())
 async function capture(kind,data) {
   const item={kind,data,id:crypto.randomUUID(),sent:Math.floor(Date.now()/1000)}
   await transaction('items',s=>s.add(item),true)
