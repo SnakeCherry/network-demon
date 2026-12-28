@@ -27,3 +27,17 @@ class Images(unittest.TestCase):
         images.review(db, images.stage(db, Path('shot.png'))['image'], None, None)
         with self.assertRaises(ValueError):
             images.review(db, 2, 1, 'Ann Lee')
+
+    @patch.object(images, 'read_image', return_value=('Inbox\nAva Fox\nHello!', 'digest'))
+    def test_header_and_multiple_names(self, read):
+        db = store.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute("INSERT INTO contacts(name) VALUES ('Ava Fox'),('Ava Fox'),('Tom')")
+        result = images.stage(db, Path('chat.png'))
+        self.assertEqual(result['suggested_name'], 'Ava Fox')
+        self.assertEqual(result['candidates'], [1, 2])
+        read.return_value = ('Inbox\nAva Fox\nTom', 'digest')
+        result = images.stage(db, Path('chat.png'))
+        self.assertIsNone(result['suggested_name'])
+        self.assertEqual(result['candidates'], [1, 2, 3])
+        self.assertTrue(result['ambiguous'])

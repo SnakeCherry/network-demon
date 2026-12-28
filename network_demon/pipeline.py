@@ -80,6 +80,8 @@ def interpret(note, raw, selected=None, captured=None):
     else:
         data["reminder"] = ""
     if not (data["stop"] or data["clarify"] or reasons) and direct_request(note, data["name"], selected):
+        if not facts and not SAVE.search(text):
+            actions = [action for action in actions if action != "save"]
         actions.append("draft")
     if data["clarify"] or (not actions and not data["stop"]):
         reasons.append("Confirm the person and instructions in a corrected note.")
