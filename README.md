@@ -509,3 +509,5 @@ option writes a self-contained snapshot to a new file. It includes private
 quotes and contact names. Store it privately and regenerate it after edits.
 The demo command uses fictional data. Search the sidebar, select nodes to
 inspect evidence and drag or zoom to explore. No network access is required.
+
+See the [network research and measurements](RESEARCH.md) for the graph ranking choices and limits.
