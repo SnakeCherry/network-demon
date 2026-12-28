@@ -42,8 +42,11 @@ def infer(note, selected=None, port=8080):
     with build_opener(ProxyHandler({}), LocalOnly()).open(request, timeout=120) as response:
         choice = json.load(response)["choices"][0]
     if choice["finish_reason"] != "stop":
-        raise ValueError("Incomplete response")
-    return json.loads(choice["message"]["content"])
+        raise ValueError(f"Incomplete response ({choice['finish_reason']})")
+    content = choice["message"].get("content")
+    if not isinstance(content, str):
+        raise ValueError("Missing response content")
+    return json.loads(content)
 
 
 def validate(note, raw, selected=None):

@@ -26,3 +26,26 @@ class Corpus(unittest.TestCase):
         proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"])
         self.assertGreaterEqual(stop_server(proc), 0)
         self.assertIsNotNone(proc.returncode)
+
+    def test_incomplete_response_counts_as_miss_and_next_case_runs(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from benchmarks.scenarios import evaluate
+        from tests.test_intent import proposal
+
+        def predict(note, selected, port):
+            if "Investigate" in note:
+                raise ValueError("Incomplete response (length)")
+            return proposal(name="Jon", actions=["research"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "cases.jsonl"
+            with patch("benchmarks.scenarios.scenarios", return_value=list(scenarios())[:3]):
+                scores = evaluate(8080, output, predict)
+            rows = [json.loads(line) for line in output.read_text().splitlines()]
+        self.assertEqual(scores["stop"], [2, 3])
+        self.assertEqual(scores["actions"], [2, 3])
+        self.assertIn("length", rows[1]["result"]["rejected"])
+        self.assertTrue(rows[2]["result"]["stop"])
