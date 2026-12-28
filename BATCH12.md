@@ -1,5 +1,7 @@
 # Batch 12 · Which questions need a model?
 
+[Batch 13](BATCH13.md) now enables automatic CLI routing. Use --literal to disable embeddings.
+
 The Mac can answer typed questions over accepted records with no inference
 server or model installed. These commands show supported patterns and report
 which models actually ran during the current question.
