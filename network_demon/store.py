@@ -2,7 +2,9 @@
 import json
 import sqlite3
 
-from .intent import validate
+from datetime import date
+
+from .pipeline import interpret
 
 
 def connect(path):
@@ -41,12 +43,17 @@ def capture(db, body, selected=None):
 
 
 def propose(db, key, predict):
-    row = db.execute("SELECT * FROM notes WHERE id=?", (key,)).fetchone()
+    row = db.execute("SELECT *, date(created, 'localtime') AS day FROM notes WHERE id=?", (key,)).fetchone()
     if not row:
         raise ValueError("Unknown note")
     name = contact(db, row["contact"])["name"] if row["contact"] else None
     raw = predict(row["body"], name)
-    data = validate(row["body"], raw, name)
+    data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]))
+    if not name and data["name"]:
+        data["matches"] = matches(db, data["name"])
+        if data["matches"] and (data["stop"] or set(data["actions"]) - {"save"}):
+            data["clarify"] = True
+            data["questions"].append("Select an existing contact with --contact or give a distinct name.")
     with db:
         db.execute("INSERT INTO reviews(note,data) VALUES (?,?)", (key, json.dumps(data)))
     return data
@@ -70,6 +77,8 @@ def decide(db, key, accept):
         if target is None:
             if not data["name"]:
                 raise ValueError("Name required")
+            if (data["stop"] or set(data["actions"]) - {"save"}) and matches(db, data["name"]):
+                raise ValueError("Matching contact found. Recapture with --contact")
             target = db.execute("INSERT INTO contacts(name) VALUES (?)",
                                 (data["name"],)).lastrowid
             db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
@@ -92,3 +101,55 @@ def search(db, words):
         text = (row["name"] + " " + row["body"]).casefold()
         if all(word.casefold() in text for word in words):
             yield dict(row)
+
+
+def matches(db, name):
+    return [row["id"] for row in db.execute("SELECT id,name FROM contacts")
+            if row["name"].casefold() == name.casefold()]
+
+
+def profile(db, key):
+    person = dict(contact(db, key))
+    history = []
+    for row in db.execute("""SELECT id,created,body,data FROM notes JOIN reviews ON note=id
+                             WHERE contact=? AND state='accepted' ORDER BY id""", (key,)):
+        item = dict(row)
+        data = json.loads(item.pop("data"))
+        item["facts"] = {k: data[k] for k in ("employer", "former", "interest",
+                         "transition", "introduction") if data.get(k)}
+        history.append(item)
+    return dict(person, history=history)
+
+
+def due(db, today=None):
+    day = (today or date.today()).isoformat()
+    for row in db.execute("""SELECT tasks.id,notes.contact,body,json_extract(data,'$.due') AS deadline
+                             FROM tasks JOIN notes ON notes.id=tasks.note
+                             JOIN reviews ON reviews.note=notes.id
+                             WHERE kind='remind' AND tasks.state='pending'
+                             AND reviews.state='accepted' AND deadline<=? ORDER BY deadline""", (day,)):
+        yield dict(row)
+
+
+def finish(db, key):
+    with db:
+        if not db.execute("UPDATE tasks SET state='done' WHERE id=? AND state='pending'",
+                          (key,)).rowcount:
+            raise ValueError("No pending task")
+
+
+def brief(db, key):
+    person = profile(db, key)
+    points = {}
+    for event in person["history"]:
+        for field, value in event["facts"].items():
+            points[field] = dict(value=value, note=event["id"])
+    result = dict(name=person["name"], topics=points)
+    if not person["blocked"]:
+        draft = f"Hi {person['name']}, it was great speaking with you."
+        if "interest" in points:
+            draft += f" How’s {points['interest']['value']} going?"
+        if "introduction" in points:
+            draft += f" Thanks for offering to introduce me to {points['introduction']['value']['name']}."
+        result["preview"] = draft
+    return result

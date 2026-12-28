@@ -11,6 +11,8 @@ from . import store
 from .intent import infer
 
 VIEWS = {
+    "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id
+                WHERE reviews.state='pending' ORDER BY notes.id""",
     "contacts": "SELECT * FROM contacts",
     "notes": """SELECT notes.*, reviews.state, reviews.data FROM notes
                 LEFT JOIN reviews ON notes.id=reviews.note ORDER BY notes.id DESC""",
@@ -27,8 +29,9 @@ def main():
     note = commands.add_parser("note", help="Read one note from stdin")
     note.add_argument("--contact", type=int)
     note.add_argument("--offline", action="store_true", help="Capture without inference")
-    for cmd in ("interpret", "accept", "reject"):
+    for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
+    commands.add_parser("due")
     for cmd in VIEWS:
         commands.add_parser(cmd)
     commands.add_parser("search").add_argument("words", nargs="+")
@@ -45,6 +48,14 @@ def main():
         if cmd in ("note", "interpret"):
             data = store.propose(db, args.id, lambda n, s: infer(n, s, args.port))
             print(json.dumps(data, indent=2))
+        elif cmd in ("profile", "brief"):
+            view = store.profile if cmd == "profile" else store.brief
+            print(json.dumps(view(db, args.id), indent=2, ensure_ascii=False))
+        elif cmd == "done":
+            store.finish(db, args.id)
+        elif cmd == "due":
+            for row in store.due(db):
+                print(json.dumps(row, ensure_ascii=False))
         elif cmd in ("accept", "reject"):
             target = store.decide(db, args.id, cmd == "accept")
             print(f"Recorded for contact {target}" if target else "Rejected")
