@@ -8,11 +8,12 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews
+from . import store, previews, images
 from .intent import infer
 from .voice import transcribe
 
 VIEWS = {
+    "images": "SELECT * FROM images",
     "paused": """SELECT t.id,n.contact,c.name,n.body,(SELECT max(id) FROM notes) AS through_note
                  FROM tasks t JOIN notes n ON n.id=t.note JOIN contacts c ON c.id=n.contact
                  WHERE t.kind='draft' AND t.state='paused' ORDER BY t.id""",
@@ -66,11 +67,26 @@ def main():
     decision = commands.add_parser("preview-decision")
     decision.add_argument("id", type=int)
     decision.add_argument("decision", choices=["simulate", "uncertain", "reply", "cancel"])
+    commands.add_parser("image").add_argument("path", type=Path)
+    attach = commands.add_parser("attach-image")
+    attach.add_argument("id", type=int)
+    attach.add_argument("--contact", type=int, required=True)
+    attach.add_argument("--name", required=True)
+    commands.add_parser("reject-image").add_argument("id", type=int)
     args = parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "image":
+            print(json.dumps(images.stage(db, args.path)))
+            return
+        if cmd == "attach-image":
+            images.review(db, args.id, args.contact, args.name)
+            return
+        if cmd == "reject-image":
+            images.review(db, args.id, None, None)
+            return
         if cmd == "preview":
             print(json.dumps(previews.prepare(db, args.task, args.channel, args.recipient,
                                               sys.stdin.read(), args.start, args.end, args.location)))

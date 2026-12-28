@@ -312,3 +312,14 @@ Use the returned preview ID. Only approve with simulate after review.
 Use uncertain to simulate a lost response without retry. Record reply or
 cancel to retire the task. Start a fresh draft after either. LinkedIn takes
 a profile as recipient and stays manual. No command contacts a provider.
+
+## Review image evidence
+
+Run `python3 -m network_demon image card.png` with Swift and Vision on macOS
+or Tesseract elsewhere. Inspect the original, OCR, suggested name and contact IDs.
+Check duplicates using `contacts` and `profile`. A suggestion can be wrong.
+Use `attach-image 1 --contact 2 --name "Ann Lee"` only after verifying the ID
+and exact name on a separate image line. Otherwise use `reject-image 1`.
+Use `images` to revisit records. The ledger retains OCR, path and digest even
+after rejection. Keep originals locally. Attachments add profile evidence only.
+Handle any opt-out separately before further outreach.
