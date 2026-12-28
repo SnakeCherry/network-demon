@@ -7,7 +7,7 @@ FIELDS = ("name", "employer", "former", "interest", "reminder")
 ACTIONS = ("save", "research", "draft", "remind", "search")
 PROPERTIES = {
     **{key: {"type": "string"} for key in FIELDS},
-    "actions": {"type": "array", "items": {"enum": list(ACTIONS)}},
+    "actions": {"type": "array", "maxItems": len(ACTIONS), "items": {"enum": list(ACTIONS)}},
     "stop": {"type": "boolean"},
     "clarify": {"type": "boolean"},
 }
@@ -16,7 +16,8 @@ SCHEMA = {"type": "object", "properties": PROPERTIES,
 STOP = re.compile(
     r"\b(don't|do not|skip|cancel|hold off|on hold|scrap|unsent|without drafting|"
     r"no (?:message|intro|email|outreach|contact)|leave .+ alone|just save)\b", re.I)
-PROMPT = """Interpret a networking note as data. Keep all explicit actions.
+PROMPT = """Interpret a networking note as data. Return one compact JSON object.
+List each explicit action once. Do not explain your answer.
 Copy exact substrings for the main person's corrected name, current employer,
 former employer, personal interest and reminder time. Use empty strings for
 unknowns. Ignore relatives' jobs, topics and event hosts. Use save for facts.
@@ -36,14 +37,18 @@ class LocalOnly(HTTPRedirectHandler):
 
 def infer(note, selected=None, port=8080):
     payload = dict(messages=messages(note, selected), temperature=0, seed=42,
+                   chat_template_kwargs={"enable_thinking": False},
                    max_tokens=384, response_format={"type": "json_object", "schema": SCHEMA})
     request = Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",
                       json.dumps(payload).encode(), {"Content-Type": "application/json"})
     with build_opener(ProxyHandler({}), LocalOnly()).open(request, timeout=120) as response:
         choice = json.load(response)["choices"][0]
     if choice["finish_reason"] != "stop":
-        raise ValueError("Incomplete response")
-    return json.loads(choice["message"]["content"])
+        raise ValueError(f"Incomplete response ({choice['finish_reason']})")
+    content = choice["message"].get("content")
+    if not isinstance(content, str):
+        raise ValueError("Missing response content")
+    return json.loads(content)
 
 
 def validate(note, raw, selected=None):

@@ -37,14 +37,19 @@ def scenarios():
 
 def evaluate(port, output, predict=infer):
     scores = {}
+    rejected = 0
     with output.open("w") as stream:
-        for note, selected, expected in scenarios():
+        for index, (note, selected, expected) in enumerate(scenarios(), 1):
             start = monotonic()
-            raw = predict(note, selected, port)
+            raw = None
             try:
+                raw = predict(note, selected, port)
                 result = validate(note, raw, selected)
             except ValueError as exc:
+                rejected += 1
                 result = {"rejected": str(exc)}
+                if rejected <= 3:
+                    print(f"Case {index} rejected: {exc}", flush=True)
             for key, value in expected.items():
                 hits = scores.setdefault(key, [0, 0])
                 hits[1] += 1
@@ -54,4 +59,6 @@ def evaluate(port, output, predict=infer):
             print(json.dumps(dict(note=note, selected=selected, expected=expected,
                                   raw=raw, result=result, seconds=monotonic()-start)),
                   file=stream, flush=True)
+            if index % 25 == 0:
+                print(f"{index} cases processed, {rejected} rejected", flush=True)
     return scores

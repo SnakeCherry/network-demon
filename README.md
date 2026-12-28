@@ -62,3 +62,8 @@ each. These correlated examples cannot establish production accuracy.
 The original Qwen4 run is under benchmarks/baseline. For a single CPU check
 use `python3 -m benchmarks.smoke /path/to/llama-completion /path/to/model.gguf`.
 This uses a flattened prompt and a separate runtime path from server inference.
+
+To keep completed legacy results and start a fresh structured comparison, run
+`caffeinate -i bash benchmarks/mac.sh --structured-only`. Each model starts at
+case one in a new run directory. Incomplete responses count as misses for
+every expected field. Inspect rejected rows in structured.jsonl.
