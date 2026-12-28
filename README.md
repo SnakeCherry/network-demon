@@ -116,8 +116,9 @@ prevents resumption. This is local queue management and grants no send approval.
 
 To request a local draft, capture a separate direct instruction such as
 “Please draft a message to River Vale about the tour.” With a selected
-contact, “Draft a follow-up about the tour” works too. Narration, quotes,
-multiple instructions and uncertain recipients are deliberately restricted.
+contact, “Draft a follow-up about the tour” works too. A direct save or research request for the same person may precede the
+draft request, as in “Research Vale and draft a reply to Vale.” Narration,
+quotes, conditions and uncertain recipients are deliberately restricted.
 A partial name match requires review. A brief preview is generated on demand
 and has no delivery authority.
 

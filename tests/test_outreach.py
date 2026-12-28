@@ -180,3 +180,25 @@ class CaptureHolds(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.resume_draft(self.db, 1, 3)
         self.assertEqual(self.states()[0], "paused")
+
+
+class CombinedRequests(unittest.TestCase):
+    def test_same_recipient(self):
+        for text in ("Research Ty and draft a message.", "Investigate Ty and then write a reply to Ty.",
+                     "Please look into Ty and her work at Canal Lab and draft an intro."):
+            result = interpret(text, proposal(name="Ty", actions=["research", "draft"]), selected="Ty")
+            self.assertEqual(result["actions"], ["research", "draft"], text)
+
+    def test_research_clue_is_not_a_current_position(self):
+        data = interpret("Research Rai and their work at Birch and draft an intro.",
+                         proposal(name="Rai", employer="Birch", actions=["research", "draft"]), "Rai")
+        self.assertEqual(data["employer"], "")
+        self.assertEqual(data["actions"], ["research", "draft"])
+
+    def test_unsafe_scope(self):
+        for text in ("Research Ty and draft for Fin.", "Ty said research Ty and draft an email.",
+                     "Save Ty and draft an email unless it rains.", "Research Ty and Liz and draft a reply.",
+                     "Research Ty and their work at Echo and send mail and draft an intro.",
+                     "Save Ty and draft a note to the whole school."):
+            result = interpret(text, proposal(name="Ty", actions=["research", "draft"]), selected="Ty")
+            self.assertNotIn("draft", result["actions"], text)
