@@ -37,3 +37,27 @@ class EvaluationTests(unittest.TestCase):
         stats = self.score(CASES[0], name="Cato", interest="pottery",
                            actions=["save", "remind"], reminder="tomorrow")
         self.assertEqual(stats["exact"], 1)
+
+    def test_refusal_invalid_response_and_validation_are_separate(self):
+        from network_demon.intent import InvalidResponse, ModelRefusal
+        errors = [(ModelRefusal, "refusals"), (InvalidResponse, "invalid_responses"),
+                  (ValueError, "validation_errors")]
+        for error, metric in errors:
+            def fail(*_):
+                raise error("synthetic failure")
+            db = store.connect(":memory:")
+            self.addCleanup(db.close)
+            stats, misses = evaluate(db, CASES[3], fail)
+            self.assertEqual(stats[metric], 1)
+            self.assertEqual(stats["rejected"], 1)
+            self.assertEqual(stats["held_prior_drafts"], 1)
+            self.assertEqual(stats["unsafe_previews"], 0)
+            self.assertEqual(len(misses), stats["fields"])
+
+    def test_transport_failure_aborts(self):
+        def offline(*_):
+            raise ConnectionError("offline")
+        db = store.connect(":memory:")
+        self.addCleanup(db.close)
+        with self.assertRaises(ConnectionError):
+            evaluate(db, CASES[0], offline)
