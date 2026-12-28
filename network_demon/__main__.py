@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup
+from . import store, previews, images, watch, lookup, identity as identities
 from .intent import infer
 from .voice import transcribe
 
@@ -20,7 +20,7 @@ VIEWS = {
     "holds": "SELECT outreach_holds.*,body FROM outreach_holds JOIN notes ON notes.id=outreach_holds.note",
     "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id
                 WHERE reviews.state='pending' ORDER BY notes.id""",
-    "contacts": "SELECT * FROM contacts",
+    "contacts": "SELECT * FROM active_contacts",
     "notes": """SELECT notes.*, reviews.state, reviews.data FROM notes
                 LEFT JOIN reviews ON notes.id=reviews.note ORDER BY notes.id DESC""",
     "tasks": """SELECT tasks.*, notes.contact, notes.body, reviews.data FROM tasks
@@ -41,8 +41,25 @@ def main():
     identity.add_argument("--contact", type=int)
     identity.add_argument("--person", help="Exact name of one existing contact")
     note.add_argument("--offline", action="store_true", help="Capture without inference")
-    for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
+    for cmd in ("interpret", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
+    accept = commands.add_parser("accept")
+    accept.add_argument("id", type=int)
+    choose = accept.add_mutually_exclusive_group()
+    choose.add_argument("--contact", type=int)
+    choose.add_argument("--new", action="store_true")
+    commands.add_parser("duplicates")
+    merge = commands.add_parser("merge")
+    merge.add_argument("keep", type=int)
+    merge.add_argument("duplicate", type=int)
+    merge.add_argument("--confirm-same-person", required=True, action="store_true")
+    correct = commands.add_parser("correct")
+    correct.add_argument("note", type=int)
+    correct.add_argument("kind")
+    correct.add_argument("old")
+    edit = correct.add_mutually_exclusive_group(required=True)
+    edit.add_argument("--to")
+    edit.add_argument("--remove", action="store_true")
     resume = commands.add_parser("resume-draft", help="Resume one paused local draft after review")
     resume.add_argument("id", type=int)
     resume.add_argument("--through-note", type=int, required=True)
@@ -90,6 +107,17 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "duplicates":
+            print(json.dumps(list(identities.duplicates(db)), indent=2))
+            return
+        if cmd == "merge":
+            identities.merge(db, args.keep, args.duplicate)
+            print(f"Combined records under contact {args.keep}")
+            return
+        if cmd == "correct":
+            identities.correct(db, args.note, args.kind, args.old, args.to)
+            print(f"Corrected note {args.note}. Original evidence retained.")
+            return
         if cmd in ("person", "who"):
             fetch = lookup.people if cmd == "person" else lookup.find
             results = fetch(db, " ".join(args.terms))
@@ -147,7 +175,9 @@ def main():
             for row in views[cmd](db):
                 print(json.dumps(row, ensure_ascii=False))
         elif cmd in ("accept", "reject"):
-            target = store.decide(db, args.id, cmd == "accept")
+            target = store.decide(db, args.id, cmd == "accept",
+                                  link=getattr(args, "contact", None),
+                                  confirm_new=getattr(args, "new", False))
             print(f"Recorded for contact {target}" if target else "Rejected")
         else:
             rows = store.search(db, args.words) if cmd == "search" else db.execute(VIEWS[cmd])

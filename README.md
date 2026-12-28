@@ -439,3 +439,22 @@ acceptance. A confirmed stop blocks outreach indefinitely.
 These are simple English patterns. Pronouns can be ambiguous, and a role,
 an offer or a preference may have changed. Verify identity, date and context.
 No profile detail authorises a message or changes delivery settings.
+
+## Resolve identity and correct a profile
+
+New unassigned reviews show possible contact IDs and their last accepted
+encounter. Similar spelling is a suggestion. For a save-only proposal use
+`accept 12 --contact 3` to attach note 12 to a verified existing person, or
+`accept 12 --new` to create a different person. For a request involving
+actions, use the existing hold workflow and explicitly select the contact.
+
+Run `duplicates` to compare possible matches, then inspect both profiles.
+`merge 3 7 --confirm-same-person` permanently moves notes and images from
+7 to 3, retires ID 7, preserves either opt-out and pauses active drafts.
+Resolve pending reviews first. The original IDs are recorded in the merge log.
+
+Use `correct 12 employer "Oak" --to "Birch"` or `correct 12 likes jazz --remove`.
+Use the note ID and exact current value from `profile`. Edit employer, former,
+interest or an observation kind such as specialism. Corrections affect profile
+views and matching. Original text, raw search and the amendment history remain
+available. Check active drafts again after any edit.
