@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, mobile, importer, enrichment, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, mobile, importer, contact_rules, enrichment, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
@@ -161,6 +161,7 @@ def main():
     contacts = commands.add_parser("import-contacts", help="Preview local contact files or apply explicitly")
     for source in ("linkedin","apple","google","samsung"):
         contacts.add_argument("--"+source, type=Path)
+    contacts.add_argument("--rules",type=Path,default=contact_rules.DEFAULT)
     contacts.add_argument("--apply", action="store_true")
     contacts.add_argument("--details", action="store_true")
     commands.add_parser("import-review")
@@ -180,7 +181,7 @@ def main():
         if cmd == "import-contacts":
             files = [(s,getattr(args,s)) for s in ("linkedin","apple","google","samsung")
                      if getattr(args,s)]
-            print(json.dumps(importer.run(db,files,args.apply,args.details),indent=2,ensure_ascii=False))
+            print(json.dumps(importer.run(db,files,args.apply,args.details,contact_rules.load(args.rules)),indent=2,ensure_ascii=False))
             return
         if cmd == "import-review":
             for row in importer.pending(db):

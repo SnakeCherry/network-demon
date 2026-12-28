@@ -6,7 +6,8 @@ from pathlib import Path
 from network_demon import conversation, graph, identity, importer, lookup, mobile, store
 
 
-class Importer(unittest.TestCase):
+class ImportFixture:
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -26,6 +27,7 @@ class Importer(unittest.TestCase):
             self.file('google','First Name,Last Name,Phone 1 - Value\nJo,Hall,+447700900123'),
             self.file('samsung','BEGIN:VCARD\nFN:Jo Hall\nTEL;CELL:0044-7700-900123\nEND:VCARD')]
 
+class Importer(ImportFixture, unittest.TestCase):
     def test_replay_and_graph(self):
         files = self.fixtures()
         preview = importer.run(self.db,files)

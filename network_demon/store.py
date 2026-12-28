@@ -23,6 +23,11 @@ def connect(path, *, uri=False):
             id INTEGER PRIMARY KEY, source TEXT NOT NULL, digest TEXT NOT NULL,
             occurrence INTEGER NOT NULL, data TEXT NOT NULL, state TEXT DEFAULT 'pending',
             contact INTEGER REFERENCES contacts, UNIQUE(source,digest,occurrence));
+        CREATE TABLE IF NOT EXISTS import_photos(
+            digest TEXT PRIMARY KEY, payload BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS import_photo_links(
+            receipt INTEGER REFERENCES contact_imports, digest TEXT REFERENCES import_photos,
+            PRIMARY KEY(receipt,digest));
         CREATE TABLE IF NOT EXISTS claims(
             id INTEGER PRIMARY KEY, contact INTEGER REFERENCES contacts, kind TEXT NOT NULL,
             value TEXT NOT NULL, quote TEXT NOT NULL, source TEXT NOT NULL, stamp TEXT NOT NULL,

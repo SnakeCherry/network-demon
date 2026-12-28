@@ -1,4 +1,5 @@
-"""Offline readers for selected contact fields. Ignore photos, notes and remote resources."""
+"""Offline readers for selected contact fields. Never fetch remote resources."""
+import base64
 import csv
 import io
 import quopri
@@ -18,6 +19,7 @@ def normalize(kind, value):
     if kind == 'phone':
         value = re.sub(r'^tel:', '', value, flags=re.I)
         if re.fullmatch(r'[+()0-9 .-]+', value):
+            value = re.sub(r'^\+44 *\(0\)', '+44', value)
             value = re.sub(r'[(). -]', '', value)
             if value.startswith('00'):
                 value = '+' + value[2:]
@@ -85,12 +87,22 @@ def unescape(value):
 
 def card(lines):
     names, fallback, facts = [], '', []
+    notes, photos = [], []
     for line in lines:
-        head, sep, raw = line.partition(b':')
+        head, sep, raw = bytes(line).partition(b':')
         key = head.split(b';')[0].split(b'.')[-1].upper()
         kinds = {b'EMAIL':'email', b'TEL':'phone', b'ORG':'affiliation', b'TITLE':'role',
                  b'ROLE':'role', b'URL':'website'}
-        if key not in kinds and key not in (b'N',b'FN'):
+        if key == b'PHOTO':
+            if b'ENCODING=B' in head.upper() and len(raw)<=22_000_000:
+                try:
+                    photo = base64.b64decode(b''.join(raw.split()),validate=True)
+                except ValueError:
+                    continue
+                if photo.startswith((b'\xff\xd8\xff',b'\x89PNG\r\n\x1a\n')):
+                    photos.append(photo)
+            continue
+        if key not in kinds and key not in (b'N',b'FN',b'NOTE'):
             continue
         if not sep:
             raise ValueError('invalid vCard property')
@@ -104,7 +116,9 @@ def card(lines):
         if codec not in (b'UTF-8',b'UTF8',b'ISO-8859-1',b'WINDOWS-1252',b'US-ASCII'):
             raise ValueError('unsupported character set')
         value = raw.decode(codec.decode('ascii'))
-        if key == b'FN':
+        if key == b'NOTE':
+            notes.append(unescape(re.sub(r'\\[nN]', '\n', value)).strip())
+        elif key == b'FN':
             names.append(unescape(value))
         elif key == b'N':
             parts = re.split(r'(?<!\\);',value)+['']*5
@@ -115,10 +129,21 @@ def card(lines):
             facts.append((kinds[key],unescape(value)))
     if len(set(names)) > 1:
         raise ValueError('multiple formatted names')
-    return record(next(filter(str.strip,names),fallback),facts)
+    name = next(filter(str.strip,names),fallback)
+    result = record(name,facts) if name.strip() else None
+    if result is None:
+        if not any(k in ('phone','email') and v.strip() for k,v in facts):
+            raise ValueError('missing person name')
+        result = record('Unnamed',facts)
+        result['unnamed'] = True
+    if notes:
+        result['notes'] = notes
+    if photos:
+        result['photos'] = photos
+    return result
 
 
-def cards(raw):
+def cards(raw, *, recover=False):
     lines = None
     for number,line in enumerate(raw.removeprefix(b'\xef\xbb\xbf').splitlines(),1):
         if line.upper()==b'BEGIN:VCARD':
@@ -127,7 +152,10 @@ def cards(raw):
             start, lines = number, []
         elif line.upper()==b'END:VCARD' and lines is not None:
             try:
-                yield start, card(lines), None
+                result = card(lines)
+                if result.get('unnamed') and not recover:
+                    raise ValueError('missing person name')
+                yield start, result, None
             except UnicodeError:
                 yield start, None, 'invalid character encoding'
             except ValueError as exc:
@@ -139,10 +167,11 @@ def cards(raw):
         elif lines and lines[-1].endswith(b'=') and b'QUOTED-PRINTABLE' in lines[-1].split(b':',1)[0].upper():
             lines[-1] = lines[-1][:-1]+line.lstrip()
         elif lines and line.startswith((b' ',b'\t')):
-            if not lines[-1].upper().startswith(b'PHOTO'):
-                lines[-1] += line[1:]
+            lines[-1].extend(line[1:])
+        elif lines and lines[-1][:6].upper()==b'PHOTO;' and b':' not in line:
+            lines[-1].extend(line)
         else:
-            lines.append(line)
+            lines.append(bytearray(line))
     if lines is not None:
         raise ValueError('Unclosed vCard')
 
@@ -152,7 +181,7 @@ def read(source, path):
         raise ValueError('Split files larger than 128 MiB')
     raw = path.read_bytes()
     if source in ('apple','samsung'):
-        yield from cards(raw)
+        yield from cards(raw,recover=True)
     elif source in ('linkedin','google'):
         try:
             yield from spreadsheet(raw.decode('utf-8-sig'),source)

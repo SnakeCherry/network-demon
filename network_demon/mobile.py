@@ -15,7 +15,7 @@ def snapshot(db):
     for person in store.network_profiles(db).values():
         entries = [dict(kind=e['kind'], value=e['value'], date=e['created'][:10],
                         ref=lookup.citation(e)) for e in lookup.evidence(person)
-                   if e['kind'] not in ('email', 'phone', 'website')]
+                   if e['kind'] not in ('email', 'phone', 'website', 'contact_note')]
         people.append(dict(id=person['id'], name=person['name'], entries=entries,
                            restricted=bool(person['blocked'] or person['held'])))
     return dict(format='nd-profiles-1', created=datetime.now(timezone.utc).isoformat(), people=people)
