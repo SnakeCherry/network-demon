@@ -91,10 +91,14 @@ def evaluate(db, case, predict):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--held-out", action="store_true")
+    split = parser.add_mutually_exclusive_group()
+    split.add_argument("--held-out", action="store_true", help="Original baseline transcripts")
+    split.add_argument("--audit", action="store_true", help="Fresh post-safeguard audit")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
-    if args.held_out:
+    if args.audit:
+        from .audit import CASES
+    elif args.held_out:
         from .heldout import CASES
     else:
         from .development import CASES
@@ -104,13 +108,17 @@ def main():
     for index, case in enumerate(CASES, 1):
         with closing(store.connect(":memory:")) as db:
             stats, misses = evaluate(db, case, lambda n, s: intent.infer(n, s, args.port))
+        if case.get("draft") is not None:
+            stats["requested_drafts"] = 1
+        if case.get("pending") is not None:
+            stats["prior_drafts"] = 1
         total.update(stats)
-        print(json.dumps(dict(case=index, misses=misses, **stats)), flush=True)
+        print(json.dumps(dict(case=index, group=case.get("group"), misses=misses, **stats)), flush=True)
     for key in ("rejected", "refusals", "invalid_responses", "validation_errors", "correct",
                 "unexpected_proposals", "missing_drafts", "unsafe_previews", "held_prior_drafts"):
         total.setdefault(key, 0)
     print(json.dumps(dict(revision=revision, cases_sha256=checksum,
-                          split="heldout" if args.held_out else "development",
+                          split="audit" if args.audit else "heldout" if args.held_out else "development",
                           field_pct=round(100 * total["correct"] / total["fields"], 2),
                           exact_pct=round(100 * total["exact"] / total["notes"], 2), **total)))
 
