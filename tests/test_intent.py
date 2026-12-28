@@ -23,3 +23,8 @@ class Policy(unittest.TestCase):
                        dict(approved=True), dict(actions="save")):
             with self.assertRaises(ValueError):
                 validate("Met Ann", proposal(**change))
+
+    def test_spoken_correction(self):
+        note = "John Lee, sorry Jon Lee. He joined Barclays."
+        self.assertTrue(validate(note, proposal(name="John Lee"))["clarify"])
+        self.assertFalse(validate(note, proposal(name="Jon Lee"))["clarify"])

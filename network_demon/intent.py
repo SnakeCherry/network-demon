@@ -64,8 +64,11 @@ def validate(note, raw, selected=None):
     result["actions"] = list(dict.fromkeys(
         a for a in actions if not (result["stop"] and a == "draft")))
     name = raw["name"]
+    correction = re.search(r"(?i)\bsorry[, ]+([^.!?]+)", normal)
+    stale_name = correction and name and name.casefold() not in correction[1].casefold()
     result["clarify"] |= bool(
-        (not selected and not name and actions != ["search"])
+        stale_name
+        or (not selected and not name and actions != ["search"])
         or (selected and name and selected.casefold() != name.casefold())
         or re.search(r"\b(two contacts|two people|no context|no contact selected)\b", normal, re.I)
         or ("remind" in actions and not raw["reminder"])
