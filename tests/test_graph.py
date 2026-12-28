@@ -54,3 +54,14 @@ class Graph(unittest.TestCase):
         key = store.capture(self.db, 'Lee works at TheBank.', 1)
         store.propose(self.db, key, lambda *_: proposal(employer='TheBank'))
         self.assertNotIn('company:thebank', graph.build(self.db)['nodes'])
+
+    def test_private_export(self):
+        import tempfile
+        from pathlib import Path
+        self.add('Tim', 'Tim likes </script><img src=x>.')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'map.html'
+            graph.export_html(graph.build(self.db), path)
+            self.assertNotIn('</script><img', path.read_text())
+            with self.assertRaises(FileExistsError):
+                graph.export_html(graph.build(self.db), path)

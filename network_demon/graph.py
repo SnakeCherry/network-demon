@@ -117,3 +117,13 @@ def explain(graph, first, second=None, depth=None):
     if any(line.startswith('Possible link') for line in lines):
         lines.append('Shared workplaces, meeting contexts and offers do not prove acquaintance or overlapping dates.')
     return '\n'.join(lines)
+
+
+def export_html(data, path):
+    """Write a private, self-contained snapshot. Never interpret notes as HTML."""
+    import json
+    from pathlib import Path
+    template = Path(__file__).with_name('map.html').read_text()
+    payload = json.dumps(data).replace('<', r'\u003c')
+    with path.open('x', encoding='utf-8') as output:
+        output.write(template.replace('GRAPH_DATA', payload))
