@@ -3,15 +3,16 @@ import re
 from datetime import date, timedelta
 
 from .intent import FIELDS, validate
+from .outreach import direct_request
 
 RESEARCH = re.compile(r"\b(?:research|investigate|look into|do a deep dive on)\b", re.I)
-DRAFT = re.compile(
-    r"(?:^|[.!?,]\s*|\b(?:and|then|please|could you|can you)\s+)"
-    r"(?:draft\b|(?:compose|write|prepare) (?:me )?(?:a |an |the )?(?:message|email|intro|follow.up|draft)\b)", re.I)
 NO_RESEARCH = re.compile(
     r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
-                    r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer)\b", re.I)
+                    r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer|"
+                    r"no (?:more|further)|unsubscribe|opt[- ](?:[^.!?]{1,50} )?out|"
+                    r"pause|withdraw|call (?:it|that) off|"
+                    r"(?:take|remove) [^.!?]{1,60} (?:off|from) (?:the |our |my )?[^.!?]*list)\b", re.I)
 WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 TIME = re.compile(r"\b(?:tomorrow|next (?:" + "|".join(WEEKDAYS) + r"))\b", re.I)
 MOVE = re.compile(r"\b(?:moving|will move) from ([\w& -]+?) to ([\w& -]+?) in "
@@ -41,8 +42,14 @@ def evidence(note, data):
 
 
 def interpret(note, raw, selected=None, captured=None):
-    data = validate(note, raw, selected)
     text = note.replace("’", "'")
+    if isinstance(raw, dict):
+        if raw.get("stop") is False and CANCEL.search(text):
+            raw = dict(raw, stop=True)
+        # A selected name echoed by the model is context, never transcript evidence.
+        if selected and raw.get("name") == selected and selected not in note:
+            raw = dict(raw, name="")
+    data = validate(note, raw, selected)
     reasons = []
     corrected = re.match(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry),? ([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]", note)
     if corrected and data["name"] == corrected[1]:
@@ -72,7 +79,6 @@ def interpret(note, raw, selected=None, captured=None):
     intro = re.search(r"(?i:offered to introduce me to) ([A-Z][\w-]*(?: [A-Z][\w-]*)?)", note)
     if intro:
         data["introduction"] = dict(name=intro[1], evidence=intro[0])
-    data["stop"] |= bool(CANCEL.search(text))
     if RESEARCH.search(text) and not NO_RESEARCH.search(text):
         actions = [a for a in actions if a != "search"]
         if "research" not in actions:
@@ -82,10 +88,7 @@ def interpret(note, raw, selected=None, captured=None):
             actions = [a for a in actions if a != "save"]
     elif "research" in actions:
         actions.remove("research")
-    if data["stop"] or not DRAFT.search(text) or reasons or data["clarify"]:
-        actions = [a for a in actions if a != "draft"]
-    elif "draft" not in actions:
-        actions.append("draft")
+    actions = [a for a in actions if a != "draft"]
     reminder = re.search(r"\bremind me\b", text, re.I)
     if reminder and (not data["stop"] or re.search(
             r"(?:[.!?]\s*|\bbut\s+)remind me\b[^.!?]*[.!?]?$", text, re.I)):
@@ -104,6 +107,8 @@ def interpret(note, raw, selected=None, captured=None):
             data["due"] = due.isoformat()
         else:
             reasons.append("Which day should I remind you?")
+    if not (data["stop"] or data["clarify"] or reasons) and direct_request(note, data["name"], selected):
+        actions.append("draft")
     if data["clarify"] or (not actions and not data["stop"]):
         reasons.append("Confirm the person and instructions in a corrected note.")
     data.update(evidence=evidence(note, data), actions=actions, clarify=bool(reasons), questions=reasons)

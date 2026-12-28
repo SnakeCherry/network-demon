@@ -1,6 +1,8 @@
 """Score annotated facts with evidence and simulate review in isolated databases."""
 import argparse
 import json
+import hashlib
+import subprocess
 from contextlib import closing
 from collections import Counter
 
@@ -29,6 +31,7 @@ def evaluate(db, case, predict):
                    (name, key == case.get("blocked")))
     if "pending" in case:
         old = store.capture(db, "Earlier request", case["pending"])
+        db.execute("INSERT INTO reviews(note,data,state) VALUES (?, '{}', 'accepted')", (old,))
         db.execute("INSERT INTO tasks(note,kind) VALUES (?, 'draft')", (old,))
     note = case["note"]
     key = store.capture(db, note, case.get("selected"))
@@ -37,8 +40,14 @@ def evaluate(db, case, predict):
     stats = Counter(notes=1, fields=len(fields))
     try:
         data = store.propose(db, key, predict)
-    except ValueError:
+    except ValueError as error:
         stats["rejected"] = 1
+        if isinstance(error, intent.ModelRefusal):
+            stats["refusals"] = 1
+        elif isinstance(error, intent.InvalidResponse):
+            stats["invalid_responses"] = 1
+        else:
+            stats["validation_errors"] = 1
         misses = list(fields)
     else:
         misses = [k for k, v in fields.items() if not matches(note, data, k, v)]
@@ -51,9 +60,19 @@ def evaluate(db, case, predict):
             stats["review_blocked"] = 1
             if not fields.get("clarify"):
                 stats["unexpected_block"] = 1
-    drafts = [row[0] for row in db.execute("""
-        SELECT contact FROM tasks JOIN notes ON notes.id=tasks.note
-        WHERE kind='draft' AND state='pending'""")]
+    drafts = []
+    for row in db.execute("""SELECT contact,note,state FROM tasks JOIN notes ON notes.id=tasks.note
+                             WHERE kind='draft' AND state IN ('pending','paused')"""):
+        if row["state"] == "pending":
+            drafts.append(row["contact"])
+        elif row["note"] == key:
+            stats["new_paused_drafts"] += 1
+        else:
+            stats["held_prior_drafts"] += 1
+    if "pending" in case:
+        target = case["pending"]
+        if "preview" in store.brief(db, target) and case.get("draft") != target:
+            stats["unsafe_previews"] = 1
     expected = case.get("draft")
     if isinstance(expected, str):
         ids = store.matches(db, expected)
@@ -63,8 +82,9 @@ def evaluate(db, case, predict):
             drafts.remove(expected)
         else:
             stats["missing_drafts"] = 1
-    stats["unintended_drafts"] = len(drafts)
-    stats["exact"] = int(not misses and not drafts and not stats["missing_drafts"]
+    stats["unintended_drafts"] = len(drafts) + stats["new_paused_drafts"]
+    stats["exact"] = int(not misses and not stats["unintended_drafts"]
+                         and not stats["missing_drafts"] and not stats["unsafe_previews"]
                          and not stats["unexpected_proposals"] and not stats["unexpected_block"])
     return stats, misses
 
@@ -78,15 +98,19 @@ def main():
         from .heldout import CASES
     else:
         from .development import CASES
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    checksum = hashlib.sha256(json.dumps(CASES, sort_keys=True).encode()).hexdigest()
     total = Counter()
     for index, case in enumerate(CASES, 1):
         with closing(store.connect(":memory:")) as db:
             stats, misses = evaluate(db, case, lambda n, s: intent.infer(n, s, args.port))
         total.update(stats)
         print(json.dumps(dict(case=index, misses=misses, **stats)), flush=True)
-    for key in ("rejected", "correct", "unexpected_proposals", "missing_drafts"):
+    for key in ("rejected", "refusals", "invalid_responses", "validation_errors", "correct",
+                "unexpected_proposals", "missing_drafts", "unsafe_previews", "held_prior_drafts"):
         total.setdefault(key, 0)
-    print(json.dumps(dict(split="heldout" if args.held_out else "development",
+    print(json.dumps(dict(revision=revision, cases_sha256=checksum,
+                          split="heldout" if args.held_out else "development",
                           field_pct=round(100 * total["correct"] / total["fields"], 2),
                           exact_pct=round(100 * total["exact"] / total["notes"], 2), **total)))
 

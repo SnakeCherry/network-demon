@@ -1,15 +1,19 @@
 """Append-only encounter evidence and a local review queue."""
 import json
+import re
 import sqlite3
 
 from datetime import date
 
 from .pipeline import interpret
+from .outreach import direct_request
 
 
 def connect(path):
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
+    db.create_function("mentions", 2, lambda body, name: bool(
+        re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", body, re.I)))
     db.executescript("""
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
@@ -23,8 +27,61 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS tasks(
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT,
             state TEXT DEFAULT 'pending', UNIQUE(note, kind));
+        CREATE VIEW IF NOT EXISTS outreach_holds AS
+            SELECT notes.id AS note, CASE WHEN EXISTS (
+                SELECT 1 FROM contacts c WHERE c.id<>notes.contact AND mentions(notes.body,c.name)
+            ) THEN NULL ELSE notes.contact END AS contact FROM notes
+            LEFT JOIN reviews ON reviews.note=notes.id
+            WHERE reviews.state IS NULL OR reviews.state IN ('pending','rejected');
     """)
+    with db:
+        _sync_drafts(db)
     return db
+
+
+def held(db, target):
+    return bool(db.execute("""SELECT 1 FROM outreach_holds
+                              WHERE contact IS NULL OR contact=? LIMIT 1""", (target,)).fetchone())
+
+
+def _sync_drafts(db):
+    """A capture pauses drafts before inference. Never revive cancelled or completed work."""
+    db.execute("""UPDATE tasks SET state=CASE WHEN EXISTS (
+                      SELECT 1 FROM outreach_holds h JOIN notes n ON n.id=tasks.note
+                      WHERE h.contact IS NULL OR h.contact=n.contact
+                  ) THEN 'paused' ELSE 'pending' END
+                  WHERE kind='draft' AND state IN ('paused','pending')""")
+
+
+def dismiss_hold(db, key):
+    """Explicitly attest that an offline or rejected note contains no opt-out."""
+    with db:
+        changed = db.execute("""INSERT INTO reviews(note,data,state)
+            SELECT id,'{}','dismissed' FROM notes WHERE id=?
+            ON CONFLICT(note) DO UPDATE SET state='dismissed' WHERE state='rejected'""", (key,))
+        if not changed.rowcount:
+            raise ValueError("Only an unprocessed or rejected note can be dismissed")
+        _sync_drafts(db)
+
+
+def _block(db, target):
+    db.execute("UPDATE contacts SET blocked=1 WHERE id=?", (target,))
+    db.execute("""UPDATE tasks SET state='cancelled' WHERE kind='draft' AND state IN ('pending','paused')
+                  AND note IN (SELECT id FROM notes WHERE contact=?)""", (target,))
+
+
+def resolve_stop(db, key, target):
+    """Manually resolve a hold without accepting any model facts."""
+    with db:
+        contact(db, target)
+        changed = db.execute("""INSERT INTO reviews(note,data,state)
+            SELECT id,'{}','opt-out' FROM notes WHERE id=?
+            ON CONFLICT(note) DO UPDATE SET state='opt-out' WHERE state IN ('pending','rejected')""", (key,))
+        if not changed.rowcount:
+            raise ValueError("No unresolved hold for that note")
+        db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
+        _block(db, target)
+        _sync_drafts(db)
 
 
 def contact(db, key):
@@ -38,8 +95,10 @@ def capture(db, body, selected=None):
     if not body.strip():
         raise ValueError("Empty note")
     with db:
-        return db.execute("INSERT INTO notes(body,contact) VALUES (?,?)",
-                          (body, selected)).lastrowid
+        key = db.execute("INSERT INTO notes(body,contact) VALUES (?,?)",
+                         (body, selected)).lastrowid
+        _sync_drafts(db)
+        return key
 
 
 def propose(db, key, predict):
@@ -50,10 +109,12 @@ def propose(db, key, predict):
     raw = predict(row["body"], name)
     data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]))
     if not name and data["name"]:
-        data["matches"] = matches(db, data["name"])
+        data["matches"] = candidates(db, data["name"])
         if data["matches"] and (data["stop"] or set(data["actions"]) - {"save"}):
             data["clarify"] = True
             data["questions"].append("Select an existing contact with --contact or give a distinct name.")
+    if data["clarify"] or (name and contact(db, row["contact"])["blocked"]):
+        data["actions"] = [a for a in data["actions"] if a != "draft"]
     with db:
         db.execute("INSERT INTO reviews(note,data) VALUES (?,?)", (key, json.dumps(data)))
     return data
@@ -68,28 +129,30 @@ def decide(db, key, accept):
             raise ValueError("No pending proposal")
         if not accept:
             return
-        row = db.execute("""SELECT contact,data FROM notes JOIN reviews ON notes.id=reviews.note
+        row = db.execute("""SELECT contact,body,data FROM notes JOIN reviews ON notes.id=reviews.note
                             WHERE notes.id=?""", (key,)).fetchone()
         data = json.loads(row["data"])
         if data["clarify"] or "search" in data["actions"]:
             raise ValueError("Resolve ambiguity in a new note or use search")
         target = row["contact"]
+        selected = contact(db, target)["name"] if target else None
+        if "draft" in data["actions"] and not direct_request(row["body"], data["name"], selected):
+            raise ValueError("Recapture a direct draft request for one recipient")
         if target is None:
             if not data["name"]:
                 raise ValueError("Name required")
-            if (data["stop"] or set(data["actions"]) - {"save"}) and matches(db, data["name"]):
+            if (data["stop"] or set(data["actions"]) - {"save"}) and candidates(db, data["name"]):
                 raise ValueError("Matching contact found. Recapture with --contact")
             target = db.execute("INSERT INTO contacts(name) VALUES (?)",
                                 (data["name"],)).lastrowid
             db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
         if data["stop"]:
-            db.execute("UPDATE contacts SET blocked=1 WHERE id=?", (target,))
-            db.execute("""UPDATE tasks SET state='cancelled' WHERE kind='draft'
-                          AND note IN (SELECT id FROM notes WHERE contact=?)""", (target,))
+            _block(db, target)
         for action in data["actions"]:
             if action == "save" or (action == "draft" and contact(db, target)["blocked"]):
                 continue
             db.execute("INSERT INTO tasks(note,kind) VALUES (?,?)", (key, action))
+        _sync_drafts(db)
         return target
 
 
@@ -101,6 +164,17 @@ def search(db, words):
         text = (row["name"] + " " + row["body"]).casefold()
         if all(word.casefold() in text for word in words):
             yield dict(row)
+
+
+def candidates(db, name):
+    """Treat partial names as ambiguous for actions, never as verified matches."""
+    words = set(name.casefold().split())
+    found = []
+    for row in db.execute("SELECT id,name FROM contacts"):
+        other = set(row["name"].casefold().split())
+        if words <= other or other <= words:
+            found.append(row["id"])
+    return found
 
 
 def matches(db, name):
@@ -145,7 +219,7 @@ def brief(db, key):
         for field, value in event["facts"].items():
             points[field] = dict(value=value, note=event["id"])
     result = dict(name=person["name"], topics=points)
-    if not person["blocked"]:
+    if not person["blocked"] and not held(db, key):
         draft = f"Hi {person['name']}, it was great speaking with you."
         if "interest" in points:
             draft += f" How’s {points['interest']['value']} going?"
@@ -167,7 +241,7 @@ def reconnect(db, days, today=None):
                          GROUP BY contacts.id ORDER BY latest, contacts.id""")
     for row in rows:
         age = (today - date.fromisoformat(row["latest"])).days
-        if age >= days:
+        if age >= days and not held(db, row["id"]):
             topics = brief(db, row["id"])["topics"]
             yield dict(row, days=age, topics=topics)
 
@@ -180,6 +254,6 @@ def introductions(db):
                              WHERE reviews.state='accepted' AND NOT blocked
                              ORDER BY notes.id DESC"""):
         offer = json.loads(row["data"]).get("introduction")
-        if offer:
+        if offer and not held(db, row["id"]):
             yield dict(via=row["name"], contact=row["id"], note=row["source"],
                        offer=offer, candidates=matches(db, offer["name"]))

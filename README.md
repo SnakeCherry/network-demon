@@ -34,8 +34,7 @@ python3 -m network_demon tasks
 ```
 
 For later encounters, supply an existing ID with `note --contact 1`. Without
-an ID, accepting a named proposal creates a separate contact. An opt-out
-affects only the chosen record after acceptance. It cancels pending drafts.
+an ID, accepting a named proposal creates a separate contact. An accepted opt-out blocks the chosen record and cancels active drafts.
 The conservative English rules can overblock or miss wording. Evidence checks
 verify substrings, not who said what. Reject incorrect proposals and capture
 a corrected note. Search matches all terms within one accepted encounter.
@@ -81,6 +80,34 @@ next weekday (the next occurrence, including seven days ahead on the same
 weekday). Check the proposed ISO date. Other dates require clarification.
 An accepted stop blocks drafts for that contact indefinitely.
 DESIGN.md describes the broader plan.
+
+## Review outreach holds
+
+Capture pauses pending drafts before inference, including offline capture.
+A selected contact limits the hold to that record unless another known name
+is mentioned. Without a reliable selection the hold covers all contacts.
+While paused, previews, introduction suggestions and reconnect prompts are
+hidden. This also applies to earlier unreviewed and rejected notes when
+opening an existing ledger. Reviewing a normal note releases only its own
+hold. Rejection alone leaves the hold in place.
+
+Run `python3 -m network_demon holds` and read the original text. A null
+contact means all contacts. Use the real note and contact IDs below.
+
+* For a clear opt-out even if interpretation failed, run
+  `python3 -m network_demon resolve-stop 3 --contact 1`. This permanently
+  blocks that contact and cancels active drafts without accepting other facts.
+* For a rejected or unprocessed note that you verified contains no opt-out,
+  run `python3 -m network_demon dismiss-hold 3 --confirm-no-opt-out`.
+  This discards interpretation of that note and can resume local drafts.
+  Keep unresolved holds if unsure.
+
+To request a local draft, capture a separate direct instruction such as
+“Please draft a message to River Vale about the tour.” With a selected
+contact, “Draft a follow-up about the tour” works too. Narration, quotes,
+multiple instructions and uncertain recipients are deliberately restricted.
+A partial name match requires review. A brief preview is generated on demand
+and has no delivery authority.
 
 ## Reproduce the comparisons
 

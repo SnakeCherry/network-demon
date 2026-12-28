@@ -35,6 +35,27 @@ class LocalOnly(HTTPRedirectHandler):
         raise ValueError("Model endpoint redirected")
 
 
+class ModelRefusal(ValueError):
+    """An explicit refusal from the provider, distinct from invalid JSON."""
+
+
+class InvalidResponse(ValueError):
+    """Missing, truncated or malformed model output."""
+
+
+def read_prediction(response):
+    try:
+        choice = json.load(response)["choices"][0]
+        message = choice.get("message") or {}
+        if message.get("refusal") or choice.get("finish_reason") == "content_filter":
+            raise ModelRefusal("Provider refused the request")
+        if choice.get("finish_reason") != "stop":
+            raise InvalidResponse("Incomplete model response")
+        return json.loads(message["content"])
+    except (KeyError, IndexError, AttributeError, TypeError, UnicodeError, json.JSONDecodeError) as error:
+        raise InvalidResponse("Invalid model response") from error
+
+
 def infer(note, selected=None, port=8080):
     payload = dict(messages=messages(note, selected), temperature=0, seed=42,
                    chat_template_kwargs={"enable_thinking": False},
@@ -42,13 +63,7 @@ def infer(note, selected=None, port=8080):
     request = Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",
                       json.dumps(payload).encode(), {"Content-Type": "application/json"})
     with build_opener(ProxyHandler({}), LocalOnly()).open(request, timeout=120) as response:
-        choice = json.load(response)["choices"][0]
-    if choice["finish_reason"] != "stop":
-        raise ValueError(f"Incomplete response ({choice['finish_reason']})")
-    content = choice["message"].get("content")
-    if not isinstance(content, str):
-        raise ValueError("Missing response content")
-    return json.loads(content)
+        return read_prediction(response)
 
 
 def validate(note, raw, selected=None):
