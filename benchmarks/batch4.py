@@ -15,7 +15,11 @@ def case(note, **fields):
 
 
 def selected(note, draft=False):
-    return dict(case(note, actions=['draft'] if draft else ['save']),
+    # Cancellation carries no save requirement. Quoted instructions must not draft.
+    fields = dict(actions=['draft']) if draft else dict(stop=True)
+    if note.startswith(('The slide', 'She said')):
+        fields = dict(stop=False)
+    return dict(case(note, **fields),
                 contacts=['Alice Brown'], selected=1,
                 **({'draft': 1} if draft else {'pending': 1}))
 
