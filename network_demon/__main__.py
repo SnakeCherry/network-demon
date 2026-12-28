@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch
+from . import store, previews, images, watch, lookup
 from .intent import infer
 from .voice import transcribe
 
@@ -78,11 +78,21 @@ def main():
     watcher.add_argument("--once", action="store_true")
     for action in ("dismiss-reminder", "cancel-reminder"):
         commands.add_parser(action).add_argument("id", type=int)
+    for cmd, help_text in (("person", "Show a person's history by name or ID"),
+                           ("who", "Find people by work, help or interests")):
+        query = commands.add_parser(cmd, help=help_text)
+        query.add_argument("terms", nargs="+")
+        query.add_argument("--json", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd in ("person", "who"):
+            fetch = lookup.people if cmd == "person" else lookup.find
+            results = fetch(db, " ".join(args.terms))
+            print(json.dumps(results, indent=2) if args.json else lookup.render(results))
+            return
         if cmd == "watch":
             watch.run(db, args.days, args.once)
             return
