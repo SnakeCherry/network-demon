@@ -153,3 +153,33 @@ def brief(db, key):
             draft += f" Thanks for offering to introduce me to {points['introduction']['value']['name']}."
         result["preview"] = draft
     return result
+
+
+def reconnect(db, days, today=None):
+    """Use accepted encounter dates as a proxy for last contact."""
+    if days < 0:
+        raise ValueError("Days must be non-negative")
+    today = today or date.today()
+    rows = db.execute("""SELECT contacts.id, contacts.name, date(max(created),'localtime') AS latest
+                         FROM contacts JOIN notes ON notes.contact=contacts.id
+                         JOIN reviews ON reviews.note=notes.id
+                         WHERE reviews.state='accepted' AND NOT blocked
+                         GROUP BY contacts.id ORDER BY latest, contacts.id""")
+    for row in rows:
+        age = (today - date.fromisoformat(row["latest"])).days
+        if age >= days:
+            topics = brief(db, row["id"])["topics"]
+            yield dict(row, days=age, topics=topics)
+
+
+def introductions(db):
+    """Surface offered introductions. A name alone never establishes identity."""
+    for row in db.execute("""SELECT contacts.id,contacts.name,notes.id AS source, reviews.data
+                             FROM notes JOIN contacts ON contacts.id=notes.contact
+                             JOIN reviews ON reviews.note=notes.id
+                             WHERE reviews.state='accepted' AND NOT blocked
+                             ORDER BY notes.id DESC"""):
+        offer = json.loads(row["data"]).get("introduction")
+        if offer:
+            yield dict(via=row["name"], contact=row["id"], note=row["source"],
+                       offer=offer, candidates=matches(db, offer["name"]))
