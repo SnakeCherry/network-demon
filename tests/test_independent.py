@@ -14,12 +14,12 @@ class EvaluationTests(unittest.TestCase):
         raw.update(changes)
         return evaluate(db, case, lambda *_: raw)[0]
 
-    def test_rejection_penalizes_all_fields_and_retained_draft(self):
+    def test_rejection_penalizes_all_fields_and_pauses_draft(self):
         stats = self.score(CASES[3], name="Invented")
         self.assertEqual(stats["correct"], 0)
         self.assertEqual(stats["fields"], 3)
         self.assertEqual(stats["rejected"], 1)
-        self.assertEqual(stats["unintended_drafts"], 1)
+        self.assertEqual(stats["unintended_drafts"], 0)
 
     def test_duplicate_proposal_cannot_queue(self):
         stats = self.score(CASES[1], name="Orla")

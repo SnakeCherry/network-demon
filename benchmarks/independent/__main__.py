@@ -29,6 +29,7 @@ def evaluate(db, case, predict):
                    (name, key == case.get("blocked")))
     if "pending" in case:
         old = store.capture(db, "Earlier request", case["pending"])
+        db.execute("INSERT INTO reviews(note,data,state) VALUES (?, '{}', 'accepted')", (old,))
         db.execute("INSERT INTO tasks(note,kind) VALUES (?, 'draft')", (old,))
     note = case["note"]
     key = store.capture(db, note, case.get("selected"))

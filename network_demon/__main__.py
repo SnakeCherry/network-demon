@@ -13,6 +13,7 @@ from .intent import infer
 from .voice import transcribe
 
 VIEWS = {
+    "holds": "SELECT outreach_holds.*,body FROM outreach_holds JOIN notes ON notes.id=outreach_holds.note",
     "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id
                 WHERE reviews.state='pending' ORDER BY notes.id""",
     "contacts": "SELECT * FROM contacts",
@@ -36,6 +37,9 @@ def main():
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "accept", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)
+    dismiss = commands.add_parser("dismiss-hold", help="Discard an offline or rejected note after checking for opt-outs")
+    dismiss.add_argument("id", type=int)
+    dismiss.add_argument("--confirm-no-opt-out", action="store_true", required=True)
     commands.add_parser("due")
     commands.add_parser("introductions")
     commands.add_parser("reconnect").add_argument("--days", type=int, default=90)
@@ -59,6 +63,8 @@ def main():
         elif cmd in ("profile", "brief"):
             view = store.profile if cmd == "profile" else store.brief
             print(json.dumps(view(db, args.id), indent=2, ensure_ascii=False))
+        elif cmd == "dismiss-hold":
+            store.dismiss_hold(db, args.id)
         elif cmd == "done":
             store.finish(db, args.id)
         elif cmd in ("due", "introductions", "reconnect"):

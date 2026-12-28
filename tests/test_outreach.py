@@ -44,3 +44,62 @@ class DraftIntent(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.decide(db, key, True)
         self.assertFalse(db.execute("SELECT * FROM tasks").fetchall())
+
+
+class CaptureHolds(unittest.TestCase):
+    def setUp(self):
+        self.db = store.connect(":memory:")
+        self.addCleanup(self.db.close)
+        for name in ("Sumi", "Hugo"):
+            self.request(f"Draft for {name}", name=name, actions=["draft"])
+
+    def request(self, text, selected=None, **raw):
+        key = store.capture(self.db, text, selected)
+        store.propose(self.db, key, lambda *_: proposal(**raw))
+        return store.decide(self.db, key, True)
+
+    def states(self):
+        return [r[0] for r in self.db.execute("SELECT state FROM tasks ORDER BY id")]
+
+    def test_offline_and_failed_inference(self):
+        key = store.capture(self.db, "Leave this one out of the campaign.", 1)
+        self.assertEqual(self.states(), ["paused", "pending"])
+        for error in (OSError("offline"), ValueError("bad output")):
+            def fail(*_):
+                raise error
+            with self.assertRaises(type(error)):
+                store.propose(self.db, key, fail)
+            self.assertEqual(self.states(), ["paused", "pending"])
+        self.assertNotIn("preview", store.brief(self.db, 1))
+        self.assertEqual([r["id"] for r in store.reconnect(self.db, 0)], [2])
+        self.request("Draft again", 1, actions=["draft"])
+        self.assertNotIn("pending", self.states()[2:])
+
+    def test_unclear_target_and_overlapping_holds(self):
+        first = store.capture(self.db, "Drop the planned invitation for them.")
+        second = store.capture(self.db, "Possibly pause this.", 2)
+        self.assertEqual(self.states(), ["paused", "paused"])
+        store.propose(self.db, first, lambda *_: proposal(clarify=True))
+        with self.assertRaises(ValueError):
+            store.decide(self.db, first, True)
+        store.decide(self.db, first, False)
+        self.assertEqual(self.states(), ["paused", "paused"])
+        store.dismiss_hold(self.db, first)
+        self.assertEqual(self.states(), ["pending", "paused"])
+        store.dismiss_hold(self.db, second)
+        self.assertEqual(self.states(), ["pending", "pending"])
+
+    def test_stop_cancels_even_when_paused(self):
+        self.request("Never email me again", 1, actions=[])
+        self.assertEqual(self.states(), ["cancelled", "pending"])
+        with self.assertRaises(ValueError):
+            store.dismiss_hold(self.db, 3)
+        self.assertTrue(store.contact(self.db, 1)["blocked"])
+
+    def test_routine_acceptance_releases_only_its_own_hold(self):
+        self.request("Sumi likes cafes", 1, name="Sumi", interest="cafes")
+        self.assertEqual(self.states(), ["pending", "pending"])
+        key = store.capture(self.db, "Sumi may have moved.", 1)
+        store.propose(self.db, key, lambda *_: proposal(name="Sumi"))
+        with self.assertRaises(ValueError):
+            store.dismiss_hold(self.db, key)

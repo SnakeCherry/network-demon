@@ -39,8 +39,10 @@ def evidence(note, data):
 
 
 def interpret(note, raw, selected=None, captured=None):
-    data = validate(note, raw, selected)
     text = note.replace("’", "'")
+    if isinstance(raw, dict) and raw.get("stop") is False and CANCEL.search(text):
+        raw = dict(raw, stop=True)
+    data = validate(note, raw, selected)
     reasons = []
     corrected = re.match(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry),? ([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]", note)
     if corrected and data["name"] == corrected[1]:
@@ -70,7 +72,6 @@ def interpret(note, raw, selected=None, captured=None):
     intro = re.search(r"(?i:offered to introduce me to) ([A-Z][\w-]*(?: [A-Z][\w-]*)?)", note)
     if intro:
         data["introduction"] = dict(name=intro[1], evidence=intro[0])
-    data["stop"] |= bool(CANCEL.search(text))
     if RESEARCH.search(text) and not NO_RESEARCH.search(text):
         actions = [a for a in actions if a != "search"]
         if "research" not in actions:
