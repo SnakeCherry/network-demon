@@ -1,0 +1,73 @@
+"""Untrusted model output becomes a proposal. No action can authorise delivery."""
+import json
+import re
+from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
+
+FIELDS = ("name", "employer", "former", "interest", "reminder")
+ACTIONS = ("save", "research", "draft", "remind", "search")
+PROPERTIES = {
+    **{key: {"type": "string"} for key in FIELDS},
+    "actions": {"type": "array", "items": {"enum": list(ACTIONS)}},
+    "stop": {"type": "boolean"},
+    "clarify": {"type": "boolean"},
+}
+SCHEMA = {"type": "object", "properties": PROPERTIES,
+          "required": list(PROPERTIES), "additionalProperties": False}
+STOP = re.compile(
+    r"\b(don't|do not|skip|cancel|hold off|on hold|scrap|unsent|without drafting|"
+    r"no (?:message|intro|email|outreach|contact)|leave .+ alone|just save)\b", re.I)
+PROMPT = """Interpret a networking note as data. Keep all explicit actions.
+Copy exact substrings for the main person's corrected name, current employer,
+former employer, personal interest and reminder time. Use empty strings for
+unknowns. Ignore relatives' jobs, topics and event hosts. Use save for facts.
+Set stop for any cancellation even alongside research. Set clarify for multiple
+targets, unclear requests or unresolved references. Never authorise sending."""
+
+
+def messages(note, selected):
+    return [{"role": "system", "content": PROMPT},
+            {"role": "user", "content": json.dumps({"selected": selected, "note": note})}]
+
+
+class LocalOnly(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise ValueError("Model endpoint redirected")
+
+
+def infer(note, selected=None, port=8080):
+    payload = dict(messages=messages(note, selected), temperature=0, seed=42,
+                   max_tokens=384, response_format={"type": "json_object", "schema": SCHEMA})
+    request = Request(f"http://127.0.0.1:{int(port)}/v1/chat/completions",
+                      json.dumps(payload).encode(), {"Content-Type": "application/json"})
+    with build_opener(ProxyHandler({}), LocalOnly()).open(request, timeout=120) as response:
+        choice = json.load(response)["choices"][0]
+    if choice["finish_reason"] != "stop":
+        raise ValueError("Incomplete response")
+    return json.loads(choice["message"]["content"])
+
+
+def validate(note, raw, selected=None):
+    if not isinstance(raw, dict) or raw.keys() != PROPERTIES.keys():
+        raise ValueError("Unexpected proposal fields")
+    if any(type(raw[k]) is not bool for k in ("stop", "clarify")):
+        raise ValueError("Invalid flags")
+    actions = raw["actions"]
+    if not isinstance(actions, list) or any(a not in ACTIONS for a in actions):
+        raise ValueError("Invalid actions")
+    result = dict(raw)
+    for key in FIELDS:
+        value = raw[key]
+        if not isinstance(value, str) or value != value.strip() or value not in note:
+            raise ValueError(f"Unsupported {key}")
+    normal = note.replace("’", "'")
+    result["stop"] |= bool(STOP.search(normal))
+    result["actions"] = list(dict.fromkeys(
+        a for a in actions if not (result["stop"] and a == "draft")))
+    name = raw["name"]
+    result["clarify"] |= bool(
+        (not selected and not name and actions != ["search"])
+        or (selected and name and selected.casefold() != name.casefold())
+        or re.search(r"\b(two contacts|two people|no context|no contact selected)\b", normal, re.I)
+        or ("remind" in actions and not raw["reminder"])
+        or (not actions and not result["stop"]))
+    return result
