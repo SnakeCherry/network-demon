@@ -71,13 +71,15 @@ action requests or cancellations, reject and recapture with --contact ID.
 Save-only notes still permit distinct people with the same name.
 
 The review shows zero-based, end-exclusive character offsets into the note
-and quotes for future jobs and introduction offers. Verify attribution.
+and quotes for future jobs and introduction offers. Verify attribution. In particular, check whose job or interest is mentioned
+and whether a planned move or introduction is confirmed.
 Briefs show the most recent mention per field and a local draft preview.
 Reconnect uses the latest accepted note as a proxy for the last conversation.
 Introduction candidates are exact name matches only. No contacts are merged.
-Reminder dates use the local capture day. Supported phrases are tomorrow and
-next weekday (the next occurrence, including seven days ahead on the same
-weekday). Check the proposed ISO date. Other dates require clarification.
+Reminder dates use the local capture day. Supported phrases include today, tomorrow, the day after tomorrow, next
+weekday (seven days ahead on the same weekday) and a number of days or
+weeks from capture. Multiple requests or alternatives need clarification.
+Check the proposed ISO date. Times of day are not scheduled.
 An accepted stop blocks drafts for that contact indefinitely.
 DESIGN.md describes the broader plan.
 
@@ -194,7 +196,9 @@ Each note starts with a fresh in-memory ledger on local 31 December 2026.
 Only the transcript and selected name reach the model. Field accuracy counts
 annotated checks, including empty facts, unordered action lists, and exact
 source slices for populated text. Moves and introductions require a supporting
-quote. Rejected outputs lose all checks. A server outage aborts the run.
+quote. Rejected outputs lose all checks. Explicit provider refusals, malformed responses and validation failures are
+reported separately. A server outage aborts the run. Reports include the Git
+revision and a digest of the input split. Run from a clean checkout.
 Whole-note success also requires the expected draft queue and no unexpected
 draft proposal or unexpected review block. Unannotated facts can still be wrong.
 
