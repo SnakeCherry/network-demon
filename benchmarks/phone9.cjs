@@ -70,6 +70,24 @@ mobile.export(db,"${dir}/people.json")`)
     const first=receive(), replay=receive()
     assert.deepEqual(first,{queued:3,repeated:0})
     assert.deepEqual(replay,{queued:0,repeated:3})
+    python('-c',`from benchmarks.dialogue13 import setup,store
+from network_demon import mobile
+db=store.connect(':memory:')
+setup(db)
+mobile.export(db,"${dir}/dialogue.json")`)
+    page.once('dialog',dialog=>dialog.accept())
+    await page.setInputFiles('#load',dir+'/dialogue.json')
+    await page.locator('#query').waitFor()
+    const {turns}=JSON.parse(fs.readFileSync('benchmarks/dialogue13.json'))
+    const start=Date.now()
+    for(const [q,ids,detail] of turns){
+      await ask(q)
+      const frame=page.locator('#chat article').first()
+      const texts=await frame.locator('button.result').allInnerTexts()
+      assert.deepEqual(texts.map(t=>Number(t.match(/#(\d+)/)[1])),ids,q)
+      assert.ok(texts.join(' ').includes(detail),q)
+    }
+    console.log(JSON.stringify({offlineTurns:turns.length,elapsedWithAutomationMs:Date.now()-start}))
     assert.deepEqual(errors,[])
     console.log(JSON.stringify({offlineReload:true,followUp:true,first,replay,errors}))
   } finally {await browser.close()}

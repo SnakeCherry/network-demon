@@ -14,6 +14,7 @@ const fields = [
   [/^(?:tell me about|who is|what do i know about) (.+)$/, []]
 ]
 const topics = [
+  [/^who (?:attended|went to|studied at) (.+)$/, ['education']],
   [/^(?:who do i know (?:who )?|do i know anyone (?:who )?|who )?(?:(?:works?|worked) (?:at|for)|at) (.+)$/, jobs],
   [/^who (?:can|could|might) help(?: me)? with (.+)$/, help],
   [/^who (?:likes|enjoys|is interested in) (.+)$/, ['likes']],
@@ -83,4 +84,46 @@ export function answer(people, question, previous=null) {
   const rows = exact.length ? exact : people.filter(p=>normalize(p.name).includes(q) ||
     p.entries.some(e=>normalize(e.value).includes(q)))
   return rows.length ? {rows,subject:rows.length===1 ? rows[0].id : null} : empty()
+}
+
+const ordinals='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ')
+const ordinal=/^(?:(tell me about|what about|what does|what can|where does|where did|who is|how do i know) )?(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d+(?:st|nd|rd|th))(?: person| one| result)?( like| enjoy| study| work| speciali[sz]e in| help me with)?$/
+
+export class Session {
+  constructor(){this.clear()}
+  clear(){this.ids=[];this.focus=null;this.source=null}
+  answer(people,question){
+    if(this.source!==people)this.clear()
+    this.source=people
+    let q=normalize(question).replace(/^and /,'')
+    let pool=people
+    let preserve=/\b(he|she|him|her|they|them|their|his)\b/.test(q)||/^(interests|likes|work|expertise)$/.test(q)
+    const fail=message=>{this.clear();return {message,rows:[],subject:null}}
+    const subset=q.match(/^(?:which|who) (?:of |among )?(?:those|these|them)(?: people)? (.+)$/)
+    const position=q.match(ordinal)
+    if(subset){
+      if(!this.ids.length)return fail('Ask for a list of people first.')
+      const byId=new Map(people.map(p=>[p.id,p]))
+      pool=this.ids.map(id=>byId.get(id)).filter(Boolean)
+      let predicate=subset[1].replace(/^(went to|attend|attended) /,'studied at ')
+        .replace(/^like /,'likes ').replace(/^enjoy /,'enjoys ').replace(/^speciali[sz]e in /,'specialises in ')
+      if(!/^(studied at|works? (at|for)|worked (at|for)|likes|enjoys|speciali[sz]es in|can help( me)? with) .+/.test(predicate))
+        return fail('Filter by education, employer, interests or expertise.')
+      q='who '+predicate
+      preserve=false
+    }else if(position){
+      const token=position[2]
+      const n=token==='last'?this.ids.length:ordinals.includes(token)?ordinals.indexOf(token)+1:parseInt(token,10)
+      if(n<1||n>this.ids.length)return fail('Choose a position in the last displayed list.')
+      const prefix=(!position[1]||position[1]==='what about')?'tell me about':position[1]
+      q=prefix+' #'+this.ids[n-1]+(position[3]||'')
+      preserve=true
+    }
+    const result=answer(pool,q,this.focus)
+    if(!result.rows.length){this.clear();return result}
+    if(!preserve||!this.ids.includes(result.subject))this.ids=result.rows.map(p=>p.id)
+    this.focus=result.subject
+    if(subset && result.rows.length===1)this.focus=result.subject=result.rows[0].id
+    return result
+  }
 }

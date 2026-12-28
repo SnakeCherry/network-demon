@@ -39,7 +39,7 @@ def cite(entry, period=None):
     return f"{entry['value']}{span} · {lookup.citation(entry)}"
 
 
-def timeline(profiles, first, second=None, *, kinds, ordered=False, point=None, destination=None):
+def timeline(profiles, first, second=None, *, kinds, ordered=False, point=None, destination=None, shown=None):
     by_org = defaultdict(lambda:defaultdict(list))
     for key, person in profiles.items():
         for entry in lookup.evidence(person):
@@ -73,6 +73,8 @@ def timeline(profiles, first, second=None, *, kinds, ordered=False, point=None, 
             options = [('definite',cite(left[0])+' + '+cite(right[b][key][0]))]
         hit = next((detail for state,detail in options if state in ('definite','overlap')),None)
         if hit:
+            if shown is not None:
+                shown.append(key)
             lines.append(f"{profiles[key]['name']} (#{key}) · {hit}")
         else:
             states = {state for state,_ in options}
@@ -120,7 +122,7 @@ def activity(profiles, preposition, topic, today=None):
     return '\n'.join(lines)
 
 
-def answer(db,text):
+def answer(db,text,shown=None):
     for pattern in (BOTH, ORDER, WHEN, STRONG):
         match = pattern.fullmatch(text)
         if not match:
@@ -129,7 +131,7 @@ def answer(db,text):
         if pattern is STRONG:
             return activity(profiles,*match.groups())
         if pattern is WHEN:
-            return timeline(profiles,match[2],point=match[3],
+            return timeline(profiles,match[2],point=match[3],shown=shown,
                             kinds=JOBS if match[1].lower().startswith('worked') else SCHOOL)
         first,second = [v for v in match.groups() if v]
         destination = None
@@ -139,5 +141,5 @@ def answer(db,text):
                 destination = JOBS
             elif 'attended' in verb or 'studied at' in verb:
                 destination = SCHOOL
-        return timeline(profiles,first,second,destination=destination,kinds=SCHOOL if pattern is BOTH else SCHOOL|JOBS,
+        return timeline(profiles,first,second,destination=destination,shown=shown,kinds=SCHOOL if pattern is BOTH else SCHOOL|JOBS,
                         ordered=pattern is ORDER)
