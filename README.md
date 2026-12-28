@@ -1,5 +1,7 @@
 # Network-Demon
 
+See [Batch 8 setup, review and benchmark results](BATCH8.md) for optional Telegram intake, image matching and contact enrichment. Automatic delivery remains disabled.
+
 A local CLI for reviewing networking notes. Python 3.11+ and SQLite are sufficient
 for capture and search. Interpretation uses a local llama.cpp server.
 

@@ -1,5 +1,7 @@
 # Network-Demon Batch 4 evaluation
 
+See [Batch 8 setup, review and benchmark results](BATCH8.md) for optional Telegram intake, image matching and contact enrichment. Automatic delivery remains disabled.
+
 **Keep delivery disabled.** The local review workflow caught ambiguities that a
 field score alone would miss. No one should treat a saved profile, a local
 draft or a simulation result as permission to send a message.

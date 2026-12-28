@@ -70,7 +70,7 @@ def compare(left, right):
 
 def assess(route):
     for i, group in enumerate(route['evidence'][:-1]):
-        if group[0]['kind'] in ('former', 'employer', 'education'):
+        if group[0]['kind'] in ('former', 'employer', 'affiliation', 'education'):
             next_group = route['evidence'][i+1]
             if group[0]['target'] == next_group[0]['target']:
                 yield compare(group, next_group)

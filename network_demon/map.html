@@ -56,7 +56,7 @@ function inspect(n){
    const other=byId.get(e.source===n.id?e.target:e.source),box=add(panel,'article','');
    add(box,'button',title(other)).onclick=()=>focusNode(other);
    add(box,'p',byId.get(e.source).label+' · '+e.kind+(e.corrected?' · corrected':''));
-   add(box,'small',e.date+' · Note '+e.note);add(box,'p','“'+e.quote+'”')
+   add(box,'small',e.date+(e.claim?' · Claim '+e.claim+' · '+e.citation:' · Note '+e.note));add(box,'p','“'+e.quote+'”')
   }
  }
  draw()

@@ -24,10 +24,12 @@ def build(db):
             kind, label = item['kind'], item['value']
             ref = dict(source=key, kind=kind, note=item['note'], date=item['created'][:10],
                        quote=item['quote'], corrected=item.get('corrected', False))
+            if item.get('claim'):
+                ref.update(claim=item['claim'], citation=item['citation'])
             if item.get('periods'):
                 ref['periods'] = item['periods']
-            if kind in ('employer', 'former', 'education', 'met', 'likes', 'specialism'):
-                category = 'company' if kind in ('employer', 'former') else kind
+            if kind in ('employer', 'former', 'affiliation', 'education', 'met', 'likes', 'specialism'):
+                category = 'company' if kind in ('employer', 'former', 'affiliation') else kind
                 target = category + ':' + normal(label)
                 nodes.setdefault(target, dict(label=label, kind=category))
             elif kind in ('connection', 'introduction'):
@@ -127,7 +129,7 @@ def explain(graph, first, second=None, depth=None, order='count'):
             for e in group:
                 flag = ' · corrected' if e['corrected'] else ''
                 lines.append(f"  {label(e['source'])} · {lookup.LABELS[e['kind']]} · "
-                             f"{e['date']} · note {e['note']}{flag} · “{e['quote']}”")
+                             f"{e['date']} · {lookup.citation(e)}{flag} · “{e['quote']}”")
     if not lines:
         lines.append('No supported path found within this depth.')
     if any(e['source'] in (start, end) for e in graph['unresolved']):
@@ -154,7 +156,7 @@ def rank(graph, routes, mode='count'):
         raise ValueError("Choose count or rarity")
     people = defaultdict(set)
     for edge in graph['edges']:
-        if edge['kind'] in ('employer', 'former', 'education', 'met'):
+        if edge['kind'] in ('employer', 'former', 'affiliation', 'education', 'met'):
             people[edge['target']].add(edge['source'])
     supports = defaultdict(set)
     for route in routes:
@@ -236,5 +238,5 @@ def introduction_report(data, target):
         names = [f"{item['name']} (#{key})"] + [data['nodes'][e['target']]['label'] for e in route]
         lines.append(' → '.join(names) + f" · oldest evidence {item['oldest_days']} days ago")
         for edge in route:
-            lines.append(f"  {lookup.LABELS[edge['kind']]} · {edge['date']} · note {edge['note']} · {edge['quote']}")
+            lines.append(f"  {lookup.LABELS[edge['kind']]} · {edge['date']} · {lookup.citation(edge)} · {edge['quote']}")
     return '\n'.join(lines)
