@@ -1,0 +1,71 @@
+// Run from repository root with playwright-core installed under runs/mobile-test.
+const {chromium}=require('../runs/mobile-test/node_modules/playwright-core')
+const {execFileSync}=require('node:child_process')
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const http=require('node:http')
+const dir=fs.mkdtempSync('runs/phone9-')
+const python=(...args)=>execFileSync('python3',args,{encoding:'utf8'})
+const types={html:'text/html',js:'application/javascript',mjs:'application/javascript',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
+const server=http.createServer((req,res)=>{
+  const name=req.url==='/'?'index.html':req.url.slice(1)
+  if(!/^[a-z0-9.]+$/.test(name)||!fs.existsSync('mobile/'+name)) return res.writeHead(404).end()
+  res.setHeader('Content-Type',types[name.split('.').pop()])
+  res.end(fs.readFileSync('mobile/'+name))
+})
+async function run(){
+  python('-c',`from benchmarks.batch8_baseline import setup,store
+from network_demon import mobile
+db=store.connect(':memory:')
+setup(db)
+mobile.export(db,"${dir}/people.json")`)
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+    args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
+  try {
+    const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+    const page=await ctx.newPage()
+    page.setDefaultTimeout(6000)
+    const errors=[]
+    page.on('pageerror',err=>errors.push(err.message))
+    await page.goto('http://127.0.0.1:'+server.address().port+'/')
+    await page.getByText('Offline ready').waitFor()
+    await ctx.setOffline(true)
+    await page.reload()
+    await page.click('#welcome button')
+    await page.setInputFiles('#load',dir+'/people.json')
+    await page.getByText('Jo Hall · #3',{exact:false}).first().waitFor()
+    async function ask(q){
+      await page.fill('#query',q)
+      await page.click('#search button')
+    }
+    await ask('Tell me about Jo Hall')
+    await ask('Where do they work?')
+    assert.match(await page.locator('#chat article').first().innerText(),/Elm/)
+    await page.click('[data-page=capture]')
+    await page.fill('textarea','Jo Hall likes chess.')
+    await page.click('#note button')
+    await page.setInputFiles('#image','mobile/icon.png')
+    await page.waitForFunction(()=>document.querySelector('#count').textContent==='2')
+    await page.click('#mic')
+    await page.getByText(/Stop & save/).waitFor()
+    await page.waitForTimeout(800)
+    await page.click('#mic')
+    await page.waitForFunction(()=>document.querySelector('#count').textContent==='3')
+    await page.reload()
+    await page.click('nav [data-page=files]')
+    await page.getByText('Jo Hall likes chess.').waitFor()
+    assert.equal(await page.locator('#items article').count(),3)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+    const download=page.waitForEvent('download')
+    await page.click('#send')
+    await (await download).saveAs(dir+'/batch.json')
+    const receive=()=>JSON.parse(python('-m','network_demon','--db',dir+'/notes.db','mobile-import',dir+'/batch.json'))
+    const first=receive(), replay=receive()
+    assert.deepEqual(first,{queued:3,repeated:0})
+    assert.deepEqual(replay,{queued:0,repeated:3})
+    assert.deepEqual(errors,[])
+    console.log(JSON.stringify({offlineReload:true,followUp:true,first,replay,errors}))
+  } finally {await browser.close()}
+}
+run().finally(()=>server.close())
