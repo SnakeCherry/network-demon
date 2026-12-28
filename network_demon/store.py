@@ -27,6 +27,8 @@ def connect(path, *, uri=False):
         CREATE TABLE IF NOT EXISTS tasks(
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT,
             state TEXT DEFAULT 'pending', UNIQUE(note, kind));
+        CREATE TABLE IF NOT EXISTS notices(
+            kind TEXT, item INTEGER, day TEXT, PRIMARY KEY(kind,item,day));
         CREATE TABLE IF NOT EXISTS images(
             id INTEGER PRIMARY KEY, data TEXT NOT NULL, contact INTEGER REFERENCES contacts,
             state TEXT NOT NULL DEFAULT 'pending');

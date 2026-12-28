@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images
+from . import store, previews, images, watch
 from .intent import infer
 from .voice import transcribe
 
@@ -73,11 +73,22 @@ def main():
     attach.add_argument("--contact", type=int, required=True)
     attach.add_argument("--name", required=True)
     commands.add_parser("reject-image").add_argument("id", type=int)
+    watcher = commands.add_parser("watch")
+    watcher.add_argument("--days", type=int, default=90)
+    watcher.add_argument("--once", action="store_true")
+    for action in ("dismiss-reminder", "cancel-reminder"):
+        commands.add_parser(action).add_argument("id", type=int)
     args = parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "watch":
+            watch.run(db, args.days, args.once)
+            return
+        if cmd in ("dismiss-reminder", "cancel-reminder"):
+            watch.retire(db, args.id, "dismissed" if cmd == "dismiss-reminder" else "cancelled")
+            return
         if cmd == "image":
             print(json.dumps(images.stage(db, args.path)))
             return

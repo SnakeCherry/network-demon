@@ -323,3 +323,15 @@ and exact name on a separate image line. Otherwise use `reject-image 1`.
 Use `images` to revisit records. The ledger retains OCR, path and digest even
 after rejection. Keep originals locally. Attachments add profile evidence only.
 Handle any opt-out separately before further outreach.
+
+## Local reminder watcher
+
+Run `python3 -m network_demon watch --days 90 &` in a private terminal.
+Leave the shell open. Stop with `kill $!` if still the latest background job.
+For a scheduler use `watch --once`. Output is local JSON and can contain
+private notes. No system service is installed. The watcher checks every
+minute, including overdue reminders after wake. It reports each eligible
+reminder and each inactive contact with approved topics once per local day
+across normal restarts. Held and blocked contacts stay hidden from the watcher.
+Use `dismiss-reminder 1` to retire a notice or `cancel-reminder 1` to withdraw
+a plan by task ID. Both permanently remove it from due work.
