@@ -39,7 +39,7 @@ function links(people, a, b) {
   return evidence
 }
 
-export function answer(people, question, previous=null) {
+export function answer(people, question, previous=null, original=question) {
   const empty = (message='No matching evidence in this copy.') => ({message, rows:[], subject:null})
   const resolve = name => {
     if (/^(he|she|they|him|her|them)$/.test(name)) return people.filter(p=>p.id===previous)
@@ -62,10 +62,33 @@ export function answer(people, question, previous=null) {
   for (const [pattern,kinds] of topics) {
     const match = q.match(pattern)
     if (!match) continue
-    const rows = people.filter(p=>!(p.restricted && kinds===help)).map(p=>({...p,
-      entries:p.entries.filter(e=>kinds.includes(e.kind) && (kinds===jobs ? same(e.value,match[1]) :
-        normalize(e.value).includes(match[1])))})).filter(p=>p.entries.length)
-    return rows.length ? {rows, subject:null} : empty()
+    const topic=match[1]
+    const expertise=kinds===help || kinds.includes('specialism')
+    const topicTokens=s=>normalize(s).match(/[\p{L}\p{N}_+#]+/gu)||[]
+    if(expertise && /\b(not|without|except|excluding|never)\b/.test(topic))
+      return empty('Please ask for one positive area of expertise.')
+    const candidates=people.filter(p=>!(p.restricted && kinds===help))
+    const collect=test=>candidates.map(p=>({...p,entries:p.entries.filter(e=>kinds.includes(e.kind)&&test(e,p))}))
+      .filter(p=>p.entries.length)
+    const words=topicTokens(topic)
+    let rows=collect(e=>kinds===jobs ? same(e.value,topic) :
+      words.length && words.every(word=>topicTokens(e.value).includes(word)))
+    if(rows.length)return {rows,subject:null,method:'Local field match'}
+    if(!expertise)return empty()
+    const eligible=(e,p)=>!p.restricted && ['offer','specialism','work','role'].includes(e.kind)
+    if(/\b[A-Z]{2,5}[?.!]*$/.test(original.trim()) && /^[a-z]{2,5}$/.test(topic)){
+      rows=collect((e,p)=>eligible(e,p)&&topicTokens(e.value).map(w=>w[0]).join('')===topic)
+      const meanings=new Set(rows.flatMap(p=>p.entries.map(e=>normalize(e.value))))
+      if(meanings.size>1)return empty('More than one expansion. Spell out the topic.')
+      if(rows.length)return {rows,subject:null,method:'Unique initials'}
+    }
+    rows=collect((e,p)=>eligible(e,p)&&Object.hasOwn(e.related||{},topic)&&Number.isFinite(e.related[topic]))
+    if(rows.length){
+      const best=p=>Math.max(...p.entries.map(e=>e.related[topic]))
+      rows.sort((a,b)=>best(b)-best(a))
+      return {rows,subject:null,method:'Related wording · MiniLM prepared on Mac',message:'Possible match. Check the recorded wording.'}
+    }
+    return empty('No matching evidence in this copy. Try another term or check related expertise on your Mac.')
   }
   const follow = q.match(/^(?:(?:his|her|their) )?(interests|work|expertise|likes)$/)
   const patterns = follow ? [[/^.*$/, {interests:['likes'], likes:['likes'], work:jobs, expertise:skills}[follow[1]]]] : fields
@@ -119,7 +142,7 @@ export class Session {
       q=prefix+' #'+this.ids[n-1]+(position[3]||'')
       preserve=true
     }
-    const result=answer(pool,q,this.focus)
+    const result=answer(pool,q,this.focus,question)
     if(!result.rows.length){this.clear();return result}
     if(!preserve||!this.ids.includes(result.subject))this.ids=result.rows.map(p=>p.id)
     this.focus=result.subject
