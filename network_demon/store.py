@@ -9,8 +9,8 @@ from .pipeline import interpret
 from .outreach import direct_request
 
 
-def connect(path):
-    db = sqlite3.connect(path)
+def connect(path, *, uri=False):
+    db = sqlite3.connect(path, uri=uri)
     db.row_factory = sqlite3.Row
     db.create_function("mentions", 2, lambda body, name: bool(
         re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", body, re.I)))
