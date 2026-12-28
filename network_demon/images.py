@@ -24,10 +24,16 @@ def stage(db, path):
         raise ValueError('No text detected')
     name = next((line for line in lines if all(w.isalpha() for w in line.split())
                  and len(line.split()) <= 4), None)
+    # A screenshot can start with a window title and mention several people.
+    known = {row["name"].casefold() for row in db.execute("SELECT name FROM contacts")}
+    names = list(dict.fromkeys(line for line in lines if line.casefold() in known))
+    if names:
+        name = names[0] if len(names) == 1 else None
     details = dict(path=str(path.resolve()), sha256=digest, text=text, suggested_name=name,
                    emails=re.findall(r'[\w.+-]+@[\w.-]+\.\w+', text),
                    phones=re.findall(r'\+?\d[\d ().-]{6,}\d', text))
-    matches = store.candidates(db, name) if name else []
+    matches = sorted({key for candidate in names or ([name] if name else [])
+                      for key in store.candidates(db, candidate)})
     with db:
         key = db.execute('INSERT INTO images(data) VALUES (?)', (json.dumps(details),)).lastrowid
     return dict(details, image=key, candidates=matches, ambiguous=len(matches) != 1)

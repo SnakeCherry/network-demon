@@ -7,13 +7,14 @@ from .intent import FIELDS, validate
 from .outreach import direct_request
 from .reminders import reminder_date, requested_time
 
-REQUEST = r"(?:^|[.!?,]\s*|\b(?:and|but|then|please|could you|can you)\s+)"
+REQUEST = r"(?:^|[.!?,]\s*|\b(?:and|but|then|please(?: also)?|could you|can you)\s+)"
 RESEARCH = re.compile(REQUEST + r"(?:research|investigate|look into|do a deep dive on)\b", re.I)
 SAVE = re.compile(REQUEST + r"(?:save|store|record|log|remember|keep (?:this|a|the) note)\b", re.I)
 CORRECTION = re.compile(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry|correction|I mean),? "
                         r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]")
 NO_RESEARCH = re.compile(
-    r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
+    r"\b(?:don't|do not|skip|cancel|never) (?:also )?(?:the )?(?:research|investigate|look into|deep dive)", re.I)
+WAIT = re.compile(r"(?:^|[,.!?;]\s*|\b(?:actually|but|and)\s+)(?:please\s+)?wait[.!?]*\s*$", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
                     r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer|"
                     r"no (?:more|further)|unsubscribe|opt[- ](?:[^.!?]{1,50} )?out|"
@@ -36,6 +37,7 @@ def evidence(note, data):
 
 def interpret(note, raw, selected=None, captured=None):
     text = note.replace("’", "'")
+    wait = WAIT.search(text)
     when = requested_time(note)
     if isinstance(raw, dict):
         if when and raw.get("reminder") == "":
@@ -45,13 +47,15 @@ def interpret(note, raw, selected=None, captured=None):
                                r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)\b", note)
             if target:
                 raw = dict(raw, name=target[1])
-        if raw.get("stop") is False and CANCEL.search(text):
+        if raw.get("stop") is False and (wait or CANCEL.search(text)):
             raw = dict(raw, stop=True)
         # A selected name echoed by the model is context, never transcript evidence.
         if selected and raw.get("name") == selected and selected not in note:
             raw = dict(raw, name="")
     data = validate(note, raw, selected)
     reasons = []
+    if wait:
+        reasons.append("Should outreach stay paused or is this a permanent opt-out?")
     corrected = CORRECTION.match(note)
     if corrected and data["name"] == corrected[1]:
         data = validate(note, dict(raw, name=corrected[2]), selected)
@@ -80,6 +84,8 @@ def interpret(note, raw, selected=None, captured=None):
     else:
         data["reminder"] = ""
     if not (data["stop"] or data["clarify"] or reasons) and direct_request(note, data["name"], selected):
+        if not facts and not SAVE.search(text):
+            actions = [action for action in actions if action != "save"]
         actions.append("draft")
     if data["clarify"] or (not actions and not data["stop"]):
         reasons.append("Confirm the person and instructions in a corrected note.")
