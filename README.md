@@ -3,6 +3,8 @@
 A local CLI for reviewing networking notes. Python 3.11+ and SQLite are sufficient
 for capture and search. Interpretation uses a local llama.cpp server.
 
+See the [outreach safety review and next steps](FEEDBACK.md) for current results and limits.
+
 ## Try it
 
 Run from the repository root. Use synthetic notes while evaluating a model.
