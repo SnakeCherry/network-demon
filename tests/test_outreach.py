@@ -35,6 +35,13 @@ class DraftIntent(unittest.TestCase):
                 data = interpret(text, proposal(name=name, actions=["draft"]), selected)
                 self.assertIn("draft", data["actions"])
 
+    def test_selected_name_echo_is_not_source_evidence(self):
+        data = interpret("Draft a reply.", proposal(name="Fenn", actions=["draft"]), "Fenn")
+        self.assertNotIn("name", data["evidence"])
+        self.assertIn("draft", data["actions"])
+        with self.assertRaises(ValueError):
+            interpret("Draft a reply.", proposal(name="Mina", actions=["draft"]), "Fenn")
+
     def test_stale_review_cannot_bypass_policy(self):
         db = store.connect(":memory:")
         self.addCleanup(db.close)

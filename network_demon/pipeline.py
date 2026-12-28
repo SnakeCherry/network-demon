@@ -43,8 +43,12 @@ def evidence(note, data):
 
 def interpret(note, raw, selected=None, captured=None):
     text = note.replace("’", "'")
-    if isinstance(raw, dict) and raw.get("stop") is False and CANCEL.search(text):
-        raw = dict(raw, stop=True)
+    if isinstance(raw, dict):
+        if raw.get("stop") is False and CANCEL.search(text):
+            raw = dict(raw, stop=True)
+        # A selected name echoed by the model is context, never transcript evidence.
+        if selected and raw.get("name") == selected and selected not in note:
+            raw = dict(raw, name="")
     data = validate(note, raw, selected)
     reasons = []
     corrected = re.match(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry),? ([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]", note)
