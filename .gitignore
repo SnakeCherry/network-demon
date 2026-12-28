@@ -7,3 +7,9 @@ __pycache__/
 runs/
 .DS_Store
 nd-*.json
+
+# Private contact exports
+*.[vV][cC][fF]
+Connections.csv
+Google-Contacts.csv
+contacts.csv

@@ -4,6 +4,7 @@ import re
 from . import store
 
 LABELS = {
+    'connected_on': 'Connected on LinkedIn',
     'affiliation': 'Reported employer (undated)', 'email': 'Email', 'phone': 'Phone', 'website': 'Website',
     'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
     'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
@@ -17,7 +18,7 @@ QUESTIONS = [
     (r'studied at|attended', ('education',)),
     (r'likes?|loves?|enjoys?|is interested in', ('likes',)),
     (r'speciali[sz]es in|is an expert in', ('specialism',)),
-    (r'(?:works|worked|has worked) (?:at|for)', ('employer', 'former', 'affiliation')),
+    (r'(?:works|worked|has worked) (?:at|for)|at', ('employer', 'former', 'affiliation')),
     (r'(?:can|offered to) introduce me to', ('introduction',)),
 ]
 

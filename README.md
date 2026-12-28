@@ -1,5 +1,7 @@
 # Network-Demon
 
+[Batch 10 · Import LinkedIn, Apple, Google and Samsung contacts](BATCH10.md) includes preview, identity review and graph instructions.
+
 [Progress through Batch 9 and proposed next steps](STATUS.md)
 
 [Batch 9 mobile setup and benchmarks](BATCH9.md) cover offline questions, audio and image capture, and private file transfer.
