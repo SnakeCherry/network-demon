@@ -4,6 +4,7 @@ import re
 from . import store
 
 LABELS = {
+    'connected_on': 'Connected on LinkedIn',
     'affiliation': 'Reported employer (undated)', 'email': 'Email', 'phone': 'Phone', 'website': 'Website',
     'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
     'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',

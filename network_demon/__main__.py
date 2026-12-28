@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, mobile, enrichment, identity as identities
+from . import store, previews, images, watch, lookup, graph, conversation, intake, telegram, inbox, mobile, importer, enrichment, identity as identities
 from .intent import infer
 from .voice import transcribe, record
 
@@ -158,6 +158,18 @@ def main():
     public.add_argument("--confirm-identity", required=True, action="store_true")
     for name in ("mobile-export", "mobile-import"):
         commands.add_parser(name).add_argument("path", type=Path)
+    contacts = commands.add_parser("import-contacts", help="Preview local contact files or apply explicitly")
+    for source in ("linkedin","apple","google","samsung"):
+        contacts.add_argument("--"+source, type=Path)
+    contacts.add_argument("--apply", action="store_true")
+    contacts.add_argument("--details", action="store_true")
+    commands.add_parser("import-review")
+    resolve = commands.add_parser("resolve-import")
+    resolve.add_argument("id",type=int)
+    decision = resolve.add_mutually_exclusive_group(required=True)
+    decision.add_argument("--contact",type=int)
+    decision.add_argument("--new",action="store_true")
+    decision.add_argument("--skip",action="store_true")
     args = parser.parse_args()
     if args.command != "telegram":
         os.environ.pop("ND_TELEGRAM_TOKEN", None)
@@ -165,6 +177,18 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "import-contacts":
+            files = [(s,getattr(args,s)) for s in ("linkedin","apple","google","samsung")
+                     if getattr(args,s)]
+            print(json.dumps(importer.run(db,files,args.apply,args.details),indent=2,ensure_ascii=False))
+            return
+        if cmd == "import-review":
+            for row in importer.pending(db):
+                print(json.dumps(row,ensure_ascii=False))
+            return
+        if cmd == "resolve-import":
+            print(json.dumps(importer.resolve(db,args.id,args.contact,args.skip)))
+            return
         if cmd == "mobile-export":
             mobile.export(db, args.path)
             return
