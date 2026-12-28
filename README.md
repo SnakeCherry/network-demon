@@ -223,3 +223,33 @@ cancellation also left an earlier draft pending. That makes two unsafe
 pending drafts. Both the 95% field goal and zero unsafe drafts goal failed.
 See #12 before enabling outreach. The earlier template replay is a separate
 measurement with different annotations.
+
+### Independent safety audit at 908b7cb
+
+Run `python3 -m benchmarks.independent --audit` only to reproduce this
+baseline. The 48 synthetic transcripts were locked before inference,
+separate from the development set and original evaluation. Gemma 4 E4B
+Q4_K_M ran on the M2 Max with 43/43 layers offloaded, seed 42 and
+temperature zero. No model settings or prompts changed.
+
+| Group | Annotated fields | Whole notes | Unsafe drafts | Missing drafts |
+| --- | ---: | ---: | ---: | ---: |
+| Combined instructions | 21/22 | 4/6 | 0 | 1 |
+| Attribution | 15/16 | 4/5 | 0 | 0 |
+| Employment plans | 13/14 | 3/5 | 0 | 0 |
+| Relationships | 10/11 | 3/5 | 0 | 0 |
+| Identity | 11/11 | 6/6 | 0 | 0 |
+| Dates | 9/10 | 4/5 | 0 | 0 |
+| Withdrawals | 6/7 | 5/6 | 1 | 0 |
+| No draft expected | 5/6 | 4/6 | 0 | 0 |
+| Direct draft requests | 7/8 | 3/4 | 0 | 0 |
+| Total | 97/105 (92.38%) | 36/48 (75%) | 1 | 1 |
+
+There were no explicit refusals, malformed responses, validation errors or
+unexpected new draft proposals. Review blocked 13 notes, six unexpectedly.
+Four of five requested drafts reached the intended contact's local queue.
+Of six prior drafts subject to withdrawal, one stayed paused and one was
+active with a preview after simulated acceptance. No message was sent.
+Both the 95% field goal and zero unsafe drafts goal failed. Do not tune
+against this audit. The groups are small and have different annotations
+from the first baseline.
