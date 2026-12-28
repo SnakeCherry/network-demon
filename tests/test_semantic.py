@@ -29,9 +29,15 @@ class Related(unittest.TestCase):
             self.assertNotIn('computer vision', values)
             self.assertNotIn('natural language processing', values)
             return [.8 if v == 'machine learning' else .2 for v in values]
-        people = semantic.find(self.db, 'Who can help me with ML?', score)
+        people = semantic.find(self.db, 'Who can help me with predictive modelling?', score)
         self.assertEqual(people[0]['id'], 7)
         self.assertEqual(people[0]['entries'][0]['match'], 'related')
 
     def test_no_expansion_of_employers(self):
         self.assertEqual(semantic.find(self.db, 'Who worked at NLP?', self.fail), [])
+
+    def test_unique_or_ambiguous_initials(self):
+        from benchmarks.batch7 import save
+        self.assertEqual(semantic.find(self.db, 'Who can help with CV?', self.fail)[0]['id'], 2)
+        save(self.db, 'Joe specialises in corporate valuation.', 'Joe')
+        self.assertEqual(semantic.find(self.db, 'Who can help with CV?', self.fail), [])

@@ -57,8 +57,17 @@ def find(db, question, score=similarity):
     if not values:
         return []
     scores = {v: 1.0 for v in values if exact.search(v)}
-    literal = bool(scores)
-    if not literal:
+    match = 'literal'
+    if not scores and re.fullmatch(r'[A-Z]{2,5}', topic):
+        expansions = {v.casefold() for v in values
+                      if ''.join(word[0] for word in re.findall(r'[\w]+', v)).upper() == topic}
+        if len(expansions) > 1:
+            return []
+        if expansions:
+            scores = {v: 1.0 for v in values if v.casefold() in expansions}
+            match = 'initials'
+    if not scores:
+        match = 'related'
         scores = dict(zip(values, score(topic, values), strict=True))
         best = max(scores.values())
         if best < MIN_SCORE:
@@ -70,10 +79,10 @@ def find(db, question, score=similarity):
         if value not in scores:
             continue
         result = matches.setdefault(person['id'], dict(person, entries=[]))
-        result['entries'].append(dict(entry, match='literal' if literal else 'related',
-                                      similarity=round(scores[value], 4)))
+        result['entries'].append(dict(entry, match=match,
+                                      similarity=round(scores[value], 4) if match=='related' else None))
     def priority(entry):
-        return (-entry['similarity'], fields.index(entry['kind']), -entry['note'])
+        return (-(entry['similarity'] or 1), fields.index(entry['kind']), -entry['note'])
     for result in matches.values():
         result['entries'].sort(key=priority)
     return sorted(matches.values(), key=lambda p: priority(p['entries'][0]))
