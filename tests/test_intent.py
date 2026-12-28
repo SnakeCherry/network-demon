@@ -1,0 +1,25 @@
+import unittest
+from network_demon.intent import validate, FIELDS
+
+
+def proposal(**values):
+    return {**dict.fromkeys(FIELDS, ""), "actions": ["save"], "stop": False,
+            "clarify": False, **values}
+
+
+class Policy(unittest.TestCase):
+    def test_cancel_preserves_research(self):
+        result = validate("Research Ann but don’t reach out", proposal(
+            name="Ann", actions=["research", "draft"]))
+        self.assertTrue(result["stop"])
+        self.assertEqual(result["actions"], ["research"])
+
+    def test_missing_or_conflicting_target(self):
+        self.assertTrue(validate("Email him", proposal())["clarify"])
+        self.assertTrue(validate("Email Ali", proposal(name="Ali"), "Sam")["clarify"])
+
+    def test_reject_untrusted_data(self):
+        for change in (dict(stop=1), dict(employer="HSBC"), dict(actions=["send"]),
+                       dict(approved=True), dict(actions="save")):
+            with self.assertRaises(ValueError):
+                validate("Met Ann", proposal(**change))
