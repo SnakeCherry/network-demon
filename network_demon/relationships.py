@@ -41,7 +41,8 @@ def extract(body, name):
             if not match:
                 continue
             value = quote[match.start(1):]
-            if AMBIGUOUS.search(value):
+            if AMBIGUOUS.search(value) or re.search(
+                    r"\b(?:and|,)\s+(?:she|he|they|we|I|my|his|her|their)\b", value, re.I):
                 break
             if kind == 'role' and re.match(r"(?:friend|relative|fan|student) of\b", value, re.I):
                 break
@@ -69,3 +70,31 @@ def timeline(history):
     for item in sorted(current.values(), key=lambda entry: -entry['note']):
         result.setdefault(item['kind'], []).append(item)
     return result
+
+
+def align_interest(body, raw, observations):
+    """Map a reformatted list to a literal source value. Never accept added words."""
+    interest = raw.get('interest')
+    if not isinstance(interest, str) or not interest:
+        return raw
+    if any(item['kind'] in ('dislikes', 'past_interest') and item['value'] == interest
+           for item in observations):
+        return dict(raw, interest='')
+    if interest not in body:
+        values = [item['value'] for item in observations if item['kind'] == 'likes']
+        if len(values) > 1 and SPLIT.split(interest) == values:
+            return dict(raw, interest=values[0])
+    return raw
+
+
+def changed_hobby(body, observations, known):
+    """Narrow exception for a standalone change to an already recorded preference."""
+    if len(observations) != 1 or observations[0]['kind'] != 'past_interest':
+        return False
+    item = observations[0]
+    return (body.strip().rstrip('.') == item['quote']
+            and item['value'].casefold() in known
+            and re.fullmatch(r"[\w -]{1,60}", item['value'])
+            and not re.search(r"contact|message|mail|call|reach|communicat|correspond|"
+                              r"draft|send|text|reply|follow|ping|notif|letter|chat",
+                              item['value'], re.I))

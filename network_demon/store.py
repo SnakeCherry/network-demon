@@ -160,7 +160,11 @@ def propose(db, key, predict):
         raise ValueError("Unknown note")
     name = contact(db, row["contact"])["name"] if row["contact"] else None
     raw = predict(row["body"], name)
-    data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]))
+    known = set()
+    if name and "no longer" in row["body"].casefold():
+        prior = profile(db, row["contact"])["relationship"]
+        known = {entry["value"].casefold() for entry in prior.get("likes", [])}
+    data = interpret(row["body"], raw, name, date.fromisoformat(row["day"]), known_likes=known)
     data["observations"] = relationships.extract(row["body"], name or data["name"])
     if not name and data["name"]:
         data["matches"] = candidates(db, data["name"])

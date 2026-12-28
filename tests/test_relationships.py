@@ -64,3 +64,21 @@ class Relationships(unittest.TestCase):
                      'She offered to review it if free.', '“She likes jazz.”', 'She likes jazz?',
                      'She likes neither tea nor coffee.', 'She likes skiing but not racing.'):
             self.assertFalse(extract(text, 'Ann'), text)
+
+    def test_normalized_list_and_hobby_update(self):
+        person = self.record('Ann loves hiking and jazz.', name='Ann', interest='hiking, jazz')
+        self.record('She no longer likes jazz.', person, interest='jazz')
+        result = store.profile(self.db, person)
+        self.assertFalse(result['blocked'])
+        self.assertEqual(result['relationship']['past_interest'][0]['value'], 'jazz')
+        self.assertEqual([x['value'] for x in result['relationship']['likes']], ['hiking'])
+        with self.assertRaises(ValueError):
+            self.record('She loves tea and coffee.', person, interest='tea, wine')
+
+    def test_opt_out_overrides_interest(self):
+        person = self.record('Lin loves jazz and emails.', name='Lin')
+        for text in ('She no longer likes emails.', 'She no longer likes jazz. Stop messaging her.'):
+            key = store.capture(self.db, text, person)
+            self.assertTrue(store.propose(self.db, key, lambda *_: proposal())['stop'])
+        key = store.capture(self.db, 'She no longer likes jazz.', person)
+        self.assertTrue(store.propose(self.db, key, lambda *_: proposal(stop=True))['stop'])
