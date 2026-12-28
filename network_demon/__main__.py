@@ -8,7 +8,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from . import store
+from . import store, previews
 from .intent import infer
 from .voice import transcribe
 
@@ -57,11 +57,27 @@ def main():
     for cmd in VIEWS:
         commands.add_parser(cmd)
     commands.add_parser("search").add_argument("words", nargs="+")
+    preview = commands.add_parser("preview")
+    preview.add_argument("task", type=int)
+    preview.add_argument("channel", choices=["gmail", "calendar", "linkedin"])
+    preview.add_argument("recipient")
+    for field in ("start", "end", "location"):
+        preview.add_argument("--" + field)
+    decision = commands.add_parser("preview-decision")
+    decision.add_argument("id", type=int)
+    decision.add_argument("decision", choices=["simulate", "uncertain", "reply", "cancel"])
     args = parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with closing(store.connect(args.db)) as db:
         cmd = args.command
+        if cmd == "preview":
+            print(json.dumps(previews.prepare(db, args.task, args.channel, args.recipient,
+                                              sys.stdin.read(), args.start, args.end, args.location)))
+            return
+        if cmd == "preview-decision":
+            print(json.dumps(previews.decide(db, args.id, args.decision)))
+            return
         if cmd == "note":
             body = transcribe(args.audio, args.whisper_model) if args.audio else sys.stdin.read().strip()
             args.id = store.capture(db, body, args.contact)

@@ -295,3 +295,20 @@ refused, malformed or rejected by validation. Review blocked 13 notes,
 four unexpectedly. Both field and queue safety targets passed on this
 split. No external delivery was exercised. These small, distinct sets do
 not measure the real-world probability of a mistake.
+
+## Local provider rehearsal
+
+Use a pending accepted draft task ID. Supply the exact message or event title
+on stdin. Verify the returned contact, address and content yourself. The CLI
+does no address lookup. Each replacement invalidates the previous preview.
+
+```sh
+printf 'Hello Ann' | python3 -m network_demon preview 1 gmail ann@example.org
+printf 'Coffee' | python3 -m network_demon preview 1 calendar ann@example.org --start 2027-01-01T10:00Z --end 2027-01-01T11:00Z --location Cafe
+python3 -m network_demon preview-decision 2 simulate
+```
+
+Use the returned preview ID. Only approve with simulate after review.
+Use uncertain to simulate a lost response without retry. Record reply or
+cancel to retire the task. Start a fresh draft after either. LinkedIn takes
+a profile as recipient and stays manual. No command contacts a provider.
