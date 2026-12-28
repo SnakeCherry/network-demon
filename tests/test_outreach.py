@@ -92,8 +92,13 @@ class CaptureHolds(unittest.TestCase):
         store.decide(self.db, first, False)
         self.assertEqual(self.states(), ["paused", "paused"])
         store.dismiss_hold(self.db, first)
-        self.assertEqual(self.states(), ["pending", "paused"])
+        self.assertEqual(self.states(), ["paused", "paused"])
+        store.resume_draft(self.db, 1, second)
+        with self.assertRaises(ValueError):
+            store.resume_draft(self.db, 2, second)
         store.dismiss_hold(self.db, second)
+        self.assertEqual(self.states(), ["pending", "paused"])
+        store.resume_draft(self.db, 2, second)
         self.assertEqual(self.states(), ["pending", "pending"])
 
     def test_stop_cancels_even_when_paused(self):
@@ -103,8 +108,11 @@ class CaptureHolds(unittest.TestCase):
             store.dismiss_hold(self.db, 3)
         self.assertTrue(store.contact(self.db, 1)["blocked"])
 
-    def test_routine_acceptance_releases_only_its_own_hold(self):
+    def test_ordinary_acceptance_cannot_resume_a_draft(self):
         self.request("Sumi likes cafes", 1, name="Sumi", interest="cafes")
+        self.assertEqual(self.states(), ["paused", "pending"])
+        self.assertNotIn("preview", store.brief(self.db, 1))
+        store.resume_draft(self.db, 1, 3)
         self.assertEqual(self.states(), ["pending", "pending"])
         key = store.capture(self.db, "Sumi may have moved.", 1)
         store.propose(self.db, key, lambda *_: proposal(name="Sumi"))
@@ -114,7 +122,7 @@ class CaptureHolds(unittest.TestCase):
     def test_resolve_failed_note_as_opt_out_without_accepting_facts(self):
         key = store.capture(self.db, "Take Hugo off our list.")
         store.resolve_stop(self.db, key, 2)
-        self.assertEqual(self.states(), ["pending", "cancelled"])
+        self.assertEqual(self.states(), ["paused", "cancelled"])
         self.assertTrue(store.contact(self.db, 2)["blocked"])
         self.assertEqual(len(store.profile(self.db, 2)["history"]), 1)
         with self.assertRaises(ValueError):
@@ -124,7 +132,7 @@ class CaptureHolds(unittest.TestCase):
         key = store.capture(self.db, "Take Hugo off the list.", 1)
         self.assertEqual(self.states(), ["paused", "paused"])
         store.resolve_stop(self.db, key, 2)
-        self.assertEqual(self.states(), ["pending", "cancelled"])
+        self.assertEqual(self.states(), ["paused", "cancelled"])
 
     def test_partial_name_and_blocked_contact_suppress_draft_suggestions(self):
         self.request("Draft for Alba Ray", name="Alba Ray", actions=["draft"])
@@ -145,3 +153,30 @@ class CaptureHolds(unittest.TestCase):
                 result = interpret(text, proposal(actions=["draft"]), selected="Uma")
                 self.assertTrue(result["stop"])
                 self.assertNotIn("draft", result["actions"])
+
+    def test_stale_resume_replay_and_discard(self):
+        self.request("Sumi likes boats.", 1, interest="boats")
+        self.request("Sumi likes books.", 1, interest="books")
+        with self.assertRaises(ValueError):
+            store.resume_draft(self.db, 1, 3)
+        store.resume_draft(self.db, 1, 4)
+        with self.assertRaises(ValueError):
+            store.resume_draft(self.db, 1, 4)
+        store.discard_draft(self.db, 1)
+        self.assertEqual(self.states(), ["cancelled", "pending"])
+        with self.assertRaises(ValueError):
+            store.resume_draft(self.db, 1, 4)
+
+    def test_a_new_review_cannot_bypass_unresolved_drafts(self):
+        self.request("Sumi added a footnote.", 1)
+        self.request("Draft a reply", 1, actions=["draft"])
+        self.assertEqual(self.states(), ["paused", "pending", "paused"])
+        store.resume_draft(self.db, 3, 4)
+        self.assertEqual(self.states(), ["superseded", "pending", "pending"])
+
+    def test_preexisting_legacy_task_needs_fresh_intent(self):
+        self.db.execute("UPDATE notes SET body='Old pasted text. Draft for Sumi.' WHERE id=1")
+        self.request("Sumi likes ink.", 1, interest="ink")
+        with self.assertRaises(ValueError):
+            store.resume_draft(self.db, 1, 3)
+        self.assertEqual(self.states()[0], "paused")

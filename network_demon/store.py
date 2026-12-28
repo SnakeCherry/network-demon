@@ -27,6 +27,9 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS tasks(
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT,
             state TEXT DEFAULT 'pending', UNIQUE(note, kind));
+        CREATE TABLE IF NOT EXISTS draft_resumptions(
+            task INTEGER REFERENCES tasks, through_note INTEGER REFERENCES notes,
+            created TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(task,through_note));
         CREATE VIEW IF NOT EXISTS outreach_holds AS
             SELECT notes.id AS note, CASE WHEN EXISTS (
                 SELECT 1 FROM contacts c WHERE c.id<>notes.contact AND mentions(notes.body,c.name)
@@ -35,22 +38,65 @@ def connect(path):
             WHERE reviews.state IS NULL OR reviews.state IN ('pending','rejected');
     """)
     with db:
-        _sync_drafts(db)
+        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            # Pre-interlock ledgers may contain drafts created by substring matching.
+            db.execute("UPDATE tasks SET state='paused' WHERE kind='draft' AND state='pending'")
+            db.execute("PRAGMA user_version=1")
     return db
 
 
-def held(db, target):
+def unresolved(db, target):
     return bool(db.execute("""SELECT 1 FROM outreach_holds
                               WHERE contact IS NULL OR contact=? LIMIT 1""", (target,)).fetchone())
 
 
-def _sync_drafts(db):
-    """A capture pauses drafts before inference. Never revive cancelled or completed work."""
-    db.execute("""UPDATE tasks SET state=CASE WHEN EXISTS (
+def held(db, target):
+    return unresolved(db, target) or bool(db.execute("""
+        SELECT 1 FROM tasks JOIN notes ON tasks.note=notes.id
+        WHERE kind='draft' AND state='paused' AND contact=? LIMIT 1""", (target,)).fetchone())
+
+
+def _pause_drafts(db):
+    """The model and the review path can only tighten the interlock."""
+    db.execute("""UPDATE tasks SET state='paused'
+                  WHERE kind='draft' AND state='pending' AND EXISTS (
                       SELECT 1 FROM outreach_holds h JOIN notes n ON n.id=tasks.note
                       WHERE h.contact IS NULL OR h.contact=n.contact
-                  ) THEN 'paused' ELSE 'pending' END
-                  WHERE kind='draft' AND state IN ('paused','pending')""")
+                  )""")
+
+
+def resume_draft(db, task, through_note):
+    """Resume one exact local task after explicit review of the current ledger."""
+    with db:
+        changed = db.execute("""UPDATE tasks SET state='pending'
+            WHERE id=? AND state='paused' AND kind='draft'
+            AND ?=(SELECT max(id) FROM notes)""", (task, through_note))
+        if not changed.rowcount:
+            raise ValueError("No paused draft or new notes arrived. Review again")
+        row = db.execute("""SELECT n.contact,n.body,r.data FROM tasks t JOIN notes n ON n.id=t.note
+                            JOIN reviews r ON r.note=n.id WHERE t.id=? AND r.state='accepted'""",
+                         (task,)).fetchone()
+        if not row:
+            raise ValueError("Draft lacks an accepted source")
+        target = row["contact"]
+        person = contact(db, target)
+        data = json.loads(row["data"])
+        if (person["blocked"] or unresolved(db, target) or data.get("stop") or data.get("clarify")
+                or "draft" not in data.get("actions", [])
+                or not direct_request(row["body"], data.get("name"), person["name"])):
+            raise ValueError("Draft is blocked, unresolved or lacks a direct request")
+        db.execute("""UPDATE tasks SET state='superseded' WHERE kind='draft' AND id<>?
+                      AND state IN ('paused','pending') AND note IN
+                      (SELECT id FROM notes WHERE contact=?)""", (task, target))
+        db.execute("INSERT INTO draft_resumptions(task,through_note) VALUES (?,?)", (task, through_note))
+
+
+def discard_draft(db, task):
+    with db:
+        changed = db.execute("""UPDATE tasks SET state='cancelled'
+            WHERE kind='draft' AND state IN ('paused','pending') AND id=?""", (task,))
+        if not changed.rowcount:
+            raise ValueError("No active draft")
 
 
 def dismiss_hold(db, key):
@@ -61,7 +107,6 @@ def dismiss_hold(db, key):
             ON CONFLICT(note) DO UPDATE SET state='dismissed' WHERE state='rejected'""", (key,))
         if not changed.rowcount:
             raise ValueError("Only an unprocessed or rejected note can be dismissed")
-        _sync_drafts(db)
 
 
 def _block(db, target):
@@ -81,7 +126,6 @@ def resolve_stop(db, key, target):
             raise ValueError("No unresolved hold for that note")
         db.execute("UPDATE notes SET contact=? WHERE id=?", (target, key))
         _block(db, target)
-        _sync_drafts(db)
 
 
 def contact(db, key):
@@ -97,7 +141,7 @@ def capture(db, body, selected=None):
     with db:
         key = db.execute("INSERT INTO notes(body,contact) VALUES (?,?)",
                          (body, selected)).lastrowid
-        _sync_drafts(db)
+        _pause_drafts(db)
         return key
 
 
@@ -151,8 +195,8 @@ def decide(db, key, accept):
         for action in data["actions"]:
             if action == "save" or (action == "draft" and contact(db, target)["blocked"]):
                 continue
-            db.execute("INSERT INTO tasks(note,kind) VALUES (?,?)", (key, action))
-        _sync_drafts(db)
+            state = "paused" if action == "draft" and held(db, target) else "pending"
+            db.execute("INSERT INTO tasks(note,kind,state) VALUES (?,?,?)", (key, action, state))
         return target
 
 
