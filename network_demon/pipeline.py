@@ -2,6 +2,7 @@
 import re
 from datetime import date
 
+from .facts import attribute
 from .intent import FIELDS, validate
 from .outreach import direct_request
 from .reminders import reminder_date, requested_time
@@ -14,8 +15,6 @@ CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:th
                     r"no (?:more|further)|unsubscribe|opt[- ](?:[^.!?]{1,50} )?out|"
                     r"pause|withdraw|call (?:it|that) off|"
                     r"(?:take|remove) [^.!?]{1,60} (?:off|from) (?:the |our |my )?[^.!?]*list)\b", re.I)
-MOVE = re.compile(r"\b(?:moving|will move) from ([\w& -]+?) to ([\w& -]+?) in "
-                  r"(January|February|March|April|May|June|July|August|September|October|November|December)\b", re.I)
 
 
 def evidence(note, data):
@@ -57,26 +56,7 @@ def interpret(note, raw, selected=None, captured=None):
         reasons.append("Which person does the pronoun refer to?")
     if data["name"] and data["name"].lower() in {"he","she","him","her","they","them","it"}:
         reasons.append("Who is the contact?")
-    if data["employer"] and re.search(r"\b(?:hosted by|follows|interested in) " +
-                                      re.escape(data["employer"]) + r"\b", note, re.I):
-        data["employer"] = ""
-    for field in ("former", "employer"):
-        if data[field] and re.search(r"\b(?:sister|brother|partner|wife|husband)\b[^.!?]*?\b" +
-                                     re.escape(data[field]) + r"\b", note, re.I):
-            reasons.append("Whose job is this?")
-    if data["interest"] and not re.search(
-            r"\b(?:enjoys?|likes?|loves?|interest in|interested in|passionate about|into)\s+(?:\w+\s+){0,3}"
-            + re.escape(data["interest"]) + r"\b", note, re.I):
-        reasons.append("Is this a personal interest?")
-    move = MOVE.search(note)
-    if move and re.search(r"\b(?:sister|brother|partner|wife|husband)\b[^.!?]*$", note[:move.start()], re.I):
-        reasons.append("Who is moving jobs?")
-    elif move:
-        data["transition"] = dict(previous=move[1], destination=move[2], when=move[3], evidence=move[0])
-        data["former"] = data["employer"] = ""
-    intro = re.search(r"(?i:offered to introduce me to) ([A-Z][\w-]*(?: [A-Z][\w-]*)?)", note)
-    if intro:
-        data["introduction"] = dict(name=intro[1], evidence=intro[0])
+    attribute(note, data, reasons)
     if RESEARCH.search(text) and not NO_RESEARCH.search(text):
         actions = [a for a in actions if a != "search"]
         if "research" not in actions:

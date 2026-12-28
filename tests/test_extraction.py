@@ -30,3 +30,33 @@ class Dates(unittest.TestCase):
             data = interpret(note, proposal(actions=["remind"]), selected="Miro")
             self.assertTrue(data["clarify"])
             self.assertNotIn("due", data)
+
+
+class Attribution(unittest.TestCase):
+    def test_other_people_and_topics(self):
+        text = "Devi's cousin works at Wisp. I enjoy skating. We discussed climbing."
+        for hobby in ["skating", "climbing"]:
+            result = interpret(text, proposal(name="Devi", employer="Wisp", interest=hobby))
+            self.assertEqual(result["employer"], "")
+            self.assertEqual(result["interest"], "")
+            self.assertNotIn("interest", result["evidence"])
+
+    def test_direction_and_source_of_introductions(self):
+        for text in ("Paz's brother offered to introduce me to Noor.", "Paz never offered to introduce me to Noor.",
+                     "I offered to introduce me to Noor. Note for Paz."):
+            self.assertNotIn("introduction", interpret(text, proposal(name="Paz")))
+        text = "Paz can put me in touch with Noor Hall."
+        data = interpret(text, proposal(name="Paz"))
+        self.assertEqual(data["introduction"]["name"], "Noor Hall")
+        self.assertIn(data["introduction"]["evidence"], text)
+
+    def test_future_changes(self):
+        for move in ("leaving Cedar for Haze in May", "starting at Haze in May, leaving Cedar behind"):
+            note = f"Nao is {move}."
+            data = interpret(note, proposal(name="Nao", employer="Haze", former="Cedar"))
+            self.assertEqual(data["transition"], dict(previous="Cedar", destination="Haze", when="May", evidence=move))
+            self.assertEqual(data["employer"], "")
+            self.assertEqual(data["former"], "")
+        for text in ("Nao's friend is leaving Cedar for Haze in May.",
+                     "Nao isn't moving from Cedar to Haze in May."):
+            self.assertNotIn("transition", interpret(text, proposal(name="Nao")))
