@@ -24,3 +24,19 @@ class Attribution(unittest.TestCase):
         self.assertEqual(interpret('Write an email about dinner.', raw, 'Ann')['actions'], ['draft'])
         self.assertEqual(interpret('Save Ann and draft a reply.', raw, 'Ann')['actions'],
                          ['save', 'draft'])
+
+    def test_wait_requires_review_without_permanent_block(self):
+        from network_demon import store
+        from tests.test_interlock import initial_draft
+        db = store.connect(':memory:')
+        self.addCleanup(db.close)
+        initial_draft(db)
+        key = store.capture(db, 'Draft a reply, but please wait!', 1)
+        data = store.propose(db, key, lambda *_: proposal(actions=['draft']))
+        self.assertTrue(data['stop'] and data['clarify'])
+        self.assertNotIn('draft', data['actions'])
+        with self.assertRaises(ValueError):
+            store.decide(db, key, True)
+        self.assertFalse(store.contact(db, 1)['blocked'])
+        self.assertTrue(store.held(db, 1))
+        self.assertFalse(interpret('The trains rarely wait.', proposal(), 'Pio')['stop'])

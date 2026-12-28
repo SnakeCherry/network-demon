@@ -14,6 +14,7 @@ CORRECTION = re.compile(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)?), (?i:sorry|correction|
                         r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)[.!]")
 NO_RESEARCH = re.compile(
     r"\b(?:don't|do not|skip|cancel|never) (?:the )?(?:research|investigate|look into|deep dive)", re.I)
+WAIT = re.compile(r"(?:^|[,.!?;]\s*|\b(?:actually|but|and)\s+)(?:please\s+)?wait[.!?]*\s*$", re.I)
 CANCEL = re.compile(r"\b(?:never|disregard|not now|no need|hold off|forget (?:that|it)|actually no|not yet|scratch that|"
                     r"ignore (?:that|the draft)|won't|avoid|stop|don't|cancel|no longer|"
                     r"no (?:more|further)|unsubscribe|opt[- ](?:[^.!?]{1,50} )?out|"
@@ -36,6 +37,7 @@ def evidence(note, data):
 
 def interpret(note, raw, selected=None, captured=None):
     text = note.replace("’", "'")
+    wait = WAIT.search(text)
     when = requested_time(note)
     if isinstance(raw, dict):
         if when and raw.get("reminder") == "":
@@ -45,13 +47,15 @@ def interpret(note, raw, selected=None, captured=None):
                                r"([A-Z][\w-]*(?: [A-Z][\w-]*)?)\b", note)
             if target:
                 raw = dict(raw, name=target[1])
-        if raw.get("stop") is False and CANCEL.search(text):
+        if raw.get("stop") is False and (wait or CANCEL.search(text)):
             raw = dict(raw, stop=True)
         # A selected name echoed by the model is context, never transcript evidence.
         if selected and raw.get("name") == selected and selected not in note:
             raw = dict(raw, name="")
     data = validate(note, raw, selected)
     reasons = []
+    if wait:
+        reasons.append("Should outreach stay paused or is this a permanent opt-out?")
     corrected = CORRECTION.match(note)
     if corrected and data["name"] == corrected[1]:
         data = validate(note, dict(raw, name=corrected[2]), selected)
