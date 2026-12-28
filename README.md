@@ -1,5 +1,7 @@
 # Network-Demon
 
+[Progress through Batch 9 and proposed next steps](STATUS.md)
+
 [Batch 9 mobile setup and benchmarks](BATCH9.md) cover offline questions, audio and image capture, and private file transfer.
 
 See [Batch 8 setup, review and benchmark results](BATCH8.md) for optional Telegram intake, image matching and contact enrichment. Automatic delivery remains disabled.
