@@ -1,0 +1,43 @@
+"""Build a local Finder launcher using this Mac's offline runtime."""
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+out=ROOT/'runs'/'Network Demon.app'
+contents=out/'Contents'
+resources=contents/'Resources'
+binary=contents/'MacOS'/'NetworkDemon'
+binary.parent.mkdir(parents=True,exist_ok=True)
+resources.mkdir(parents=True,exist_ok=True)
+for package in ('network_demon','mobile'):
+    shutil.copytree(ROOT/package,resources/package,dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+python=ROOT/'.venv/bin/python'
+server=shutil.which('llama-server') or next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),'llama-server')
+runtime=dict(path=os.environ['PATH'],server=str(server),rules=str(ROOT/'contact-rules.local.json'),
+             python=str(python if python.exists() else sys.executable))
+(resources/'Runtime.plist').write_bytes(plistlib.dumps(runtime))
+info=dict(CFBundleName='Network Demon',CFBundleExecutable=binary.name,
+          CFBundleIdentifier='local.networkdemon.workspace',CFBundleShortVersionString='1.5',
+          CFBundleVersion='15',CFBundlePackageType='APPL',LSUIElement=True,
+          CFBundleIconFile='Network.icns',NSHighResolutionCapable=True)
+(contents/'Info.plist').write_bytes(plistlib.dumps(info))
+def run(*args):
+    subprocess.run(args,check=True)
+icons=ROOT/'runs/Network.iconset'
+icons.mkdir(exist_ok=True)
+for size in [16,32,128,256,512]:
+    for scale in [1,2]:
+        n=str(size*scale)
+        name=f'icon_{size}x{size}'+('@2x' if scale==2 else '')+'.png'
+        run('sips','-z',n,n,'mobile/icon.png','--out',icons/name)
+run('iconutil','-c','icns',icons,'-o',resources/'Network.icns')
+run('swiftc','mac/Launcher.swift','-o',binary)
+run('codesign','--force','--sign','-',out)
+run('codesign','--verify','--strict',out)
+print(out)

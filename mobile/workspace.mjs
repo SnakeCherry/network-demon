@@ -185,7 +185,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       const n=info.queue.waiting.length
       state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+' people · '+n+' awaiting processing · '+new Date().toLocaleTimeString())
       if(announce)notify('Received by Mac. Open Review to process.')
-      if(info.desktop&&window.setupPhone)window.setupPhone(post)
+      if(info.desktop && $('#pairing').hidden)pairing(post)
     }catch(e){
       online=false
       frame.hidden=true
@@ -256,4 +256,30 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       return {rows:[],message:e.message}
     }
   }}
+}
+
+async function pairing(post){
+  const pane=$('#pairing')
+  pane.hidden=false
+  async function control(action){
+    if(action==='phone-on'&&!confirm('Allow access over your private Tailscale network? Anyone on it with the private link can read and change this workspace until access stops.'))return
+    pane.textContent='Checking phone access…'
+    let info={}
+    try{info=await post({action});pane.replaceChildren()}
+    catch(e){pane.textContent=e.message}
+    add(pane,'h2','Connect your phone')
+    if(info.url){
+      add(pane,'p','Scan on your phone while connected to Tailscale. Add the page to your Home Screen and wait for Offline ready. Keep this link private.')
+      const qr=add(pane,'img')
+      qr.alt='Private phone link'
+      qr.src='qr'
+      add(pane,'p',info.url)
+      button(pane,'Stop phone access',()=>control('phone-off'))
+    }else{
+      add(pane,'p','Connect both devices to Tailscale. Access stops when you quit the Mac app. Re-enable it after relaunching.')
+      button(pane,'Open Tailscale',()=>control('open-tailscale'))
+      button(pane,'Enable phone',()=>control('phone-on'))
+    }
+  }
+  await control('phone-status')
 }
