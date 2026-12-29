@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
-          'profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
+          'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024

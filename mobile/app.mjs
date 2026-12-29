@@ -1,3 +1,4 @@
+import {atlas} from './atlas.mjs'
 import {describe} from './profile.mjs'
 import {workspace,connectedApp,draw} from './workspace.mjs'
 import {Session,memory} from './recall.mjs'
@@ -103,6 +104,7 @@ async function ask(q) {
   }
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
+  scrollTo(0,0)
   const frame=create('article','')
   const title=q.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
   if(!(/^tell me about /i.test(q)&&result.rows.length===1))frame.append(create('h2',title))
@@ -160,7 +162,15 @@ function profiles(data,keepChat=false) {
   $('#peopleTitle').hidden=!data?.people.length
   const filter=$('#filterPeople')
   filter.hidden=!data?.people.length
-  filter.oninput=()=>renderPeople(data,filter.value.trim().toLowerCase())
+  let pool=data?.people||[]
+  $('#peopleTitle').textContent='People'
+  atlas(pool,(members,title)=>{
+    pool=members
+    filter.value=''
+    $('#peopleTitle').textContent=(title==='Overview'?'People':title)+' · '+members.length
+    filter.oninput()
+  })
+  filter.oninput=()=>renderPeople({people:pool},filter.value.trim().toLowerCase())
   filter.oninput()
 }
 function renderPeople(data,query) {

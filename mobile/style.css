@@ -62,3 +62,21 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
 .workcheck input{margin:5px 0}
 .workcheck label{display:flex;align-items:center;gap:10px;cursor:pointer}
 .workcheck input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--green)}
+#ask:has(#start:not([hidden])) #reset,#stamp{display:none}
+#atlas{margin:18px 0 22px}
+.lenses,.contexts{display:flex;gap:5px;flex-wrap:wrap}
+.lenses button,.contexts button{font-size:.85rem;min-height:36px;padding:7px 12px;border:1px solid #d0dbd3;background:#fff;color:#33564d;border-radius:24px}
+.lenses [aria-pressed=true],.contexts .clearGroup{background:#173f36;color:white}
+.networkPlot{position:relative;aspect-ratio:400/284;max-width:660px;margin:14px auto 8px;border-radius:24px;background:radial-gradient(ellipse,#fffef9,#e6eee5);isolation:isolate}
+.networkPlot svg{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.networkPlot button{position:absolute;transform:translate(-50%,-50%);display:grid;place-content:center;text-align:center}
+.networkPlot .cluster{width:26%;min-height:16%;background:#fff;color:var(--tone);font-size:clamp(11px,2.7vw,14px);line-height:1.15;padding:5px;box-shadow:0 3px 12px #15372b12;overflow-wrap:anywhere}
+.cluster strong{margin-top:3px;font-size:1.08rem}
+.cluster:hover,.cluster[aria-pressed=true]{outline:2px solid var(--tone)}
+.networkPlot .hub{top:50%;left:50%;width:21%;aspect-ratio:1;border-radius:50%;font:normal clamp(21px,5vw,32px) Georgia}
+.hub small{color:white;font:12px system-ui}
+.legend{display:block;margin:10px 0}
+.contexts summary{cursor:pointer;padding:6px 0}
+.contexts button{margin:3px}
+#peopleTitle{scroll-margin:20px}
+@media(max-width:550px){.lenses button{font-size:12px;padding:6px 9px}header{padding:14px 0}h1{font-size:1.85rem;margin:16px 0 10px}}
