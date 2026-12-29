@@ -8,7 +8,7 @@ from . import graph, lookup, store, temporal
 
 GROUP = {'affiliation':'company','employer':'company','former':'company',
          'education':'education','specialism':'expertise'}
-GAPS = [('relationship',{'relationship','met'},'How did you meet?'),
+GAPS = [('relationship',{'relationship','met'},'Where or how did you meet?'),
         ('expertise',{'specialism','work','role'},'What do they specialise in?'),
         ('interests',{'likes','dislikes','past_interest'},'What do they enjoy?'),
         ('work',{'employer','affiliation'},'Where do they work now?')]
@@ -110,6 +110,8 @@ def report(db,key=None,today=None):
         row = dict(id=p['id'],name=p['name'],suggestions=suggestions)
         if key is not None:
             row.update(history=history(p),restricted=restricted,
+                       facts=[reference(e) for e in lookup.evidence(p)
+                              if e['kind'] not in ('phone','email','website','contact_note')],
                        connections=[] if restricted else connections(profiles,key))
         rows.append(row)
     return sorted(rows,key=lambda r:(PRIORITY[r['suggestions'][0]['reason']] if r['suggestions'] else 4,r['id']))
@@ -122,3 +124,25 @@ def dismiss(db,key,fingerprint):
         if not any(s['fingerprint']==fingerprint for s in item['suggestions']):
             raise ValueError('Suggestion changed. Review the latest evidence.')
         db.execute('INSERT INTO profile_dismissals(contact,fingerprint) VALUES (?,?)',(key,fingerprint))
+
+
+def fill(db,key,fingerprint,value):
+    """Save one explicitly verified missing field without creating an encounter."""
+    from . import identity, enrichment
+    if not isinstance(value,str) or not 1<=len(value.strip())<=240 or not value.isprintable():
+        raise ValueError('Enter a single detail up to 240 characters.')
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        profile = report(db,key)[0]
+        gap = next((s for s in profile['suggestions'] if s['reason']=='gap'
+                    and s['fingerprint']==fingerprint),None)
+        if not gap:
+            raise ValueError('This profile changed. Check it again.')
+        kind = {'relationship':'met','work':'employer','expertise':'specialism','interests':'likes'}[gap['field']]
+        value = value.strip()
+        change = db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,decided)
+            VALUES (?,?,?,?,'profile review',?,'accepted',CURRENT_TIMESTAMP)""",
+            (key,kind,value,value,enrichment.revision(db,key)))
+        if not change.rowcount:
+            raise ValueError('This value was previously reviewed. Check the claim history.')
+        identity.invalidate(db,(key,key))

@@ -1,5 +1,7 @@
 # Network-Demon · Progress and next steps
 
+[Phase 14 · Profile checks](BATCH14.md) covers changing evidence, missing details, shared connections and fewer repeat decisions.
+
 [Batch 13 · Conversational groups and automatic local search](BATCH13.md) includes Mac and offline phone results.
 
 [Batch 12 · Question guide, model requirements and benchmarks](BATCH12.md) covers timelines, activity ranking and interactive graph performance.
