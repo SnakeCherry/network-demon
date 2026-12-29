@@ -74,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        policy = getattr(self.server,'policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',policy)
         self.end_headers()
         self.wfile.write(data)
 
@@ -103,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.allowed() or self.path!=self.server.prefix+'decision'
-                or self.headers.get('Origin')!='http://'+self.server.address
+                or self.headers.get('Origin')!=getattr(self.server,'origin','http://'+self.server.address)
                 or self.headers.get('Content-Type')!='application/json'):
             return self.reply(b'',status=403)
         try:

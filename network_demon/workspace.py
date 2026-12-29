@@ -1,0 +1,172 @@
+"""A single browser workspace for the local ledger and offline clients."""
+import argparse
+import base64
+from collections import OrderedDict
+from contextlib import closing
+import hashlib
+from http.server import ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import threading
+
+from . import (contact_rules, conversation, images, importer, import_review,
+               inbox, intake, mobile, store)
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT/'mobile'
+ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
+          'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
+          'recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
+POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
+          "object-src 'none'; base-uri 'none'; form-action 'none'")
+MAX_UPLOAD = 32_000_000
+
+
+def status(db):
+    waiting = [dict(r) for r in db.execute("""SELECT id,kind,state,error,note,image FROM tg_inbox
+        WHERE state IN ('queued','captured','failed') ORDER BY id""")]
+    notes = [dict(id=r['id'],body=r['body'],contact=r['contact'],data=json.loads(r['data']))
+             for r in db.execute("""SELECT n.id,n.body,n.contact,r.data FROM notes n JOIN reviews r ON n.id=r.note
+                                    WHERE r.state='pending' ORDER BY n.id""")]
+    pictures = [dict(id=r['id'],text=json.loads(r['data'])['text'])
+                for r in db.execute("SELECT id,data FROM images WHERE state='pending'")]
+    return dict(waiting=waiting,notes=notes,pictures=pictures,
+                text=bool(intake.TEXT.is_file() and shutil.which(os.environ.get('ND_SERVER','llama-server'))),
+                speech=bool(shutil.which('whisper-cli') and shutil.which('ffmpeg') and
+                            (intake.TURBO.is_file() or (intake.CACHE/'whisper-models/ggml-base.bin').is_file())))
+
+
+def upload(db,raw,source,confirmation=None):
+    with tempfile.TemporaryDirectory() as folder:
+        path=Path(folder)/'transfer'
+        path.write_bytes(raw)
+        if source=='outbox':
+            return mobile.receive(db,path)
+        if source not in ('apple','samsung','linkedin','google'):
+            raise ValueError('Select a contact source')
+        rules = contact_rules.load()
+        preview=importer.run(db,[(source,path)],rules=rules)
+        digest=hashlib.sha256(raw+json.dumps([source,rules,preview],sort_keys=True).encode()).hexdigest()
+        if confirmation:
+            if confirmation!=digest:
+                raise ValueError('Preview changed. Check the import again.')
+            return importer.run(db,[(source,path)],True,rules=rules)
+        return dict(preview,confirmation=digest)
+
+
+def action(server,item):
+    db=server.db
+    name=item.get('action')
+    if name=='ask':
+        session=item.get('session')
+        text=item.get('question')
+        if not isinstance(session,str) or len(session)>80 or not isinstance(text,str) or len(text)>2000:
+            raise ValueError('Check the question')
+        sessions=server.sessions
+        if session not in sessions:
+            if len(sessions)>=8:
+                sessions.popitem(last=False)
+            sessions[session]=conversation.Session(db)
+        trace={}
+        answer,_=sessions[session].answer(text,trace=trace,related='auto')
+        return dict(answer=answer,trace=trace)
+    if name=='process':
+        return dict(results=inbox.drain(db))
+    key=item.get('id')
+    if type(key) is not int:
+        raise ValueError('Select an item')
+    if name=='retry':
+        inbox.decide(db,key,True)
+    elif name in ('accept','reject'):
+        target=item.get('contact')
+        if target is not None and type(target) is not int:
+            raise ValueError('Select an existing contact')
+        store.decide(db,key,name=='accept',link=target,confirm_new=item.get('new') is True)
+    elif name=='attach':
+        target=item.get('contact')
+        if type(target) is not int:
+            raise ValueError('Select a contact')
+        images.review(db,key,target,store.contact(db,target)['name'])
+    elif name=='reject-image':
+        images.review(db,key,None,None)
+    else:
+        raise ValueError('Unknown action')
+    return {}
+
+
+class Handler(import_review.Handler):
+    def do_GET(self):
+        if not self.allowed():
+            return self.reply(b'',status=404)
+        route=self.path[len(self.server.prefix):]
+        if not route:
+            route='index.html'
+        if route in ASSETS:
+            return self.reply((WEB/route).read_bytes(),ASSETS[route])
+        if route=='review':
+            self.path=self.server.prefix
+        with self.server.lock:
+            if route=='state':
+                db=self.server.db
+                return self.reply(json.dumps(dict(profiles=mobile.snapshot(db),queue=status(db),
+                         trial=self.server.trial,desktop=self.server.desktop)).encode())
+            return super().do_GET()
+
+    def do_POST(self):
+        if (not self.allowed() or self.headers.get('Origin')!=self.server.origin):
+            return self.reply(b'',status=403)
+        route=self.path[len(self.server.prefix):]
+        try:
+            with self.server.lock:
+                if route=='decision':
+                    return super().do_POST()
+                size=int(self.headers.get('Content-Length','0'))
+                uploading=route=='upload'
+                if not 0<size<=(MAX_UPLOAD if uploading else 16384):
+                    raise ValueError('Check file size. Maximum upload is 32 MB.')
+                if uploading and self.headers.get('Content-Type')=='application/octet-stream':
+                    result=upload(self.server.db,self.rfile.read(size),self.headers.get('X-Source'),
+                                  self.headers.get('X-Preview'))
+                elif route=='action' and self.headers.get('Content-Type')=='application/json':
+                    item=json.loads(self.rfile.read(size))
+                    if not isinstance(item,dict):
+                        raise ValueError('Invalid action')
+                    result=action(self.server,item)
+                else:
+                    return self.reply(b'',status=404)
+                self.reply(json.dumps(result).encode())
+        except (ValueError,sqlite3.Error,subprocess.SubprocessError,OSError,KeyError) as exc:
+            self.reply(json.dumps(dict(error=str(exc))).encode(),status=409)
+
+
+def serve(db,path,port,trial=False):
+    with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
+        server.origin='http://127.0.0.1:'+str(server.server_port)
+        server.address=server.origin[7:]
+        server.db,server.trial,server.desktop=db,trial,True
+        server.policy=POLICY
+        server.sessions=OrderedDict()
+        server.lock=threading.RLock()
+        server.prefix='/nd-'+secrets.token_urlsafe(24)+'/'
+        print(server.origin+server.prefix,flush=True)
+        server.serve_forever()
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--db',type=Path,default=Path.home()/'.network-demon'/'notes.sqlite3')
+    parser.add_argument('--port',type=int,default=18765)
+    args=parser.parse_args()
+    os.umask(0o077)
+    args.db.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    saved=args.db.with_name(args.db.name+'.review.sqlite3')
+    trial=saved.exists() and not args.db.exists()
+    path=saved if trial else args.db
+    with closing(store.connect(path,check_same_thread=False)) as db:
+        serve(db,path,args.port,trial)

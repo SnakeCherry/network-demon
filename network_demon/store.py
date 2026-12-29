@@ -10,8 +10,8 @@ from . import relationships, identity, temporal
 from .outreach import direct_request
 
 
-def connect(path, *, uri=False):
-    db = sqlite3.connect(path, uri=uri)
+def connect(path, *, uri=False, check_same_thread=True):
+    db = sqlite3.connect(path, uri=uri, check_same_thread=check_same_thread)
     db.row_factory = sqlite3.Row
     db.create_function("mentions", 2, lambda body, name: bool(
         re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", body, re.I)))
