@@ -16,7 +16,7 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, phone_link, store)
+               inbox, intake, mobile, phone_link, store, whatsapp)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
@@ -158,8 +158,16 @@ class Handler(import_review.Handler):
                 if not 0<size<=limit:
                     raise ValueError('Request too large. Contacts up to 128 MiB, capture files up to 32 MB.')
                 if uploading and self.headers.get('Content-Type')=='application/octet-stream':
-                    result=upload(self.server.db,self.rfile.read(size),self.headers.get('X-Source'),
-                                  self.headers.get('X-Preview'))
+                    source=self.headers.get('X-Source','')
+                    raw=self.rfile.read(size)
+                    token=self.headers.get('X-Preview')
+                    if source.startswith('whatsapp'):
+                        if not self.server.desktop:
+                            return self.reply(b'',status=403)
+                        target=int(source.partition('-')[2] or 0)
+                        result=whatsapp.ingest(self.server.db,raw,target,token)
+                    else:
+                        result=upload(self.server.db,raw,source,token)
                 elif route=='action' and self.headers.get('Content-Type')=='application/json':
                     item=json.loads(self.rfile.read(size))
                     if not isinstance(item,dict):

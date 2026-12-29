@@ -195,6 +195,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
       if(changed)await replace(info.profiles)
       setup.hidden=!info.desktop
+      $('#source option[value="whatsapp"]').hidden=!info.desktop
       const gaps=$('#gaps')
       gaps.hidden=!info.gaps?.length
       if(!gaps.hidden && (changed || !gaps.childElementCount)){
@@ -253,6 +254,39 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
     report.textContent='Reading file…'
     try{
       const data=await upload(file,source)
+      if(source==='whatsapp'){
+        report.replaceChildren()
+        add(report,'p',data.author+' · '+data.messages+' messages. Verify this is the other person. Dates use month/day/year.')
+        const select=add(report,'select')
+        select.setAttribute('aria-label','Match chat to profile')
+        add(select,'option','Choose profile').value=''
+        for(const p of [...profiles().people].sort((a,b)=>a.name.localeCompare(b.name))){
+          add(select,'option',p.name+' · #'+p.id).value=p.id
+        }
+        const detail=add(report,'div')
+        select.onchange=async()=>{
+          detail.replaceChildren()
+          if(!select.value)return
+          const key='whatsapp-'+select.value
+          const name=select.selectedOptions[0].textContent
+          try{
+            const preview=await upload(file,key)
+            if(key!=='whatsapp-'+select.value)return
+            for(const row of preview.summary)add(detail,'p',row)
+            add(detail,'p',Object.entries(preview.counts).map(([k,v])=>k+' '+v).join(' · ')||'No supported facts found')
+            button(detail,'Apply to '+name,async e=>{
+              if(!confirm('Confirm '+data.author+' is '+name+'?'))return
+              e.target.disabled=true
+              try{
+                await upload(file,key,preview.confirmation)
+                report.textContent='Saved. Check Review for suggested interests.'
+                await sync()
+              }catch(err){report.textContent=err.message}
+            })
+          }catch(err){detail.textContent=err.message}
+        }
+        return
+      }
       if(source==='outbox'){
         report.textContent=data.queued+' queued · '+data.repeated+' repeated'
         await sync();return

@@ -83,9 +83,17 @@ function profiles(data,keepChat=false) {
   $('#welcome').hidden=!!data?.people.length
   $('#forget').hidden=!data
   $('#peopleTitle').hidden=!data?.people.length
+  const filter=$('#filterPeople')
+  filter.hidden=!data?.people.length
+  filter.oninput=()=>renderPeople(data,filter.value.trim().toLowerCase())
+  filter.oninput()
+}
+function renderPeople(data,query) {
+  const rows=(data?.people||[]).filter(p=>p.name.toLowerCase().includes(query))
   $('#people').replaceChildren()
-  if(data?.people.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
-  for(const p of data?.people.slice(0,100) || []) {
+  if(query&&!rows.length)$('#people').append(create('small','No matching people.'))
+  if(rows.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
+  for(const p of rows.slice(0,100)) {
     const btn=create('button',p.name+' · #'+p.id)
     btn.append(create('small',p.entries.find(e=>['specialism','role','employer'].includes(e.kind))?.value || 'View profile'))
     btn.onclick=()=>ask('Tell me about #'+p.id)
