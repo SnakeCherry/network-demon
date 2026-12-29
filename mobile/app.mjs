@@ -167,7 +167,7 @@ async function ask(q) {
     card.onclick=()=>ask('Tell me about #'+person.id)
     if(person.restricted)card.append(create('small','Outreach restricted'))
     const saved=snapshot.people.find(p=>p.id===person.id)
-    const paragraphs=describe({...person,entries:person.entries.map(e=>e.kind==='exchange'&&e.value==='WhatsApp'?
+    const paragraphs=describe({...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
       saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)})
     for(const text of paragraphs)card.append(create('span',text))
     frame.append(card)

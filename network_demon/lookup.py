@@ -12,6 +12,9 @@ LABELS = {
     'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
     'education': 'Studied at', 'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
     'likes': 'Likes', 'dislikes': 'Dislikes', 'past_interest': 'Past interest',
+    'experience': 'Shared experience', 'shared_plan': 'Plans discussed',
+    'shared_topic': 'Both mentioned', 'relationship_event': 'Relationship change',
+    'recurring': 'Recurring topic',
     'discussion': 'Discussed', 'promise': 'You promised or offered',
 }
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former', 'affiliation')
