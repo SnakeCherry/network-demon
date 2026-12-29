@@ -79,7 +79,7 @@ def conflicts(db, row):
                    and e['value'].casefold() != row['value'].casefold()})
 
 
-def review(db, key, action, *, contact, confirm=False):
+def review(db, key, action, *, contact, confirm=False, related=()):
     with db:
         db.execute('BEGIN IMMEDIATE')
         row = db.execute("SELECT * FROM claims WHERE id=? AND contact=?", (key,contact)).fetchone()
@@ -99,6 +99,12 @@ def review(db, key, action, *, contact, confirm=False):
         else:
             raise ValueError('Claim is no longer available for that decision')
         db.execute("UPDATE claims SET state=?, decided=CURRENT_TIMESTAMP WHERE id=?", (state,key))
+        for other in related:
+            changed = db.execute('''UPDATE claims SET state=?,decided=CURRENT_TIMESTAMP
+                WHERE id=? AND contact=? AND state='pending' AND kind=? AND value=? AND stamp=?
+                AND source LIKE 'import:%' ''',(state,other,contact,row['kind'],row['value'],row['stamp']))
+            if not changed.rowcount:
+                raise ValueError('The evidence changed. Reload before deciding.')
         if state in ('accepted','revoked'):
             identity.invalidate(db,(contact,contact))
         return state

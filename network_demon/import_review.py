@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import secrets
 
-from . import enrichment, importer
+from . import enrichment, importer, insights
 
 
 def snapshot(db):
@@ -22,16 +22,24 @@ def snapshot(db):
             person['photos'] = sorted(people.get(person['id'],[]))
     contacts = [dict(row,photos=sorted(people.get(row['id'],[]))) for row in
                 db.execute('SELECT id,name FROM active_contacts ORDER BY name COLLATE NOCASE')]
-    claims = [dict(r,differences=enrichment.conflicts(db,r)) for r in db.execute("""
+    grouped = {}
+    for r in db.execute("""
             SELECT c.*,a.name FROM claims c JOIN active_contacts a ON c.contact=a.id
-            WHERE c.state='pending' AND c.source LIKE 'import:%' ORDER BY c.id""")]
-    data = dict(pending=pending,contacts=contacts,claims=claims)
+            WHERE c.state='pending' AND c.source LIKE 'import:%' ORDER BY c.id"""):
+        key = (r['contact'],r['kind'],r['value'],r['stamp'])
+        if key not in grouped:
+            grouped[key] = dict(r,differences=enrichment.conflicts(db,r),sources=[],related=[])
+        else:
+            grouped[key]['related'].append(r['id'])
+        grouped[key]['sources'].append(dict(source=r['source'],quote=r['quote']))
+    data = dict(pending=pending,contacts=contacts,claims=list(grouped.values()),insights=insights.report(db))
     data['version'] = sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
     return data
 
 
 def decide(db, request):
-    if request.get('version') != snapshot(db)['version']:
+    data = snapshot(db)
+    if request.get('version') != data['version']:
         raise ValueError('The queue changed. Reload and check the evidence again.')
     action, key = request.get('action'),request.get('id')
     target = request.get('contact')
@@ -41,9 +49,16 @@ def decide(db, request):
         if (action=='link') != (target is not None):
             raise ValueError('Check the selected contact')
         importer.resolve(db,key,target,action=='skip')
-    elif action in ('accept','reject') and db.execute(
-            "SELECT 1 FROM claims WHERE id=? AND source LIKE 'import:%'",(key,)).fetchone():
-        enrichment.review(db,key,action,contact=target,confirm=request.get('confirm') is True)
+    elif action in ('accept','reject'):
+        item = next((r for r in data['claims'] if r['id']==key and r['contact']==target),None)
+        if not item:
+            raise ValueError('Check the selected claim')
+        enrichment.review(db,key,action,contact=target,confirm=request.get('confirm') is True,
+                          related=item['related'])
+    elif action=='dismiss':
+        insights.dismiss(db,key,request.get('fingerprint'))
+    elif action=='fill':
+        insights.fill(db,key,request.get('fingerprint'),request.get('value'))
     else:
         raise ValueError('Unknown decision')
 
@@ -75,6 +90,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(file.read_bytes(), 'text/javascript' if route else 'text/html; charset=utf-8')
         if route=='data':
             return self.reply(json.dumps(dict(snapshot(self.server.db),trial=self.server.trial)).encode())
+        if route.startswith('profile/') and route[8:].isdigit() and len(route)<28:
+            try:
+                return self.reply(json.dumps(insights.report(self.server.db,int(route[8:]))[0]).encode())
+            except ValueError:
+                return self.reply(b'{}',status=404)
         if route.startswith('image/'):
             row = self.server.db.execute('SELECT payload FROM import_photos WHERE digest=?',(route[6:],)).fetchone()
             if row:

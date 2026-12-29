@@ -65,3 +65,13 @@ class Insights(unittest.TestCase):
         self.assertEqual(len(rows[0]['shared']),3)
         self.assertEqual(rows[1]['shared'][0]['timing'],'separate')
         self.assertEqual(self.db.execute('SELECT count(*) FROM tasks').fetchone()[0],0)
+
+    def test_fill(self):
+        save(self.db,'Sam likes jazz.','Sam')
+        gap = next(s for s in insights.report(self.db,1)[0]['suggestions'] if s['field']=='expertise')
+        insights.fill(self.db,1,gap['fingerprint'],'solar power')
+        self.assertTrue(lookup.find(self.db,'Who specialises in solar power?'))
+        with self.assertRaises(ValueError):
+            insights.fill(self.db,1,gap['fingerprint'],'other')
+        self.assertEqual(len(store.profile(self.db,1)['history']),1)
+        self.assertFalse(self.db.execute('SELECT 1 FROM tasks').fetchone())

@@ -19,7 +19,8 @@ function describe(box,p){
 function button(box,label,request,question,primary=false){
   const element=add(box,'button',label,primary?'primary':'')
   element.onclick=async()=>{
-    if(busy||!confirm(question))return
+    if(busy)return
+    if(question && !confirm(typeof question==='function'?question():question))return
     busy=true
     try{
       const response=await fetch('decision',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -62,6 +63,55 @@ function identity(box,row){
   if(!row.unnamed)button(actions,'Create separate contact',{id:row.id,action:'new'},'Create a separate profile for '+row.name+'?')
   button(actions,'Skip',{id:row.id,action:'skip'},'Skip this record on future imports too?')
 }
+function profile(box,row){
+  const details=add(box,'details')
+  add(details,'summary','Evidence, history & possible connections')
+  details.ontoggle=async()=>{
+    if(!details.open||details.dataset.ready)return
+    const response=await fetch('profile/'+row.id)
+    if(!response.ok)return add(details,'p','Profile changed. Reload the page.')
+    const p=await response.json()
+    details.dataset.ready='yes'
+    add(details,'b','Recorded facts')
+    for(const fact of p.facts)add(details,'p',fact.kind+' · '+fact.value+' · '+fact.recorded+' · '+fact.source)
+    if(p.history.length)add(details,'b','Changes by note date')
+    for(const event of p.history){
+      add(details,'p',event.day+' · Note '+event.note+' · '+event.facts.map(([kind,value])=>kind+' — '+value).join(', '))
+    }
+    if(p.connections.length){
+      add(details,'b','Possible connections')
+      add(details,'small','Shared evidence alone cannot establish acquaintance.')
+    }
+    for(const c of p.connections){
+      add(details,'p',c.name+' #'+c.id)
+      for(const s of c.shared)add(details,'small',s.group+' · '+s.value+
+        (s.timing?' · dates '+s.timing:'')+' · '+s.sources.join(', '))
+    }
+  }
+}
+function checks(box,row){
+  add(box,'h2',row.name+' · #'+row.id)
+  const labels={gap:'Missing detail',age:'Check freshness',check:'Check history',conflict:'Conflicting evidence'}
+  for(const s of row.suggestions){
+    const card=add(box,'article','',s.reason)
+    add(card,'small',labels[s.reason]+' · '+s.field)
+    add(card,'b',s.question)
+    for(const e of s.evidence)add(card,'p',e.kind+' · '+e.value+' · '+e.recorded+' · '+e.source)
+    const req={id:row.id,fingerprint:s.fingerprint}
+    const actions=add(card,'nav')
+    if(s.reason==='gap'){
+      const input=add(actions,'input')
+      input.placeholder='Verified detail for '+row.name
+      input.setAttribute('aria-label',s.question)
+      input.maxLength=240
+      const save={...req,action:'fill',value:''}
+      input.oninput=()=>{save.value=input.value.trim()}
+      button(actions,'Save detail',save,()=> 'Save “'+save.value+'” for '+row.name+'?',true)
+    }
+    button(actions,'Dismiss this check',{...req,action:'dismiss'},null)
+  }
+  profile(box,row)
+}
 function render(){
   const main=$('main')
   main.replaceChildren()
@@ -76,9 +126,11 @@ function render(){
     for(const r of subset){
       const box=add(main,'section')
       if(page==='pending')identity(box,r)
-      else if(page==='contacts')describe(box,r)
+      else if(page==='insights')checks(box,r)
+      else if(page==='contacts'){describe(box,r);profile(box,r)}
       else {
-        add(box,'small',r.source+' · Contact #'+r.contact)
+        add(box,'small',r.sources.length+' source(s) · Contact #'+r.contact)
+        for(const ref of r.sources)add(box,'small',ref.source+' · '+ref.quote)
         add(box,'h2',r.name)
         add(box,'p',r.kind+' · '+r.value)
         if(r.differences.length)add(box,'p','Existing values · '+r.differences.join(', '))
@@ -98,6 +150,7 @@ function render(){
 async function load(){
   data=await (await fetch('data')).json()
   $('#trial').hidden=!data.trial
+  $('#insights').textContent='Profile checks ('+data.insights.length+')'
   $('#choices').replaceChildren()
   for(const p of data.contacts)add($('#choices'),'option',p.name+' #'+p.id)
   render()

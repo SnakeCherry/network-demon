@@ -13,10 +13,13 @@ section{background:white;padding:20px;border-radius:18px;margin:16px 0;overflow-
 article{padding:14px;background:#eef4e9;border-radius:14px;margin-bottom:12px}b{color:#225646}
 img{width:82px;height:82px;object-fit:cover;border-radius:16px;margin:6px 8px 0 0}
 #status{position:sticky;top:0;background:#f6f6ef;padding:10px 0}
+summary{cursor:pointer;font-weight:600;padding:12px 0}details{margin-top:12px;border-top:1px solid #dde5dc}
+article.conflict,article.check{background:#fff0d9}article.age{background:#faf3d8}
+#status{z-index:1}article nav{margin-top:10px}
 </style>
 <header><h1>Contact review</h1><small>Network Demon · On this Mac</small></header>
 <p id="trial" hidden>Saved review · Decisions are saved on this Mac, separately from your live contacts.</p>
 <datalist id="choices"></datalist>
-<nav><button id="pending">Identities</button><button id="claims">Facts</button><button id="contacts">Photos & contacts</button></nav>
+<nav><button id="pending">Identities</button><button id="claims">Facts</button><button id="insights">Profile checks</button><button id="contacts">Photos & contacts</button></nav>
 <input id="filter" type="search" placeholder="Search names or IDs" aria-label="Search names or IDs">
 <div id="status" role="status"></div><main></main><script src="review.js"></script></html>
