@@ -30,7 +30,7 @@ async function run(){
     await page.setInputFiles('#importFile',{name:'test.vcf',mimeType:'text/vcard',buffer:Buffer.from('BEGIN:VCARD\nFN:Jo Hall\nORG:Oak\nEND:VCARD')})
     await page.click('#preview')
     await page.getByText('Apply import').click()
-    await page.locator('#connection').filter({hasText:'1 people'}).waitFor()
+    await page.locator('#connection').filter({hasText:'1 person'}).waitFor()
     await page.click('nav [data-page=ask]')
     assert.equal(await page.locator('#atlas').isVisible(),false)
     await ctx.setOffline(true)

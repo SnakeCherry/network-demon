@@ -316,6 +316,7 @@ async function refresh() {
     if(size>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
     download(await outbox())
   }
+  $('#count').hidden=!items.length
   $('#count').textContent=items.length
   $('#send').disabled=!items.length
   $('#items').replaceChildren()

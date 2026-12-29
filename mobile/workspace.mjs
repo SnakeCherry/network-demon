@@ -215,7 +215,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
       $('#ledger').textContent=info.trial?'Saved review · Mac':'Live contacts · Mac'
       renderQueue(info.queue)
       const n=info.queue.waiting.length
-      state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+' people'+(n?' · '+n+' awaiting processing':''))
+      state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+(info.profiles.people.length===1?' person':' people')+(n?' · '+n+' awaiting processing':''))
       if(announce)notify('Received by Mac. Open Review to process.')
       if(info.desktop && $('#pairing').hidden)pairing(post)
     }catch(e){
@@ -340,7 +340,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
     const rows=matches?data.pending.filter(r=>r.source==='whatsapp'):
       data.claims.filter(c=>c.sources.some(s=>s.source==='import:whatsapp'))
     const choices=matches?rows.filter(r=>r.candidates.length).sort((a,b)=>Number(!a.chat_clues?.length)-Number(!b.chat_clues?.length)):rows
-    const summary=matches?rows.length+' WhatsApp chats still need a name. '+choices.length+' have possible matches.':
+    const summary=matches?rows.length+(rows.length===1?' WhatsApp chat still needs a name. ':' WhatsApp chats still need a name. ')+choices.length+(choices.length===1?' has a possible match.':' have possible matches.'):
       rows.length?'I found '+rows.length+' WhatsApp suggestions for people you’ve identified.':'There are no WhatsApp suggestions waiting for identified people.'
     if(!choices.length)return {rows:[],message:summary}
     function show(container,i=0){
@@ -367,7 +367,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
         add(container,'p','Who is '+label+'?')
         for(const c of r.candidates)option('Link to '+c.name+(c.signals.includes('different phone')?' (different number)':''),'link',c.id)
       }else{
-        const verbs={likes:'enjoys',past_interest:'used to enjoy',employer:'worked at',former:'previously worked at',specialism:'specialises in',role:'had the role of',discussion:'mentioned',recurring:'mentioned more than once',shared_plan:'made plans with you for',experience:'shared this experience with you —'}
+        const verbs={likes:'enjoys',past_interest:'used to enjoy',employer:'worked at',former:'previously worked at',specialism:'specialises in',role:'had the role of',discussion:'mentioned',recurring:'repeatedly mentioned',shared_plan:'discussed plans with you for',experience:'joined you for'}
         add(container,'p','Did I get this right? '+r.name+' '+(verbs[r.kind]||r.kind.replaceAll('_',' ')+' —')+' '+r.value+'.')
         add(container,'small','WhatsApp · '+r.created.slice(0,10)+(r.differences.length?' · Also on record: '+r.differences.join(', '):''))
         option('Save','accept',r.contact)
