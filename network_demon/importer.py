@@ -212,6 +212,7 @@ def pending(db):
         item = json.loads(row['data'])
         item.pop('anchors',None)
         item.pop('proposals',None)
+        item.pop('deep_facts',None)
         reason, ids = index.candidates(item)
         if row['source']=='whatsapp':
             extra,item['suggested']=chat_identity.suggest(index,item)

@@ -182,9 +182,11 @@ class Handler(import_review.Handler):
                         with tempfile.TemporaryDirectory() as folder:
                             path=Path(folder)/'chat.zip'
                             path.write_bytes(raw)
-                            from . import chat_model
-                            suggestions=chat_model.analyse([path]) if self.headers.get('X-Chat-Model')=='gemma' else None
-                            result=whatsapp.stage_batch(self.server.db,[path],context,proposals=suggestions)
+                            from . import chat_model, deep_chat
+                            model=self.headers.get('X-Chat-Model')
+                            suggestions=chat_model.analyse([path]) if model=='gemma' else None
+                            deep=deep_chat.scan(path) if model=='mistral' else None
+                            result=whatsapp.stage_batch(self.server.db,[path],context,proposals=suggestions,deep=deep)
                     elif source.startswith('whatsapp'):
                         if not self.server.desktop:
                             return self.reply(b'',status=403)

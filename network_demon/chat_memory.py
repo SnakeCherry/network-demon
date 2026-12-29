@@ -42,7 +42,7 @@ def extract(messages, outgoing=(), *, timeline=None):
                 ordered.pop()
             continue
         ordered.append(turn)
-    for day,line,text,incoming in ordered:
+    for position,(day,line,text,incoming) in enumerate(ordered):
         body=text.strip().replace('’',"'")
         ordinal=date.fromisoformat(day).toordinal()
         if UNSAFE.search(body) or body.startswith("'"):
@@ -52,6 +52,7 @@ def extract(messages, outgoing=(), *, timeline=None):
         if incoming:
             body=re.sub(r"^i'm ", "I am ",body,flags=re.I)
             body=re.sub(r"^i (?:don't|do not) (like|enjoy) (.+?) any ?more[.!]*$",r"I no longer \1 \2",body,flags=re.I)
+            body=re.sub(r"^i stopped (?:liking|enjoying|loving) (.+?)(?: (?:recently|last (?:year|month)|(?:\d+ )?(?:weeks?|months?|years?) ago))?[.!]*$",r"I no longer like \1",body,flags=re.I)
             match=INTEREST.fullmatch(body)
             if match:
                 kind='past_interest' if match[1].lower().startswith(('used','no','stopped')) else 'likes'
@@ -80,7 +81,10 @@ def extract(messages, outgoing=(), *, timeline=None):
                     re.fullmatch(r"(?:yes|yeah|yep|sure|sounds good|absolutely|i'm in|see you there|let's do it)[.! ]*",body,re.I)):
                 facts['shared_plan',label]=(day,line,'pending')
             proposal=None
-        if incoming and DONE.search(body) and '?' not in body and not PLAN.search(body):
+        absent=any(not other and re.search(r"\b(?:couldn['’]t|could not|didn['’]t|did not|sorry i missed|wish i had)\b",reply,re.I)
+                   for when,_,reply,other in ordered[position+1:position+4]
+                   if date.fromisoformat(when).toordinal()-ordinal<=1)
+        if incoming and not absent and DONE.search(body) and '?' not in body and not PLAN.search(body):
             choices=activities or (set(recent) if re.search(r'\b(together|yesterday|last night|with me)\b',body,re.I) else set())
             if len(choices)==1:
                 activity=next(iter(choices))
