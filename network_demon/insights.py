@@ -9,7 +9,7 @@ from . import graph, lookup, store, temporal
 GROUP = {'affiliation':'company','employer':'company','former':'company',
          'education':'education','specialism':'expertise'}
 GAPS = [('relationship',{'relationship','met'},'Where or how did you meet?'),
-        ('expertise',{'specialism','work','role'},'What do they specialise in?'),
+        ('expertise',{'specialism'},'What do they specialise in?'),
         ('interests',{'likes','dislikes','past_interest'},'What do they enjoy?'),
         ('work',{'employer','affiliation'},'Where do they work now?')]
 PRIORITY = {'conflict':0,'check':1,'age':2,'gap':3}

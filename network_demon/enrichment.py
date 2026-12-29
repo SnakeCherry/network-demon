@@ -87,6 +87,9 @@ def review(db, key, action, *, contact, confirm=False, related=()):
             raise ValueError('Check claim ID and contact')
         if action=='revoke' and row['state']=='accepted':
             state = 'revoked'
+            if row['source'].startswith('workcheck:'):
+                db.execute("UPDATE claims SET state='revoked',decided=CURRENT_TIMESTAMP WHERE contact=? AND source=? AND state='accepted'",
+                           (contact,row['source']))
         elif action in ('accept','reject') and row['state']=='pending':
             state = 'accepted' if action=='accept' else 'rejected'
             if action=='accept':

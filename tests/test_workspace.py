@@ -84,3 +84,21 @@ class Workspace(unittest.TestCase):
         profile=ask('Tell me about Jo')
         self.assertEqual(profile['rows'][0]['name'],'Jo')
         self.assertEqual(ask('What do they like?')['rows'][0]['entries'][0]['value'],'jazz')
+
+    def test_concurrent_work_checks(self):
+        from network_demon import workplace, mobile, enrichment
+        self.db.execute("insert into contacts(name) values ('Jo')")
+        self.db.commit()
+        entry=dict(confirmed=True,person='Jo',company='Oak',role='Analyst',source='linkedin')
+        for change in [dict(confirmed=False),dict(person='Sam'),dict(company=''),dict(source='headline')]:
+            with self.assertRaises(ValueError):
+                workplace.save(self.db,1,{**entry,**change})
+        self.assertTrue(workplace.save(self.db,1,entry)['saved'])
+        self.assertFalse(workplace.save(self.db,1,entry)['saved'])
+        workplace.save(self.db,1,dict(entry,company='Pine',role='Founder'))
+        rows=mobile.snapshot(self.db)['people'][0]['entries']
+        self.assertEqual(len(rows),4)
+        self.assertEqual(len(set(r['ref'].split('workcheck:')[1] for r in rows)),2)
+        key=self.db.execute("select id from claims where value='Oak'").fetchone()[0]
+        enrichment.review(self.db,key,'revoke',contact=1)
+        self.assertEqual({e['value'] for e in mobile.snapshot(self.db)['people'][0]['entries']},{'Pine','Founder'})

@@ -16,7 +16,7 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, phone_link, store, whatsapp, lookup)
+               inbox, intake, mobile, phone_link, store, whatsapp, lookup, workplace)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
@@ -102,6 +102,8 @@ def action(server,item):
     key=item.get('id')
     if type(key) is not int:
         raise ValueError('Select an item')
+    if name=='check-work':
+        return workplace.save(db,key,item)
     if name=='finish-reminder':
         if not db.execute("SELECT 1 FROM tasks WHERE id=? AND kind='remind'",(key,)).fetchone():
             raise ValueError('Select a reminder')
