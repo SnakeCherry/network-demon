@@ -3,9 +3,24 @@ const join=values=>new Intl.ListFormat('en-GB').format(values)
 const unique=values=>[...new Set(values)]
 export function describe(person){
   const first=person.name.split(' ')[0]
-  const entries=person.entries
+  const checks=person.entries.filter(e=>e.ref?.includes('workcheck:'))
+  const entries=person.entries.filter(e=>!checks.includes(e))
   const values=kind=>unique(entries.filter(e=>e.kind===kind).map(e=>e.value))
   const paragraphs=[]
+  const seen=new Set()
+  for(const job of checks.filter(e=>e.kind==='employer').sort((a,b)=>b.date.localeCompare(a.date))){
+    const role=checks.find(r=>r.kind==='role'&&r.ref.split('workcheck:')[1]===job.ref.split('workcheck:')[1])
+    const label=(role?role.value+' at ':'')+job.value
+    if(seen.has(label))continue
+    seen.add(label)
+    const day=new Date(job.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})
+    paragraphs.push(job.ref.includes('workcheck:linkedin:')?
+      'On '+day+', '+first+' listed '+label+' as current on LinkedIn.':
+      'On '+day+', you confirmed '+first+' was working '+(role?'as '+role.value+' at ':'at ')+job.value+'.')
+  }
+  for(const role of checks.filter(e=>e.kind==='role'&&!checks.some(j=>j.kind==='employer'&&j.ref.split('workcheck:')[1]===e.ref.split('workcheck:')[1]))){
+    paragraphs.push('Recorded role — '+role.value+' ('+role.date+')')
+  }
   const schools=values('education')
   const uni=schools.find(v=>/university/i.test(v))
   const college=schools.find(v=>/college/i.test(v))

@@ -309,7 +309,11 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
   setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
-  return {sync,review,reset(){session=crypto.randomUUID()},async ask(q){
+  return {sync,review,async checkWork(data){
+    const result=await post({...data,action:'check-work'})
+    await sync()
+    return result
+  },reset(){session=crypto.randomUUID()},async ask(q){
     if(!online)return null
     q=q.replace(/#(\d+)\b/g,'$1')
     try{
