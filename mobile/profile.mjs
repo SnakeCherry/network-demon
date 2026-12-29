@@ -27,11 +27,16 @@ export function describe(person){
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
   }
-  const topics=unique(entries.filter(e=>e.kind==='discussion').sort((a,b)=>b.date.localeCompare(a.date)).map(e=>e.value))
+  const history=entries.filter(e=>e.kind==='discussion').sort((a,b)=>b.date.localeCompare(a.date))
+  const topics=unique(history.map(e=>e.value))
   if(topics.length){
     const names=topics.map(t=>/^[A-Z][a-z]+$/.test(t)?t.toLowerCase():t)
-    paragraphs.push('You’ve talked about '+join(names.slice(0,4))+'.')
-    if(names.length>4)paragraphs.push('Other topics you’ve covered include '+join(names.slice(4))+'.')
+    const latest=history[0].date
+    const when=new Date(latest+'T00:00:00')
+    const recent=Math.min(4,new Set(history.filter(e=>e.date===latest).map(e=>e.value)).size)
+    const lead=Number.isFinite(+when)?'On '+when.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+', you talked about ':'You’ve talked about '
+    paragraphs.push(lead+join(names.slice(0,recent))+'.')
+    if(names.length>recent)paragraphs.push('You’ve also discussed '+join(names.slice(recent))+'.')
   }
   return paragraphs
 }

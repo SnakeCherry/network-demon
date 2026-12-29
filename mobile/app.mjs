@@ -1,6 +1,6 @@
 import {describe} from './profile.mjs'
 import {workspace,connectedApp,draw} from './workspace.mjs'
-import {Session} from './recall.mjs'
+import {Session,memory} from './recall.mjs'
 const session=new Session()
 const $ = s=>document.querySelector(s)
 const create = (tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
@@ -42,9 +42,20 @@ $('#reset').onclick=clearChat
 async function ask(q) {
   if(!snapshot) return notify('Import a profile file in Files first.')
   let result
-  if(bridge){
+  if(bridge&&(memory(snapshot.people,q,session.focus)||(/^(which|who) (of |among )?(them|those|these) /i.test(q)&&session.ids.length))){
+    result=session.answer(snapshot.people,q)
+    bridge.reset()
+  }else if(bridge){
     $('#search button').disabled=true
-    try {result=await bridge.ask(q)}
+    try {
+      const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
+      result=await bridge.ask(named)
+      if(result){
+        session.source=snapshot.people
+        session.focus=result.subject||null
+        session.ids=result.rows.map(p=>p.id)
+      }
+    }
     finally {$('#search button').disabled=false}
   }
   result??=session.answer(snapshot.people,q)
@@ -80,7 +91,7 @@ async function ask(q) {
   }
   if(result.rows.length>1)frame.append(create('small','Try “Tell me about the second person” or “Which of those like chess?”'))
   if(result.subject) {
-    for(const [label,query] of [['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
+    for(const [label,query] of [['Last chat','What did we last discuss with them?'],['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
       const chip=create('button',label,'bare')
       // Bind chips to their original card even after a different conversation.
       chip.onclick=()=>ask(query.replace(/they|them/,'#'+result.subject))

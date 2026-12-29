@@ -24,6 +24,7 @@ TOPICS = {
 }
 FACTS = {
     'likes': r'I (?:really )?(?:love|enjoy|like) (tennis|rugby|football|theatre|photography|music|coding|cooking|hiking|climbing|running|swimming)',
+    'past_interest': r'I (?:no longer|used to) (?:like|enjoy|play) (tennis|rugby|football|theatre|photography|music|coding|cooking|hiking|climbing|running|swimming)',
     'employer': r'I work (?:at|for) ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})',
     'specialism': r'I speciali[sz]e in ([\w-]+(?: [\w-]+){0,3})',
     'role': r'I (?:am|work as) an? (designer|engineer|developer|teacher|lawyer|doctor|analyst|architect|accountant|researcher)',
@@ -64,7 +65,7 @@ def extract(messages):
         body = re.sub(r'https?://\S+', '', body).strip()
         if not body or any(c in body for c in '“”"<>') or body.startswith(('Forwarded','>')):
             continue
-        if re.match(r"^(?:now that )?I have (?:my|an) internship\b(?! (?:interview|application|offer|assessment))",body,re.I):
+        if re.match(r"^(?:now that )?I have (?:my|an) internship(?=$|[.!.,]| (?:I |at |with |for the summer))",body,re.I):
             facts['work','Internship reported'] = (day,line,'accepted')
         for kind,pattern in FACTS.items():
             match = re.fullmatch(pattern+r'[.!]?',body,0 if kind=='employer' else re.I)
@@ -79,7 +80,7 @@ def extract(messages):
         day,line = hits[-1]
         facts['discussion',topic] = (day,line,'accepted')
         if len(set(d for d,_ in hits))>=2 and topic in ('Photography','Theatre','Music','Tennis','Rugby','Football','Travel'):
-            if not any(k=='likes' and v.casefold()==topic.casefold() for k,v in facts):
+            if not any(k in ('likes','past_interest') and v.casefold()==topic.casefold() for k,v in facts):
                 facts['likes',topic] = (day,line,'pending')
     return facts
 
@@ -104,6 +105,14 @@ def ingest(db,raw,target=None,confirmation=None):
                 summary += ' (repeated topic only, check preference)'
             if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
                 state='pending'
+            if kind in ('likes','past_interest','discussion') and state=='accepted':
+                # An extended export can contain a newer observation of the same fact.
+                changed=db.execute('''UPDATE claims SET created=?,quote=? WHERE contact=? AND
+                    kind=? AND value=? AND source=? AND state='accepted' AND created<?''',
+                    (day,summary,target,kind,value,source,day))
+                if changed.rowcount:
+                    counts['updated']+=1
+                    continue
             inserted = db.execute("""INSERT OR IGNORE INTO claims
                 (contact,kind,value,quote,source,stamp,state,created,decided)
                 VALUES(?,?,?,?,?,?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
@@ -111,7 +120,7 @@ def ingest(db,raw,target=None,confirmation=None):
             counts[state if inserted.rowcount else 'repeated'] += 1
         if not confirmation:
             db.rollback()
-        elif counts['accepted']:
+        elif counts['accepted'] or counts['updated']:
             identity.invalidate(db,(target,target))
     return dict(author=author,messages=len(messages),counts=dict(counts),confirmation=digest,
                 summary=[f'{k} · {v}' for k,v in facts])
