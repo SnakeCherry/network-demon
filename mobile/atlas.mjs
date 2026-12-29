@@ -1,6 +1,6 @@
 // The overview partitions people once. In a lens a person can belong to
 // several contexts. A spoke connects a person to evidence, never two strangers.
-export const lenses=['Overview','Work','Education','Conversations','LinkedIn']
+export const lenses=['Overview','Work','Education','Conversations','People','LinkedIn']
 export function groupPeople(people,lens){
   const groups=new Map()
   for(const p of people){
@@ -11,6 +11,9 @@ export function groupPeople(people,lens){
       labels=[has('met','relationship','connection')?'How you met':
         has('exchange','discussion')?'Conversations':has('employer','role','former','specialism','work')?'Work':
         has('education')?'Education':has('connected_on')?'LinkedIn only':'No context yet']
+    }else if(lens==='People'){
+      labels=values('met','relationship','likes')
+      if(has('connection'))labels.push('Named links')
     }else if(lens==='Work'){
       labels=values('employer','former','role','specialism','work','affiliation')
     }else if(lens==='Education'){
@@ -31,7 +34,7 @@ export function groupPeople(people,lens){
     .sort((a,b)=>lens==='LinkedIn'?b.label.localeCompare(a.label):b.people.length-a.people.length||a.label.localeCompare(b.label))
 }
 
-export function atlas(people,show){
+export function atlas(people,show,open){
   const root=document.querySelector('#atlas')
   root.replaceChildren()
   root.hidden=!people?.length
@@ -52,18 +55,19 @@ export function atlas(people,show){
     Work:'Employers, roles and areas of expertise, including past work. Open a profile to check dates.',
     Education:'Shared schools and colleges. A shared school alone doesn’t establish a friendship.',
     Conversations:'Topics you’ve discussed. A mention alone doesn’t establish expertise or a preference.',
+    People:'Shared experiences, interests and named connections.',
     LinkedIn:'When you connected on LinkedIn. You may have met earlier.'
   }
   let lens='Overview',selected=null
+  let offset=0
   function draw(){
     const all=groupPeople(people,lens)
     const count=new Set(all.flatMap(g=>g.people.map(p=>p.id))).size
-    const groups=all.slice(0,6)
-    if(selected&&!groups.some(g=>g.label===selected.label))groups.splice(5,1,selected)
+    const groups=selected?selected.people.slice(offset,offset+6).map(p=>({label:p.name,person:p,people:[p]})):all.slice(0,6)
     panel.replaceChildren()
     results.replaceChildren()
     for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.textContent===lens))
-    note.textContent=hints[lens]
+    note.textContent=selected?selected.label+' · Select a person to open their profile.':hints[lens]
     if(!count)make(panel,'p','No recorded matches yet. Add a note from Capture.')
     else{
       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
@@ -75,8 +79,8 @@ export function atlas(people,show){
         for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v)
         svg.append(el)
       }
-      const hub=make(panel,'button',String(count),'hub')
-      make(hub,'small',lens==='Overview'?'people':'in view')
+      const hub=make(panel,'button',String(selected?.people.length??count),'hub')
+      make(hub,'small',selected?'← Back':lens==='Overview'?'people':'in view')
       hub.onclick=()=>pick(null)
       const slots=[[85,57],[315,227],[315,57],[85,227],[63,142],[337,142]]
       groups.forEach((g,i)=>{
@@ -90,17 +94,22 @@ export function atlas(people,show){
         const b=make(panel,'button',g.label,'cluster')
         b.style.left=x/4+'%';b.style.top=y/2.84+'%'
         b.style.setProperty('--tone',colour)
-        make(b,'strong',String(g.people.length))
+        if(!g.person)make(b,'strong',String(g.people.length))
         b.setAttribute('aria-pressed',String(selected?.label===g.label))
-        b.onclick=()=>pick(g)
+        b.onclick=()=>g.person?open(g.person):pick(g)
       })
     }
     function pick(g){
+      offset=0
       selected=g
       show(g?.people??(lens==='Overview'?people:[...new Map(all.flatMap(a=>a.people.map(p=>[p.id,p]))).values()]),g?.label||lens)
       draw()
     }
-    if(all.length>6){
+    if(selected&&selected.people.length>6){
+      if(offset>0)make(results,'button','Previous').onclick=()=>{offset-=6;draw()}
+      if(offset+6<selected.people.length)make(results,'button','Next people →').onclick=()=>{offset+=6;draw()}
+    }
+    if(!selected&&all.length>6){
       const more=make(results,'details','')
       make(more,'summary','All '+all.length+' groups')
       for(const g of all)make(more,'button',g.label+' · '+g.people.length).onclick=()=>pick(g)
