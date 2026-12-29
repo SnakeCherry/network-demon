@@ -142,7 +142,10 @@ function workplaceForm(person){
 }
 
 async function ask(q,voiceFrame=null) {
-  q=q.trim()
+  const original=q.trim()
+  q=original.replace(/^(?:hey|hi|okay|ok|um|uh)[, ]+(?=(?:who|what|why|where|how|do|can|could|would|tell|show|remind|find)\b)/i,'')
+    .replace(/^(?:(?:can|could|would) you (?:please )?|please )(?=(?:tell|show|remind|find|give)\b)/i,'')
+    .replace(/,? please[.?!]?$/i,'')
   if(!q)return
   if(!snapshot) return notify('Import a profile file in Files first.')
   let result
@@ -165,9 +168,9 @@ async function ask(q,voiceFrame=null) {
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
   const frame=create('article','')
-  const title=q.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
+  const title=original.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
   if(!voiceFrame)frame.append(create('h2',title))
-  if(result.method)frame.append(create('small',result.method))
+  if(result.method&&!/^(Local field match|Unique initials|Related wording)/.test(result.method))frame.append(create('small',result.method))
   if(result.message)frame.append(create('p',result.message))
   if(result.render){
     const controls=create('div','','inlineReview')
@@ -198,7 +201,8 @@ async function ask(q,voiceFrame=null) {
       const source=e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
       sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
     }
-    if(bridge&&result.rows.length===1&&result.subject===person.id)frame.append(rememberForm(person),workplaceForm(person))
+    const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
+    if(bridge&&full&&result.rows.length===1&&result.subject===person.id)frame.append(rememberForm(person),workplaceForm(person))
     if(person.entries.length)frame.append(sources)
   }
 
@@ -208,11 +212,13 @@ async function ask(q,voiceFrame=null) {
       if(person&&/workplace/i.test(result.message))frame.append(rememberForm(person),workplaceForm(person))
     }
   }
-  if(voiceFrame?.isConnected)voiceFrame.after(frame)
+  if(voiceFrame&&!voiceFrame.isConnected)return
+  if(voiceFrame)voiceFrame.after(frame)
   else $('#chat').append(frame)
   $('#query').placeholder='Ask a follow-up…'
-  if(!voiceFrame&&$('#query').value.trim()===q)$('#query').value=''
+  if(!voiceFrame&&$('#query').value.trim()===original)$('#query').value=''
   frame.scrollIntoView({block:'start'})
+  if(!voiceFrame&&matchMedia('(pointer:fine)').matches)$('#query').focus({preventScroll:true})
 }
 $('#search').onsubmit=e=>{e.preventDefault();ask($('#query').value)}
 function profiles(data,keepChat=false) {
@@ -371,6 +377,7 @@ function releaseClip(id){
 }
 function displayClip(item){
   const el=create('div','','voiceBubble')
+  el.setAttribute('aria-label','Voice message')
   const audio=create('audio','')
   const url=URL.createObjectURL(item.blob)
   audio.controls=true
@@ -420,7 +427,7 @@ async function resumeVoice(){
         await transaction('voices',s=>s.put(item),true)
         status.textContent=transcript
         save.hidden=false
-        if(snapshot&&transcript.length<=2000&&(/\?$/.test(transcript)||/^(who|where|when|why|what|which|how|can you|do i|did i|tell me|remind me|show me|find)\b/i.test(transcript))){
+        if(snapshot&&transcript.length<=2000&&(/\?$/.test(transcript)||/^(?:(?:hey|hi|um|uh|okay|ok)[, ]+)?(who|where|when|why|what|which|how|can you|could you|would you|do i|did i|tell me|remind me|show me|find)\b/i.test(transcript))){
           await ask(transcript,el)
         }
       }catch(err){
@@ -453,6 +460,7 @@ async function record(button){
     r.ondataavailable=e=>parts.push(e.data)
     r.onstop=async()=>{
       clearTimeout(limit)
+      clearInterval(ticker)
       stream.getTracks().forEach(t=>t.stop())
       mic.textContent='Start recording'
       talk.classList.remove('recording')
@@ -464,10 +472,16 @@ async function record(button){
       catch(err){notify('Recording not saved. '+err.message)}
     }
     r.start()
+    const began=Date.now()
+    const ticker=setInterval(()=>{
+      const seconds=Math.floor((Date.now()-began)/1000)
+      talk.querySelector('span').textContent='Stop '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+    },1000)
     const limit=setTimeout(()=>{if(r.state==='recording')r.stop()},180000)
     if(button===talk){
       mic.disabled=true
       talk.classList.add('recording')
+      talk.querySelector('span').textContent='Stop 0:00'
       talk.querySelector('span').hidden=false
       talk.setAttribute('aria-label','Stop voice message')
     }else{

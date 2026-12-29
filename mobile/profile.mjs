@@ -59,6 +59,10 @@ export function describe(person){
       (chat.mutual?' You both wrote on '+chat.mutual+' of those days.':''))
     if(chat.gap)paragraphs.push('There’s a '+chat.gap+'-day gap in their WhatsApp messages before '+stamp(chat.resumed)+'.')
   }else if(chat)paragraphs.push(first+' last messaged you on WhatsApp on '+new Date(chat.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' in this export.')
+  if(values('past_interest').length)paragraphs.push(first+' used to enjoy '+join(values('past_interest'))+'.')
+  if(values('dislikes').length)paragraphs.push(first+' doesn’t like '+join(values('dislikes'))+'.')
+  if(values('relationship').length)paragraphs.push('You know '+first+' through '+join(values('relationship'))+'.')
+  if(values('affiliation').length)paragraphs.push(first+' is listed with '+join(values('affiliation'))+'.')
   const phrases={
     relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
     role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
@@ -71,7 +75,7 @@ export function describe(person){
   if(values('offer').length)paragraphs.push(first+' offered to help with '+join(values('offer'))+'.')
   if(values('former').length)paragraphs.push(first+' previously worked at '+join(values('former'))+'.')
   for(const kind of unique(entries.map(e=>e.kind))){
-    if(['relationship_event','experience','shared_topic','shared_plan','recurring','met','offer','former','invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
+    if(['past_interest','dislikes','relationship','affiliation','relationship_event','experience','shared_topic','shared_plan','recurring','met','offer','former','invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
     const items=entries.filter(e=>e.kind===kind)
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
