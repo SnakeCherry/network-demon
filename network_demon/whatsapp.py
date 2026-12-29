@@ -173,10 +173,24 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
             previous=json.loads(old['data']) if old else {}
             suggested=(proposals or {}).get(digest,previous.get('proposals',[]))
             seen={(k,v.casefold()) for k,v in facts}
-            for k,v,d,n in reversed(suggested):
-                if (k,v.casefold()) not in seen:
-                    facts[k,v]=(d,n,'pending')
-                    seen.add((k,v.casefold()))
+            # Personal details first, then repeated and recent topics. Bound the review queue.
+            frequency=Counter((k,v.casefold()) for k,v,d,n in suggested)
+            def priority(row):
+                k,v,d,n=row
+                return (k!='discussion',frequency[k,v.casefold()],d,n)
+            selected=[]
+            for k,v,d,n in (sorted(suggested,key=priority,reverse=True) if digest in (proposals or {}) else suggested):
+                if (k,v.casefold()) in seen:
+                    continue
+                if k=='discussion' and any(re.fullmatch(words,v,re.I) and ('discussion',topic) in facts
+                                           for topic,words in TOPICS.items()):
+                    continue
+                facts[k,v]=(d,n,'pending')
+                seen.add((k,v.casefold()))
+                selected.append([k,v,d,n])
+                if len(selected)==4:
+                    break
+            suggested=selected
             days=sorted({day for day,_,_ in messages})
             activity=dict(first=days[0],last=days[-1],days=len(days)) if days else None
             item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),

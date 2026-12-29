@@ -45,8 +45,11 @@ export function describe(person){
   }
   if(values('likes').length)paragraphs.push(first+' likes '+join(values('likes'))+'.')
   if(values('specialism').length)paragraphs.push(first+' specialises in '+join(values('specialism'))+'.')
+  if(values('met').length)paragraphs.push('You met '+first+' at '+join(values('met'))+'.')
+  if(values('offer').length)paragraphs.push(first+' offered to help with '+join(values('offer'))+'.')
+  if(values('former').length)paragraphs.push(first+' previously worked at '+join(values('former'))+'.')
   for(const kind of unique(entries.map(e=>e.kind))){
-    if(['invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
+    if(['met','offer','former','invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
     const items=entries.filter(e=>e.kind===kind)
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
