@@ -173,6 +173,9 @@ def main():
     contacts.add_argument("--details", action="store_true")
     review = commands.add_parser("review-contacts", help="Private visual review on this Mac")
     review.add_argument("--trial", action="store_true", help="Resume saved trial without importing files")
+    insights = commands.add_parser("insights",help="Review gaps, changing evidence and shared contexts")
+    insights.add_argument("--contact",type=int)
+    insights.add_argument("--trial",action="store_true")
     commands.add_parser("import-review")
     resolve = commands.add_parser("resolve-import")
     resolve.add_argument("id",type=int)
@@ -192,7 +195,7 @@ def main():
         if str(args.db) == ":memory:":
             parser.error("Saved trials need a file-backed --db path")
         args.db = args.db.with_name(args.db.name + ".review.sqlite3")
-        if args.command == "review-contacts" and not args.db.exists():
+        if args.command in ("review-contacts","insights") and not args.db.exists():
             parser.error("No saved trial here. Start with import-contacts --trial.")
         print(f"Review progress saved separately in {args.db}", file=sys.stderr)
     args.db.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -212,6 +215,10 @@ def main():
         if cmd == "review-contacts":
             from . import import_review
             import_review.serve(db,trial=trial)
+            return
+        if cmd == "insights":
+            from .insights import report
+            print(json.dumps(report(db,args.contact),indent=2,ensure_ascii=False))
             return
         if cmd == "import-review":
             for row in importer.pending(db):

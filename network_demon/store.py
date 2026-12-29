@@ -19,6 +19,9 @@ def connect(path, *, uri=False):
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, blocked INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS profile_dismissals(
+            contact INTEGER REFERENCES contacts, fingerprint TEXT NOT NULL,
+            decided TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(contact,fingerprint));
         CREATE TABLE IF NOT EXISTS contact_imports(
             id INTEGER PRIMARY KEY, source TEXT NOT NULL, digest TEXT NOT NULL,
             occurrence INTEGER NOT NULL, data TEXT NOT NULL, state TEXT DEFAULT 'pending',

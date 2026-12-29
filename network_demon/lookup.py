@@ -30,7 +30,7 @@ def citation(item):
     return f"note {item['note']}"
 
 
-def evidence(profile):
+def recorded(profile):
     for c in profile.get('claims', []):
         yield dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
                    claim=c['id'], citation=c['source'], created=c['created'])
@@ -52,7 +52,7 @@ def evidence(profile):
                 if any(item['kind'] in ('likes', 'dislikes', 'past_interest')
                        for item in event['observations']):
                     continue
-                if any(entry['value'].casefold() == fact.casefold() and entry['note'] >= event['id']
+                if any(entry['value'].casefold() == fact.casefold() and (entry['created'],entry['note']) >= (event['created'],event['id'])
                        for label in ('likes', 'dislikes', 'past_interest')
                        for entry in profile['relationship'].get(label, [])):
                     continue
@@ -62,6 +62,16 @@ def evidence(profile):
             periods = [p for p in event.get('periods', []) if p['kind'] == kind]
             yield dict(kind=kind, **({'periods': periods} if periods else {}), corrected=any(c["kind"] == kind for c in event.get("corrections", [])),
                        note=event['id'], created=event['created'], value=value, quote=quote)
+
+
+def evidence(profile):
+    # Undated import claims cannot reactivate an explicitly ended preference.
+    ended = {item['value'].casefold() for kind in ('dislikes','past_interest')
+             for item in profile['relationship'].get(kind,[])}
+    for item in recorded(profile):
+        if item['kind']=='likes' and item['value'].casefold() in ended:
+            continue
+        yield item
 
 
 def describe(db, key):
