@@ -74,7 +74,23 @@ function profile(box,row){
     const p=await response.json()
     details.dataset.ready='yes'
     add(details,'b','Recorded facts')
-    for(const fact of p.facts)add(details,'p',fact.kind+' · '+fact.value+' · '+fact.recorded+' · '+fact.source)
+    for(const fact of p.facts){
+      const item=add(details,'article')
+      add(item,'p',fact.kind+' · '+fact.value+' · '+fact.recorded+' · '+fact.source)
+      const request={action:'edit-evidence',id:p.id,reference:fact}
+      if(fact.source.startsWith('claim ')){
+        button(item,'Revoke fact',request,'Withdraw this fact from '+p.name+'? Its source history remains.')
+      }else if(!['introduction','interest'].includes(fact.kind)){
+        const change={...request,replacement:fact.value}
+        const input=add(item,'input')
+        input.value=fact.value
+        input.maxLength=240
+        input.setAttribute('aria-label','Correct '+fact.kind)
+        input.oninput=()=>{change.replacement=input.value.trim()}
+        button(item,'Correct',change,()=> 'Update this fact for '+p.name+' to '+change.replacement+'?')
+        button(item,'Remove',request,'Remove this observation for '+p.name+'?')
+      }
+    }
     if(p.history.length)add(details,'b','Changes by note date')
     for(const event of p.history){
       add(details,'p',event.day+' · Note '+event.note+' · '+event.facts.map(([kind,value])=>kind+' — '+value).join(', '))

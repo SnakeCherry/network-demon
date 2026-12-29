@@ -36,7 +36,11 @@ def status(db):
                                     WHERE r.state='pending' ORDER BY n.id""")]
     pictures = [dict(id=r['id'],text=json.loads(r['data'])['text'])
                 for r in db.execute("SELECT id,data FROM images WHERE state='pending'")]
-    return dict(waiting=waiting,notes=notes,pictures=pictures,
+    tasks=[dict(r) for r in db.execute("""SELECT t.id,t.kind,t.state,c.name,n.body,
+             json_extract(r.data,'$.due') AS due FROM tasks t JOIN notes n ON t.note=n.id
+             JOIN contacts c ON n.contact=c.id JOIN reviews r ON r.note=n.id
+             WHERE t.state IN ('pending','paused') AND r.state='accepted' ORDER BY due,t.id""")]
+    return dict(waiting=waiting,notes=notes,pictures=pictures,tasks=tasks,
                 text=bool(intake.TEXT.is_file() and shutil.which(os.environ.get('ND_SERVER','llama-server'))),
                 speech=bool(shutil.which('whisper-cli') and shutil.which('ffmpeg') and
                             (intake.TURBO.is_file() or (intake.CACHE/'whisper-models/ggml-base.bin').is_file())))
@@ -91,7 +95,11 @@ def action(server,item):
     key=item.get('id')
     if type(key) is not int:
         raise ValueError('Select an item')
-    if name=='retry':
+    if name=='finish-reminder':
+        if not db.execute("SELECT 1 FROM tasks WHERE id=? AND kind='remind'",(key,)).fetchone():
+            raise ValueError('Select a reminder')
+        store.finish(db,key)
+    elif name=='retry':
         inbox.decide(db,key,True)
     elif name in ('accept','reject'):
         target=item.get('contact')
@@ -142,8 +150,11 @@ class Handler(import_review.Handler):
                     return super().do_POST()
                 size=int(self.headers.get('Content-Length','0'))
                 uploading=route=='upload'
-                if not 0<size<=(MAX_UPLOAD if uploading else 16384):
-                    raise ValueError('Check file size. Maximum upload is 32 MB.')
+                limit=MAX_UPLOAD if uploading else 16384
+                if self.headers.get('X-Source')=='outbox':
+                    limit=32_000_000
+                if not 0<size<=limit:
+                    raise ValueError('Request too large. Contacts up to 128 MiB, capture files up to 32 MB.')
                 if uploading and self.headers.get('Content-Type')=='application/octet-stream':
                     result=upload(self.server.db,self.rfile.read(size),self.headers.get('X-Source'),
                                   self.headers.get('X-Preview'))

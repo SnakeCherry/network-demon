@@ -139,6 +139,14 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       for(const p of profiles().people)add(s,'option',p.name+' #'+p.id).value=p.id
       return s
     }
+    for(const task of info.tasks){
+      const card=add(queue,'article')
+      add(card,'h2',(task.kind==='remind'?'Reminder':'Local task')+' · '+task.name)
+      add(card,'small',[task.kind,task.state,task.due].filter(Boolean).join(' · '))
+      add(card,'p',task.body)
+      if(task.kind==='remind')button(card,'Mark done',()=>perform({action:'finish-reminder',id:task.id},'Complete this reminder?'))
+      if(task.kind==='draft')add(card,'small','Local only · Automatic delivery is disabled')
+    }
     for(const row of notes){
       const card=add(queue,'article'),d=row.data
       add(card,'h2',d.name||'Review note')
@@ -149,6 +157,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       add(detail,'p',JSON.stringify(d,null,2))
       if(d.clarify)add(card,'p',(d.questions||[]).join(' ')+' Record a clearer note to continue.')
       else{
+        if(d.candidates?.length)add(card,'p','Possible matches · '+d.candidates.map(p=>p.name+' #'+p.id).join(', '))
         const target=!row.contact&&d.actions.length===1&&d.actions[0]==='save'&&!d.stop?select(card,'Choose a contact or create new'):null
         button(card,'Approve',()=>perform({action:'accept',id:row.id,contact:Number(target?.value)||null,new:!!target&&!target.value},
           target&&!target.value?'Create a new contact for '+d.name+'?':'Approve these local actions for '+(target?.selectedOptions[0]?.textContent||d.name)+'?'))
@@ -244,12 +253,14 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
     }catch(e){report.textContent=e.message}
   }
   window.addEventListener('online',()=>sync())
+  setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
   return {sync,review,reset(){session=crypto.randomUUID()},async ask(q){
     if(!online)return null
+    if(/^tell me about #\d+$/i.test(q))q=q.replace('#','')
     try{
-      const result=await post({action:'ask',session,question:q.replace(/^(tell me about )#(\d+)$/i,'$1$2')})
+      const result=await post({action:'ask',session,question:q})
       return {rows:[],method:'Mac · '+result.trace.route+' · '+(result.trace.models.join(', ')||'no model'),message:result.answer}
     }catch(e){
       if(e instanceof TypeError){online=false;state('Offline · using saved profiles',true);return null}
