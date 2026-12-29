@@ -134,7 +134,7 @@ def apply_facts(db,target,facts,counts):
 
 def stage_batch(db,paths,context,confirmed=None):
     """Stage local metadata only. Never guess a chat's owner from a display name."""
-    from . import importer
+    from . import importer,chat_identity
     confirmed=confirmed or {}
     counts=Counter()
     with db:
@@ -155,9 +155,30 @@ def stage_batch(db,paths,context,confirmed=None):
             fields=[('relationship',context)] if context else []
             if re.fullmatch(r'\+\d{8,15}',phone):
                 fields.append(('phone',phone))
-            item=dict(name=author,facts=fields,
+            item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
                       observations=[[k,v,*details] for (k,v),details in facts.items()])
             digest=hashlib.sha256(raw).hexdigest()
+            old=db.execute("SELECT id,contact,state,data FROM contact_imports WHERE source='whatsapp' AND digest=? AND occurrence=0",(digest,)).fetchone()
+            if old:
+                previous=json.loads(old['data'])
+                if old['state']!='skipped':
+                    previous.update(anchors=item['anchors'],observations=item['observations'])
+                    db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous),old['id']))
+                    if old['state']=='attached':
+                        changes=Counter()
+                        apply_facts(db,old['contact'],facts,changes)
+                        if changes['accepted'] or changes['updated']:
+                            identity.invalidate(db,(old['contact'],old['contact']))
+                counts['repeated']+=1
+                continue
+            target=confirmed.get(digest) or chat_identity.previous(db,item)
+            number=chat_identity.phone(item)
+            if number and messages and digest not in confirmed:
+                matched=index.by_key['phone',number]
+                if len(matched)==1 and (not target or target in matched):
+                    target=next(iter(matched))
+                elif matched:
+                    target=None
             created=db.execute("""INSERT OR IGNORE INTO contact_imports(source,digest,occurrence,data)
                 VALUES('whatsapp',?,0,?)""",(digest,json.dumps(item)))
             if not created.rowcount:
@@ -165,8 +186,7 @@ def stage_batch(db,paths,context,confirmed=None):
                 continue
             if not messages:
                 counts['sparse']+=1
-            if digest in confirmed:
-                target=confirmed[digest]
+            if target:
                 importer.attach(db,index,dict(id=created.lastrowid,source='whatsapp'),item,target)
                 counts['linked']+=1
             else:

@@ -5,7 +5,7 @@ import json
 import re
 from collections import Counter, defaultdict
 
-from . import contact_files, contact_rules, enrichment, graph, identity, lookup, store
+from . import chat_identity, contact_files, contact_rules, enrichment, graph, identity, lookup, store
 
 
 def tokens(name, facts):
@@ -210,7 +210,12 @@ def pending(db):
     index = Index(db)
     for row in db.execute("SELECT * FROM contact_imports WHERE state='pending' ORDER BY id"):
         item = json.loads(row['data'])
+        item.pop('anchors',None)
         reason, ids = index.candidates(item)
+        if row['source']=='whatsapp':
+            extra,item['suggested']=chat_identity.suggest(index,item)
+            item['unmatched_phone']=bool(chat_identity.phone(item) and not ids)
+            ids=list(dict.fromkeys([*ids,*extra]))
         yield dict(id=row['id'],source=row['source'],**item,reason=reason,
                    candidates=[dict(id=k,name=store.contact(db,k)['name'],**index.score(item,k),
                                     fields={f:sorted(v) for f,v in index.facts[k].items() if v}) for k in ids])
