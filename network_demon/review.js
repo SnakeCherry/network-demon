@@ -135,13 +135,54 @@ function checks(box,row){
   }
   profile(box,row)
 }
+function chatOverview(main,rows){
+  const named=rows.filter(r=>r.suggested)
+  if(named.length){
+    const box=add(main,'section')
+    add(box,'h2','Check matching names together')
+    add(box,'p','Select only the pairs you recognise. A shared name is a clue, not proof.')
+    const request={action:'confirm-names',id:0,pairs:[]}
+    for(const row of named){
+      const person=row.candidates.find(c=>c.id===row.suggested)
+      const label=add(box,'label')
+      const input=add(label,'input')
+      input.type='checkbox'
+      input.onchange=()=>{
+        request.pairs=request.pairs.filter(([id])=>id!==row.id)
+        if(input.checked)request.pairs.push([row.id,person.id])
+        apply.disabled=!request.pairs.length
+      }
+      add(label,'span',row.name+' → '+person.name+' (#'+person.id+')')
+    }
+    button(box,'Link selected names',request,()=> 'Link these '+request.pairs.length+' chats to the selected profiles?',true)
+    const apply=box.lastElementChild
+    apply.disabled=true
+  }
+  const unassigned=rows.filter(r=>r.unmatched_phone)
+  if(unassigned.length){
+    const box=add(main,'details')
+    add(box,'summary','Unmatched numbers · '+unassigned.length+' · Link when recognised')
+    for(const row of unassigned){
+      const item=add(box,'details')
+      const topics=row.observations.filter(o=>o[0]==='discussion').map(o=>o[1])
+      add(item,'summary','WhatsApp •••• '+row.name.slice(-4)+' · '+(topics.join(', ')||'No topics yet'))
+      item.ontoggle=()=>{
+        if(item.open&&!item.querySelector('section'))identity(add(item,'section'),row)
+      }
+    }
+  }
+}
 function render(){
   const main=$('main')
   main.replaceChildren()
   const q=$('#filter').value.trim().toLowerCase()
   for(const tab of document.querySelectorAll('body>nav button'))tab.setAttribute('aria-pressed',tab.id===page)
-  const rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id+' '+(r.source||'')).toLowerCase().includes(q)))
-  $('#status').textContent=rows.length+' shown · '+data.pending.length+' identities and '+data.claims.length+' facts awaiting review'
+  let rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id+' '+(r.source||'')).toLowerCase().includes(q)))
+  if(page==='pending'){
+    chatOverview(main,rows)
+    rows=rows.filter(r=>!r.unmatched_phone)
+  }
+  $('#status').textContent=rows.length+' shown · '+data.pending.filter(r=>!r.unmatched_phone).length+' identities and '+data.claims.length+' facts awaiting review'
   let start=0
   function more(){
     const subset=rows.slice(start,start+25)

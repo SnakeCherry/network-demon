@@ -45,7 +45,10 @@ def decide(db, request):
     target = request.get('contact')
     if type(key) is not int or (target is not None and type(target) is not int):
         raise ValueError('Invalid decision')
-    if action in ('new','skip','link'):
+    if action=='confirm-names':
+        from .chat_identity import review_many
+        review_many(db,request.get('pairs'))
+    elif action in ('new','skip','link'):
         if (action=='link') != (target is not None):
             raise ValueError('Check the selected contact')
         importer.resolve(db,key,target,action=='skip')
