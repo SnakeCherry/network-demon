@@ -58,3 +58,14 @@ class DeepProfiles(unittest.TestCase):
             enrichment.review(db,row['id'],'reject',contact=1)
             whatsapp.stage_batch(db,[path],'Durham',deep={key:predictions})
             self.assertEqual([r[0] for r in db.execute("SELECT state FROM claims WHERE value='Maple Works'")],['rejected'])
+
+    def test_interest_needs_evidence(self):
+        rows=[(DAY,1,'The pottery class is full.')]
+        self.assertIsNone(deep.preference('likes','pottery',1,rows))
+        rows.append(('2025-01-05',3,'Another pottery class this week.'))
+        self.assertEqual(deep.preference('likes','pottery',1,rows)[0],'recurring')
+        rows.append(('2025-02-01',4,'I love pottery.'))
+        self.assertEqual(deep.preference('likes','pottery',1,rows),('likes','2025-02-01',4))
+        rows.append(('2025-03-01',5,'I quit pottery.'))
+        self.assertIsNone(deep.preference('likes','pottery',1,rows))
+        self.assertEqual(deep.preference('past_interest','pottery',5,rows)[0],'past_interest')

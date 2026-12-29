@@ -99,6 +99,30 @@ DECLINE=re.compile(r"\b(?:cancel\w*|another time|sold out|wrong (?:person|chat)|
 AGREE=re.compile(r"^(?:yes|yeah|yep|sure|absolutely|sounds good|count me in|i'm in|see you there|let's do it|works for me|perfect)\b",re.I)
 
 
+ENJOY=re.compile(r"\b(?:love|loving|like|enjoy\w*|obsessed with|interested in|highlight of my|favou?rite|hobby|keen on|fan of|really into|can(?:not|'t) wait|every weekend|always play)\b",re.I)
+ENDED=re.compile(r"\b(?:used to|stopped|no longer|gave up|quit|lost interest|anymore)\b",re.I)
+
+
+def preference(kind,value,line,incoming):
+    """Look for direct support from the contact, including another session on the same topic."""
+    phrase=re.compile(r'(?<!\w)'+re.escape(value)+r'(?!\w)',re.I)
+    mentions=[(day,n,t) for day,n,t in incoming if phrase.search(t) and
+              not (THIRD.search(t) or SKIP.search(t) or '?' in t or re.search(
+                  r"\b(?:said|told|you|wish|if|might|would|not|never|don't|didn't)\b",t,re.I))]
+    if not any(n==line for _,n,_ in mentions):
+        return None
+    for day,n,t in sorted(mentions,reverse=True):
+        ended=ENDED.search(t)
+        if ended or ENJOY.search(t):
+            if kind==('past_interest' if ended else 'likes'):
+                return kind,day,n
+            return None
+    if len({day for day,_,_ in mentions})>=2 and len(value)>3:
+        day,n,_=max(mentions)
+        return 'recurring',day,n
+    return None
+
+
 def filter_results(incoming,outgoing,results):
     """Revalidate checkpointed proposals against the source before staging."""
     from datetime import date
@@ -116,6 +140,12 @@ def filter_results(incoming,outgoing,results):
                 yield kind,value,d,line
             continue
         if THIRD.search(body):
+            continue
+        if kind in ('likes','past_interest'):
+            supported=preference(kind,value,line,incoming)
+            if supported:
+                label,when,ref=supported
+                yield label,value,when,ref
             continue
         if kind in ('experience','shared_plan'):
             nearby=[r for r in turns[max(0,i-4):i+5]
