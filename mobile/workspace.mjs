@@ -1,0 +1,259 @@
+export const connectedApp=/^\/nd-[\w-]+\/$/.test(location.pathname)
+const $=s=>document.querySelector(s)
+function add(parent,tag,text=''){
+  const el=document.createElement(tag)
+  el.textContent=text
+  parent.append(el)
+  return el
+}
+function button(parent,text,fn){
+  const b=add(parent,'button',text)
+  b.onclick=fn
+  return b
+}
+function normal(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
+export function draw(people,ask){
+  const input=$('#centre'), list=$('#matches'), root=$('#diagram')
+  const groups={affiliation:'Work',former:'Work',employer:'Work',education:'Education',specialism:'Expertise'}
+  const byName=new Map()
+  for(const p of people){
+    const n=normal(p.name)
+    byName.set(n,byName.has(n)?null:p.id)
+  }
+  function render(p){
+    root.replaceChildren()
+    if(!p)return add(root,'p','Load profiles in Files to start exploring.')
+    const keys=new Map(), names=new Set()
+    for(const e of p.entries){
+      if(groups[e.kind])keys.set(groups[e.kind]+normal(e.value),e.value)
+      if(e.kind==='connection')names.add(byName.get(normal(e.value)))
+    }
+    const links=[]
+    for(const other of people){
+      if(other.id===p.id)continue
+      const reasons=new Set()
+      let direct=names.has(other.id)
+      for(const e of other.entries){
+        if(e.kind==='connection' && byName.get(normal(e.value))===p.id)direct=true
+        const group=groups[e.kind],value=keys.get(group+normal(e.value))
+        if(group && value)reasons.add(group+' · '+value)
+      }
+      if(direct||reasons.size)links.push({other,direct,reasons:[...(direct?['Named connection']:[]),...reasons]})
+    }
+    links.sort((a,b)=>Number(b.direct)-Number(a.direct)||b.reasons.length-a.reasons.length)
+    add(root,'h2',p.name+' · '+links.length+' links')
+    add(root,'p','Shared contexts alone do not establish acquaintance. Select a person to move through the network.')
+    const canvas=add(root,'canvas'),ctx=canvas.getContext('2d')
+    canvas.width=1000;canvas.height=820
+    const nodes=[{x:500,y:410,p},...links.slice(0,8).map(({other,direct},i)=>{
+      const a=i*2*Math.PI/Math.min(links.length,8)-Math.PI/2
+      return {x:500+334*Math.cos(a),y:410+305*Math.sin(a),p:other,direct}
+    })]
+    for(const n of nodes.slice(1)){
+      ctx.beginPath();ctx.moveTo(500,410);ctx.lineTo(n.x,n.y)
+      ctx.setLineDash(n.direct?[]:[10,10]);ctx.strokeStyle=n.direct?'#256a59':'#a4b8a2';ctx.lineWidth=5;ctx.stroke()
+    }
+    for(const n of nodes){
+      ctx.fillStyle=n.p===p?'#143e38':n.direct?'#337460':'#dfedda'
+      ctx.beginPath();ctx.roundRect(n.x-148,n.y-45,296,90,36);ctx.fill()
+      ctx.fillStyle=n.p===p||n.direct?'white':'#143e38';ctx.font='bold 32px system-ui';ctx.textAlign='center'
+      ctx.fillText(n.p.name,n.x,n.y+10,268)
+    }
+    canvas.onclick=e=>{
+      const r=canvas.getBoundingClientRect(),scale=Math.min(r.width/1000,r.height/820)
+      const x=(e.clientX-r.left-r.width/2)/scale+500,y=(e.clientY-r.top-r.height/2)/scale+410
+      const hit=nodes.find(n=>Math.abs(x-n.x)<148&&Math.abs(y-n.y)<45)
+      if(hit)render(hit.p)
+    }
+    button(root,'Open profile',()=>{ $('nav [data-page=ask]').click();ask('Tell me about #'+p.id) })
+    let offset=0
+    function more(){
+      for(const link of links.slice(offset,offset+30)){
+        const el=button(root,link.other.name,()=>{render(link.other);root.scrollIntoView()})
+        el.className='result'
+        add(el,'small',link.reasons.join(' • '))
+      }
+      offset+=30
+      if(offset<links.length)button(root,'Show more',e=>{e.target.remove();more()})
+    }
+    more()
+  }
+  input.oninput=()=>{
+    list.replaceChildren()
+    const match=people.filter(p=>normal(p.name+' #'+p.id).includes(normal(input.value)))
+    for(const p of match.slice(0,5))button(list,p.name+' #'+p.id,()=>render(p))
+    if(!match.length)add(list,'p','No matching people.')
+  }
+  input.value='';input.oninput()
+  render(people[0])
+}
+
+export function workspace({notify,navigate,replace,refresh,transaction,profiles}){
+  const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
+  let online=false, syncing=null, session=crypto.randomUUID(), pending=false
+  for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
+  $('#forget').closest('article').hidden=true
+  $('#transfer').textContent='Each capture stays here until your Mac confirms receipt. You can also export a private backup.'
+  $('#welcome h2').textContent='Start with your contacts'
+  $('#welcome p').textContent='Preview a contact export from Apple, Google, Samsung or LinkedIn before adding it to your Mac.'
+  function state(text,offline=false){
+    banner.className=offline?'offline':''
+    banner.textContent=text
+    $('#syncState').textContent=text
+  }
+  async function request(path,options={}){
+    const response=await fetch(path,{cache:'no-store',...options})
+    if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Mac unavailable')
+    return response.json()
+  }
+  const post=data=>request('action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const upload=(body,source,confirmation='')=>request('upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Source':source,'X-Preview':confirmation},body})
+  async function perform(data,question){
+    if(question&&!confirm(question))return
+    if(pending)return
+    pending=true
+    state('Processing on Mac…')
+    try{
+      await post(data)
+      await sync()
+      if(online)frame.src='review'
+    }catch(e){notify(e.message);state('Action incomplete · '+e.message,true)}
+    finally{pending=false}
+  }
+  function renderQueue(info){
+    queue.replaceChildren()
+    const {waiting,notes,pictures}=info
+    add(queue,'h2','Inbox · '+(waiting.length+notes.length+pictures.length))
+    if(waiting.length){
+      add(queue,'p',waiting.length+' waiting · Text model '+(info.text?'available':'missing')+' · Speech '+(info.speech?'available':'missing'))
+      button(queue,'Process inbox',()=>perform({action:'process'}))
+      for(const w of waiting.filter(w=>w.state==='failed')){
+        const card=add(queue,'article')
+        add(card,'p',w.kind+' #'+w.id+' · '+w.error)
+        button(card,'Retry',async()=>{await perform({action:'retry',id:w.id});await perform({action:'process'})})
+      }
+    }
+    function select(card,placeholder){
+      const s=add(card,'select')
+      add(s,'option',placeholder).value=''
+      for(const p of profiles().people)add(s,'option',p.name+' #'+p.id).value=p.id
+      return s
+    }
+    for(const row of notes){
+      const card=add(queue,'article'),d=row.data
+      add(card,'h2',d.name||'Review note')
+      add(card,'p',row.body)
+      add(card,'small','Proposed actions · '+d.actions.join(', '))
+      const detail=add(card,'details')
+      add(detail,'summary','Inspect proposed facts')
+      add(detail,'p',JSON.stringify(d,null,2))
+      if(d.clarify)add(card,'p',(d.questions||[]).join(' ')+' Record a clearer note to continue.')
+      else{
+        const target=!row.contact&&d.actions.length===1&&d.actions[0]==='save'&&!d.stop?select(card,'Choose a contact or create new'):null
+        button(card,'Approve',()=>perform({action:'accept',id:row.id,contact:Number(target?.value)||null,new:!!target&&!target.value},
+          target&&!target.value?'Create a new contact for '+d.name+'?':'Approve these local actions for '+(target?.selectedOptions[0]?.textContent||d.name)+'?'))
+      }
+      button(card,'Reject',()=>perform({action:'reject',id:row.id},'Reject this proposal?'))
+    }
+    for(const row of pictures){
+      const card=add(queue,'article')
+      add(card,'h2','Image #'+row.id)
+      add(card,'p',row.text)
+      const choice=select(card,'Verify a name in the image')
+      button(card,'Attach',()=>choice.value?perform({action:'attach',id:row.id,contact:Number(choice.value)},'Attach to '+choice.selectedOptions[0].textContent+'?'):notify('Select a person first.'))
+      button(card,'Reject',()=>perform({action:'reject-image',id:row.id},'Reject image?'))
+    }
+  }
+  async function exchange(announce){
+    state('Checking Mac…')
+    try{
+      let info=await request('state',{signal:AbortSignal.timeout(10000)})
+      online=true
+      const ids=await transaction('items',s=>s.getAllKeys())
+      for(const id of ids){
+        const item=await transaction('items',s=>s.get(id))
+        if(!item)continue
+        const receipt=await upload(JSON.stringify({format:'nd-outbox-1',items:[item]}),'outbox')
+        if(receipt.queued+receipt.repeated!==1)throw Error('Missing receipt')
+        await transaction('items',s=>s.delete(id),true)
+      }
+      if(ids.length)info=await request('state')
+      const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
+      if(changed)await replace(info.profiles)
+      $('#ledger').textContent=info.trial?'Saved review · Mac':'Live contacts · Mac'
+      renderQueue(info.queue)
+      const n=info.queue.waiting.length
+      state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+' people · '+n+' awaiting processing · '+new Date().toLocaleTimeString())
+      if(announce)notify('Received by Mac. Open Review to process.')
+      if(info.desktop&&window.setupPhone)window.setupPhone(post)
+    }catch(e){
+      online=false
+      frame.hidden=true
+      state('Sync paused · '+e.message+' · Unsent items stay on device.',true)
+    }finally{await refresh()}
+  }
+  async function sync(announce=false){
+    if(syncing){
+      await syncing
+      if(!announce)return
+    }
+    syncing=exchange(announce)
+    try{await syncing}finally{syncing=null}
+  }
+  async function review(){
+    await sync()
+    frame.hidden=!online
+    if(online)frame.src='review'
+    else queue.textContent='Open the Mac app to review saved changes.'
+  }
+  $('#reloadReview').onclick=review
+  $('#syncNow').onclick=()=>sync()
+  $('#snapshot').onclick=()=>{
+    if(!profiles())return notify('Sync profiles first.')
+    const url=URL.createObjectURL(new Blob([JSON.stringify(profiles())],{type:'application/json'}))
+    Object.assign(document.createElement('a'),{href:url,download:'nd-profiles-'+Date.now()+'.json'}).click()
+    setTimeout(()=>URL.revokeObjectURL(url),60000)
+  }
+  $('#source').onchange=()=>{
+    $('#preview').textContent=$('#source').value==='outbox'?'Import outbox':'Preview import'
+    $('#report').replaceChildren()
+  }
+  $('#importFile').onchange=()=>$('#report').replaceChildren()
+  $('#preview').onclick=async()=>{
+    const file=$('#importFile').files[0],source=$('#source').value,report=$('#report')
+    if(!file)return notify('Choose an export first.')
+    report.textContent='Reading file…'
+    try{
+      const data=await upload(file,source)
+      if(source==='outbox'){
+        report.textContent=data.queued+' queued · '+data.repeated+' repeated'
+        await sync();return
+      }
+      report.replaceChildren()
+      add(report,'p',file.name+'\n'+Object.entries(data.counts).map(([k,v])=>k.replaceAll('_',' ')+' · '+v).join('\n'))
+      add(report,'small',data.awaiting_review+' identities would await review. No changes saved yet.')
+      button(report,'Apply import',async e=>{
+        if(!confirm('Import the previewed contacts into this Mac workspace?'))return
+        e.target.disabled=true
+        try{
+          await upload(file,source,data.confirmation)
+          report.textContent='Imported. Use Review for unresolved records.'
+          await sync()
+        }catch(err){report.textContent=err.message}
+      })
+    }catch(e){report.textContent=e.message}
+  }
+  window.addEventListener('online',()=>sync())
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
+  window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
+  return {sync,review,reset(){session=crypto.randomUUID()},async ask(q){
+    if(!online)return null
+    try{
+      const result=await post({action:'ask',session,question:q.replace(/^(tell me about )#(\d+)$/i,'$1$2')})
+      return {rows:[],method:'Mac · '+result.trace.route+' · '+(result.trace.models.join(', ')||'no model'),message:result.answer}
+    }catch(e){
+      if(e instanceof TypeError){online=false;state('Offline · using saved profiles',true);return null}
+      return {rows:[],message:e.message}
+    }
+  }}
+}

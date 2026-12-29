@@ -1,6 +1,5 @@
 """A single browser workspace for the local ledger and offline clients."""
 import argparse
-import base64
 from collections import OrderedDict
 from contextlib import closing
 import hashlib
@@ -145,6 +144,18 @@ class Handler(import_review.Handler):
             self.reply(json.dumps(dict(error=str(exc))).encode(),status=409)
 
 
+def prefix(path,device):
+    token=path.with_name(path.name+'.'+device+'.key')
+    if not token.exists():
+        with token.open('x') as out:
+            os.chmod(token,0o600)
+            out.write(secrets.token_urlsafe(24))
+    key=token.read_text().strip()
+    if len(key)!=32 or not all(ch.isalnum() or ch in '_-' for ch in key):
+        raise ValueError('Invalid workspace key')
+    return '/nd-'+key+'/'
+
+
 def serve(db,path,port,trial=False):
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
         server.origin='http://127.0.0.1:'+str(server.server_port)
@@ -153,7 +164,7 @@ def serve(db,path,port,trial=False):
         server.policy=POLICY
         server.sessions=OrderedDict()
         server.lock=threading.RLock()
-        server.prefix='/nd-'+secrets.token_urlsafe(24)+'/'
+        server.prefix=prefix(path,'desktop')
         print(server.origin+server.prefix,flush=True)
         server.serve_forever()
 

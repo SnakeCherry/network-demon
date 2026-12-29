@@ -25,7 +25,7 @@ def snapshot(db):
     grouped = {}
     for r in db.execute("""
             SELECT c.*,a.name FROM claims c JOIN active_contacts a ON c.contact=a.id
-            WHERE c.state='pending' AND c.source LIKE 'import:%' ORDER BY c.id"""):
+            WHERE c.state='pending' AND (c.source LIKE 'import:%' OR c.source LIKE 'image:%') ORDER BY c.id"""):
         key = (r['contact'],r['kind'],r['value'],r['stamp'])
         if key not in grouped:
             grouped[key] = dict(r,differences=enrichment.conflicts(db,r),sources=[],related=[])

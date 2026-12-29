@@ -2,12 +2,13 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#143e38">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Network Demon</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script>
 </head><body>
 <header><img src="icon.png" alt="" width="38" height="38"><strong>Network Demon</strong><small id="ready">Preparing…</small></header>
+<div id="connection" hidden></div>
 <main>
 <section id="ask">
 <div class="line"><h1>My network</h1><button id="reset" class="bare">Clear chat</button></div>
@@ -25,12 +26,32 @@
 <label>Or choose an audio file<input type="file" id="voice" accept="audio/*"></label></article>
 <article><h2>Card or photo</h2><label>Choose a JPEG or PNG<input type="file" id="image" accept="image/jpeg,image/png"></label></article>
 <p>Choosing a file saves it locally. Maximum 15 MB each.</p></section>
-<section id="files" hidden><h1>On this device</h1>
+<section id="map" hidden>
+<h1>Connections</h1>
+<p>Choose a person to explore shared organisations and recorded links.</p>
+<input id="centre" type="search" placeholder="Find a person…" aria-label="Find a person for the map">
+<div id="matches"></div><div id="diagram"></div></section>
+<section id="reviewPage" hidden>
+<div class="line"><h1>Review</h1><button id="reloadReview" class="bare">Refresh</button></div>
+<div id="queue"></div><iframe hidden id="reviewFrame" title="Profile checks and contact review"></iframe></section>
+<section id="files" hidden>
+<div id="bridge" hidden>
+<h1>Sync & import</h1><article><h2 id="ledger">Mac workspace</h2>
+<p id="syncState"></p><button id="syncNow">Sync now</button>
+<button id="snapshot" class="bare">Export profiles</button>
+<div id="pairing" hidden></div></article>
+<article><h2>Import to Mac</h2>
+<label>Source<select id="source"><option value="apple">Apple Contacts · vCard</option>
+<option value="samsung">Samsung Contacts · vCard</option><option value="linkedin">LinkedIn · CSV</option>
+<option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
+<input type="file" id="importFile" aria-label="Choose contact file" accept=".vcf,.csv,.json">
+<button id="preview">Preview import</button><div id="report"></div></article>
+</div><h1>On this device</h1>
 <article><h2>Profiles</h2><p id="summary"></p><label>Replace with an approved copy<input id="load" type="file" accept=".json,application/json"></label>
 <button id="forget" class="bare">Remove profiles</button></article>
-<h2>Outbox</h2><p>Export to Files and transfer privately. Keep each item until your Mac confirms import. Clearing browser data can erase unsent captures.</p>
+<h2>Outbox</h2><p id="transfer">Export to Files and transfer privately. Keep each item until your Mac confirms import. Clearing browser data can erase unsent captures.</p>
 <button id="send">Export outbox</button><div id="items"></div></section>
 </main>
 <aside role="status" hidden></aside>
-<nav aria-label="Sections"><button data-page="ask" aria-current="page">Network</button><button data-page="capture">＋ Capture</button><button data-page="files">Files <span id="count"></span></button></nav>
+<nav aria-label="Sections"><button data-page="ask" aria-current="page">Network</button><button data-page="map">Map</button><button data-page="capture">Capture</button><button hidden id="reviewTab" data-page="reviewPage">Review</button><button data-page="files">Files <span id="count"></span></button></nav>
 </body></html>
