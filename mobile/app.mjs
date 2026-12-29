@@ -1,3 +1,4 @@
+import {describe} from './profile.mjs'
 import {workspace,connectedApp,draw} from './workspace.mjs'
 import {Session} from './recall.mjs'
 const session=new Session()
@@ -49,18 +50,33 @@ async function ask(q) {
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
   const frame=create('article','')
-  frame.append(create('h2',q))
+  const title=q.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
+  if(!(/^tell me about /i.test(q)&&result.rows.length===1))frame.append(create('h2',title))
   if(result.method)frame.append(create('small',result.method))
-  if(result.message) frame.append(create('p',result.message))
-  for(const [i,person] of result.rows.entries()) {
-    const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name+' · #'+person.id,'result')
+  if(result.message)frame.append(create('p',result.message))
+  for(const [i,person] of result.rows.entries()){
+    const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name,'result')
+    card.dataset.person=person.id
     card.onclick=()=>ask('Tell me about #'+person.id)
-    if(person.restricted) card.append(create('small','Outreach restricted'))
-    for(const e of person.entries) {
-      card.append(create('div',e.kind.replaceAll('_',' ')+' · '+e.value),
-        create('small',e.date+' · '+e.ref))
-    }
+    if(person.restricted)card.append(create('small','Outreach restricted'))
+    const paragraphs=describe(person)
+    for(const text of paragraphs)card.append(create('span',text))
     frame.append(card)
+    if(!person.entries.length)frame.append(create('p','You’ve saved this contact. Add a note about how you met.'))
+    const sources=create('details','')
+    sources.append(create('summary','Sources and dates'))
+    for(const e of person.entries){
+      if(['phone','website','email'].includes(e.kind)){
+        const link=create('a',e.kind==='website'&&/^https:\/\/(www\.)?linkedin\.com\//i.test(e.value)?'LinkedIn profile':e.value)
+        if(e.kind==='phone'&&/^\+?[0-9 ]+$/.test(e.value))link.href='tel:'+e.value
+        if(e.kind==='email'&&/^[^?\s]+@[^?\s]+$/.test(e.value))link.href='mailto:'+e.value
+        if(e.kind==='website'&&/^https:\/\//i.test(e.value)){link.href=e.value;link.target='_blank';link.rel='noopener noreferrer'}
+        frame.append(link)
+      }
+      const source=e.ref.match(/import:([^: ]+)/)?.[1]||'Saved note'
+      sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
+    }
+    if(person.entries.length)frame.append(sources)
   }
   if(result.rows.length>1)frame.append(create('small','Try “Tell me about the second person” or “Which of those like chess?”'))
   if(result.subject) {
@@ -83,11 +99,19 @@ function profiles(data,keepChat=false) {
   $('#welcome').hidden=!!data?.people.length
   $('#forget').hidden=!data
   $('#peopleTitle').hidden=!data?.people.length
+  const filter=$('#filterPeople')
+  filter.hidden=!data?.people.length
+  filter.oninput=()=>renderPeople(data,filter.value.trim().toLowerCase())
+  filter.oninput()
+}
+function renderPeople(data,query) {
+  const rows=(data?.people||[]).filter(p=>p.name.toLowerCase().includes(query))
   $('#people').replaceChildren()
-  if(data?.people.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
-  for(const p of data?.people.slice(0,100) || []) {
-    const btn=create('button',p.name+' · #'+p.id)
-    btn.append(create('small',p.entries.find(e=>['specialism','role','employer'].includes(e.kind))?.value || 'View profile'))
+  if(query&&!rows.length)$('#people').append(create('small','No matching people.'))
+  if(rows.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
+  for(const p of rows.slice(0,100)) {
+    const btn=create('button',p.name)
+    btn.append(create('small',p.entries.find(e=>['specialism','role','employer','education','discussion'].includes(e.kind))?.value || 'View profile'))
     btn.onclick=()=>ask('Tell me about #'+p.id)
     $('#people').append(btn)
   }

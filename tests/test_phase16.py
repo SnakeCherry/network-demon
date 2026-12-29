@@ -8,6 +8,7 @@ from network_demon import importer, store
 class Archives(unittest.TestCase):
     def test_linkedin(self):
         db = store.connect(':memory:')
+        self.addCleanup(db.close)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'export.zip.zip'
             with zipfile.ZipFile(path,'w') as archive:
@@ -23,3 +24,49 @@ class Archives(unittest.TestCase):
                 archive.writestr('Connections.csv','ambiguous')
             with self.assertRaises(ValueError):
                 importer.run(db,files,True)
+
+
+class Chats(unittest.TestCase):
+    def chat(self, extra=''):
+        import io
+        raw=io.BytesIO()
+        with zipfile.ZipFile(raw,'w') as z:
+            z.writestr('chat.md','# WhatsApp Chat Export: Jo\nI love music')
+            z.writestr('chat.txt','''[10/27/26, 9:57:07 AM] Me: I work at Oak.
+[10/27/26, 9:58:07 AM] Jo: I love tennis.
+[10/27/26, 9:59:07 AM] Jo: PRIVATE_SENTINEL my friend plays rugby
+[10/28/26, 9:59:07 AM] Jo: rugby?
+[10/28/26, 9:59:07 AM] Jo: He said "I work at Oak."
+'''+extra)
+        return raw.getvalue()
+
+    def test_chat(self):
+        from network_demon import whatsapp, mobile, import_review, enrichment
+        db=store.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute("insert into contacts(name) values ('Jo'),('Sam')")
+        db.commit()
+        raw=self.chat()
+        preview=whatsapp.ingest(db,raw,1)
+        self.assertEqual(db.execute('select count(*) from claims').fetchone()[0],0)
+        with self.assertRaises(ValueError):
+            whatsapp.ingest(db,raw,2,preview['confirmation'])
+        result=whatsapp.ingest(db,raw,1,preview['confirmation'])
+        self.assertEqual(result['counts']['pending'],1)
+        people=mobile.snapshot(db)
+        self.assertEqual({e['value'] for e in people['people'][0]['entries']},{'tennis','Tennis','Rugby'})
+        review=import_review.snapshot(db)
+        self.assertNotIn('PRIVATE_SENTINEL',str((people,review)))
+        claim=review['claims'][0]
+        enrichment.review(db,claim['id'],'reject',contact=1)
+        self.assertEqual(whatsapp.ingest(db,raw,1,preview['confirmation'])['counts'],{'repeated':4})
+        self.assertFalse(import_review.snapshot(db)['claims'])
+        with self.assertRaises(ValueError):
+            whatsapp.parse(self.chat('[10/28/26, 9:59:07 AM] Max: Hi'))
+
+    def test_school_org(self):
+        from network_demon import contact_rules
+        item=dict(name='Jo', facts=[('affiliation','College - CITY'),('affiliation','Oak')])
+        contact_rules.prepare(item,dict(education={'College - City':['College','University']}))
+        self.assertEqual(item['facts'],[('affiliation','Oak')])
+        self.assertEqual(item['education'],['College','University'])

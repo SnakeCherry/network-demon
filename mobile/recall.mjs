@@ -4,6 +4,7 @@ const help = [...skills, 'offer', 'introduction', ...jobs]
 const normalize = s => s.trim().toLowerCase().replace(/[?.!]+$/, '').replace(/\s+/g, ' ')
 const same = (a,b) => normalize(a) === normalize(b)
 const fields = [
+  [/^what (?:did we|did i) (?:discuss|talk about) with (.+)$/, ['discussion']],
   [/^what (?:does|do|did) (.+) (?:like|enjoy)$/, ['likes']],
   [/^what (?:is|are) (.+) interested in$/, ['likes']],
   [/^where (?:does|did|do) (.+) work$/, jobs],

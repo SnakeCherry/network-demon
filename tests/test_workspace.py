@@ -54,3 +54,33 @@ class Workspace(unittest.TestCase):
         with patch.object(phone_link,'config',side_effect=[status,{'Web':{'host:9443':{}}}]):
             with self.assertRaisesRegex(ValueError,'in use'):
                 phone_link.PhoneLink().start(None)
+
+    def test_usb_is_desktop_only_and_releases_mapping(self):
+        from collections import OrderedDict
+        import threading
+        host=SimpleNamespace(db=self.db,desktop=False,phone=phone_link.PhoneLink(),
+                             RequestHandlerClass=workspace.Handler,phone_prefix='/nd-test/',
+                             sessions=OrderedDict(),trial=True,lock=threading.RLock(),policy='')
+        with self.assertRaises(ValueError):
+            workspace.action(host,dict(action='phone-usb'))
+        host.desktop=True
+        with patch.object(phone_link.shutil,'which',return_value='adb'),patch.object(phone_link.subprocess,'run') as run:
+            try:
+                result=workspace.action(host,dict(action='phone-usb'))
+                self.assertTrue(result['usb'])
+                self.assertIn('--no-rebind',run.call_args_list[0].args[0])
+                self.assertFalse(host.phone.listener.desktop)
+                self.assertEqual(host.phone.listener.prefix,host.phone_prefix)
+            finally:
+                host.phone.stop()
+            self.assertIn('--remove',run.call_args.args[0])
+
+    def test_profile_card_and_follow_up(self):
+        from collections import OrderedDict
+        save(self.db,'Jo likes jazz.','Jo',interest='jazz')
+        host=SimpleNamespace(db=self.db,desktop=True,sessions=OrderedDict())
+        def ask(text):
+            return workspace.action(host,dict(action='ask',session='a',question=text))
+        profile=ask('Tell me about Jo')
+        self.assertEqual(profile['rows'][0]['name'],'Jo')
+        self.assertEqual(ask('What do they like?')['rows'][0]['entries'][0]['value'],'jazz')

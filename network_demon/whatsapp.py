@@ -1,0 +1,117 @@
+"""Read paired WhatsApp TXT/Markdown exports. Never persist message bodies."""
+from collections import Counter, defaultdict
+from datetime import datetime
+import hashlib
+import io
+import json
+import re
+import zipfile
+
+from . import enrichment, identity, store
+
+LINE = re.compile(r'^\[(\d+/\d+/\d+, \d+:\d+:\d+ [AP]M)\] ([^:\n]{1,120}): (.+)$')
+TOPICS = {
+    'Photography': r'photography|photoshoot|camera|lightroom',
+    'Theatre': r'theatre|theater|rehearsal|stage productions?',
+    'Filmmaking': r'film ?making|cinematography',
+    'Software development': r'coding|programming|hackathon|github|python',
+    'AI tools': r'ai|claude|chatgpt|llms?',
+    'Finance': r'finance|banking|investing',
+    'Internships': r'internships?',
+    'Rugby': r'rugby', 'Tennis': r'tennis', 'Football': r'football',
+    'Music': r'piano|guitar|orchestra|music',
+    'Travel': r'travelling|backpacking',
+}
+FACTS = {
+    'likes': r'I (?:really )?(?:love|enjoy|like) (tennis|rugby|football|theatre|photography|music|coding|cooking|hiking|climbing|running|swimming)',
+    'employer': r'I work (?:at|for) ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})',
+    'specialism': r'I speciali[sz]e in ([\w-]+(?: [\w-]+){0,3})',
+    'role': r'I (?:am|work as) an? (designer|engineer|developer|teacher|lawyer|doctor|analyst|architect|accountant|researcher)',
+}
+
+
+def parse(raw):
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            def part(ext):
+                entries = [e for e in archive.infolist() if e.filename.lower().endswith(ext)]
+                if len(entries)!=1 or entries[0].file_size > 32*1024*1024:
+                    raise ValueError('Choose one chat ZIP with one TXT and one Markdown file under 32 MiB each')
+                return archive.read(entries[0]).decode('utf-8-sig')
+            heading = part('.md').partition('\n')[0].strip()
+            text = part('.txt')
+    except (zipfile.BadZipFile, RuntimeError) as exc:
+        raise ValueError('Choose an unencrypted WhatsApp ZIP') from exc
+    author = heading.partition(': ')[2]
+    senders, messages = set(), []
+    for number,line in enumerate(text.splitlines(),1):
+        match = LINE.fullmatch(line.replace('\u202f',' ').lstrip('\u200e'))
+        if not match:
+            continue
+        stamp, sender, body = match.groups()
+        senders.add(sender)
+        if sender == author:
+            day = datetime.strptime(stamp,'%m/%d/%y, %I:%M:%S %p').date().isoformat()
+            messages.append((day,number,body))
+    if len(senders)!=2 or not messages or not author:
+        raise ValueError('Expected a two-person chat with a matching sender and US timestamps')
+    return author, messages
+
+
+def extract(messages):
+    facts, mentions = {}, defaultdict(list)
+    for day,line,body in sorted(messages):
+        body = re.sub(r'https?://\S+', '', body).strip()
+        if not body or any(c in body for c in '“”"<>') or body.startswith(('Forwarded','>')):
+            continue
+        if re.match(r"^(?:now that )?I have (?:my|an) internship\b(?! (?:interview|application|offer|assessment))",body,re.I):
+            facts['work','Internship reported'] = (day,line,'accepted')
+        for kind,pattern in FACTS.items():
+            match = re.fullmatch(pattern+r'[.!]?',body,0 if kind=='employer' else re.I)
+            if match and not re.search(r"\b(not|never|no|but|or|if|and|nothing|home|the|a|my)\b",match[1],re.I):
+                facts[kind,match[1]] = (day,line,'accepted')
+        for topic,words in TOPICS.items():
+            if topic=='Theatre' and 'lecture theatre' in body.lower():
+                continue
+            if re.search(r'\b(?:'+words+r')\b',body,re.I):
+                mentions[topic].append((day,line))
+    for topic,hits in mentions.items():
+        day,line = hits[-1]
+        facts['discussion',topic] = (day,line,'accepted')
+        if len(set(d for d,_ in hits))>=2 and topic in ('Photography','Theatre','Music','Tennis','Rugby','Football','Travel'):
+            if not any(k=='likes' and v.casefold()==topic.casefold() for k,v in facts):
+                facts['likes',topic] = (day,line,'pending')
+    return facts
+
+
+def ingest(db,raw,target=None,confirmation=None):
+    author,messages = parse(raw)
+    if not target:
+        return dict(author=author,messages=len(messages))
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        person = store.contact(db,target)
+        facts = extract(messages)
+        counts = Counter()
+        digest = hashlib.sha256(raw+json.dumps([target,person['name'],list(facts.items())]).encode()).hexdigest()
+        if confirmation and confirmation!=digest:
+            raise ValueError('Preview changed. Check sender and profile again.')
+        stamp = enrichment.revision(db,target)
+        for (kind,value),(day,line,state) in facts.items():
+            source = 'import:whatsapp'
+            summary = f'{day} · TXT line {line} · {kind} · {value}'
+            if state=='pending':
+                summary += ' (repeated topic only, check preference)'
+            if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
+                state='pending'
+            inserted = db.execute("""INSERT OR IGNORE INTO claims
+                (contact,kind,value,quote,source,stamp,state,created,decided)
+                VALUES(?,?,?,?,?,?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
+                (target,kind,value,summary,source,stamp,state,day,state))
+            counts[state if inserted.rowcount else 'repeated'] += 1
+        if not confirmation:
+            db.rollback()
+        elif counts['accepted']:
+            identity.invalidate(db,(target,target))
+    return dict(author=author,messages=len(messages),counts=dict(counts),confirmation=digest,
+                summary=[f'{k} · {v}' for k,v in facts])

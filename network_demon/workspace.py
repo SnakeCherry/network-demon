@@ -16,13 +16,13 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, phone_link, store)
+               inbox, intake, mobile, phone_link, store, whatsapp, lookup)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
-          'recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
+          'profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024
@@ -67,8 +67,10 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item):
     db=server.db
     name=item.get('action')
-    if server.desktop and name in ('phone-on','phone-off','phone-status','open-tailscale'):
-        if name=='phone-on':
+    if server.desktop and name in ('phone-usb','phone-on','phone-off','phone-status','open-tailscale'):
+        if name=='phone-usb':
+            server.phone.android(server)
+        elif name=='phone-on':
             server.phone.start(server)
         elif name=='phone-off':
             server.phone.stop()
@@ -76,7 +78,7 @@ def action(server,item):
             subprocess.run(['/usr/bin/open','-a','Tailscale'],check=True,timeout=8)
         if server.phone.child and server.phone.child.poll() is not None:
             server.phone.stop()
-        return dict(url=server.phone.url)
+        return dict(url=server.phone.url,usb=bool(server.phone.usb))
     if name=='ask':
         session=item.get('session')
         text=item.get('question')
@@ -88,8 +90,13 @@ def action(server,item):
                 sessions.popitem(last=False)
             sessions[session]=conversation.Session(db)
         trace={}
-        answer,_=sessions[session].answer(text,trace=trace,related='auto')
-        return dict(answer=answer,trace=trace)
+        cards=[]
+        answer,subject=sessions[session].answer(text,trace=trace,related='auto',cards=cards)
+        rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
+                   entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
+                                 ref=lookup.citation(e)) for e in p['entries']])
+              for p in cards]
+        return dict(answer=answer,trace=trace,rows=rows,subject=subject)
     if name=='process':
         return dict(results=inbox.drain(db))
     key=item.get('id')
@@ -158,8 +165,16 @@ class Handler(import_review.Handler):
                 if not 0<size<=limit:
                     raise ValueError('Request too large. Contacts up to 128 MiB, capture files up to 32 MB.')
                 if uploading and self.headers.get('Content-Type')=='application/octet-stream':
-                    result=upload(self.server.db,self.rfile.read(size),self.headers.get('X-Source'),
-                                  self.headers.get('X-Preview'))
+                    source=self.headers.get('X-Source','')
+                    raw=self.rfile.read(size)
+                    token=self.headers.get('X-Preview')
+                    if source.startswith('whatsapp'):
+                        if not self.server.desktop:
+                            return self.reply(b'',status=403)
+                        target=int(source.partition('-')[2] or 0)
+                        result=whatsapp.ingest(self.server.db,raw,target,token)
+                    else:
+                        result=upload(self.server.db,raw,source,token)
                 elif route=='action' and self.headers.get('Content-Type')=='application/json':
                     item=json.loads(self.rfile.read(size))
                     if not isinstance(item,dict):

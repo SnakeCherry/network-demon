@@ -39,6 +39,16 @@ def prepare(item,rules):
         if updated != name and updated.strip():
             education.update(institutions)
             name = ' '.join(updated.split())
+    # Some address books use ORG for school or college labels.
+    aliases = {k.casefold(): v for k,v in rules.get('education',{}).items()}
+    retained = []
+    for kind,value in item['facts']:
+        if kind=='affiliation' and value.casefold() in aliases:
+            education.update(aliases[value.casefold()])
+            item.setdefault('education_labels',[]).append(value)
+        else:
+            retained.append((kind,value))
+    item['facts'] = retained
     if education:
         item['original_name'] = item['name']
         item['name'] = name

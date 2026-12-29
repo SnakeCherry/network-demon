@@ -1,5 +1,7 @@
 # Network-Demon · Progress and next steps
 
+[Phase 16 · Contact imports, conversational profiles and Galaxy USB setup](PHASE16.md)
+
 [Phase 15 · Start Network Demon on Mac and phone](PHASE15.md) covers the menu-bar app, offline use, private pairing and review.
 
 [Phase 14 · Profile checks](BATCH14.md) covers changing evidence, missing details, shared connections and fewer repeat decisions.

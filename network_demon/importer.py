@@ -116,7 +116,7 @@ def attach(db, index, row, item, key):
     for institution in item.get('education',[]):
         db.execute('''INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                       VALUES (?,'education',?,?,?,?,'accepted',CURRENT_TIMESTAMP)''',
-                   (key,institution,item['original_name'],source+':tag',stamp))
+                   (key,institution,' · '.join([item['original_name']]+item.get('education_labels',[])),source+':tag',stamp))
     propose_notes(db,key,source,item.get('notes',[]))
     index.add(key, store.contact(db,key)['name'],accepted)
     db.execute("UPDATE contact_imports SET state='attached',contact=? WHERE id=?", (key,row['id']))

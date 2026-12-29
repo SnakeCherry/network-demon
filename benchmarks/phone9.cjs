@@ -34,7 +34,7 @@ mobile.export(db,"${dir}/people.json")`)
     await page.reload()
     await page.click('#welcome button')
     await page.setInputFiles('#load',dir+'/people.json')
-    await page.getByText('Jo Hall · #3',{exact:false}).first().waitFor()
+    await page.getByText('Jo Hall',{exact:false}).first().waitFor()
     async function ask(q){
       await page.fill('#query',q)
       await page.click('#search button')
@@ -84,7 +84,7 @@ mobile.export(db,"${dir}/dialogue.json")`)
       await ask(q)
       const frame=page.locator('#chat article').first()
       const texts=await frame.locator('button.result').allInnerTexts()
-      assert.deepEqual(texts.map(t=>Number(t.match(/#(\d+)/)[1])),ids,q)
+      assert.deepEqual(await frame.locator('button.result').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.person))),ids,q)
       assert.ok(texts.join(' ').includes(detail),q)
     }
     console.log(JSON.stringify({offlineTurns:turns.length,elapsedWithAutomationMs:Date.now()-start}))
@@ -107,7 +107,7 @@ print(json.dumps(FINAL))`],{encoding:'utf8'}))
           await ask('Who can help with '+topic+'?')
           const frame=page.locator('#chat article').first()
           const texts=await frame.locator('button.result').allInnerTexts()
-          const id=texts.length?Number(texts[0].match(/#(\d+)/)[1]):null
+          const id=texts.length?Number(await frame.locator('button.result').first().getAttribute('data-person')):null
           if(id===want)correct++
           if((await frame.innerText()).includes('MiniLM prepared'))related++
           if(want===null)assert.equal(id,null)
