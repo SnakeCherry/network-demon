@@ -60,7 +60,7 @@ def extract(body, name):
 def timeline(history):
     """Keep every source. Only the latest explicit preference for a topic is active."""
     current = {}
-    for encounter in history:
+    for encounter in sorted(history,key=lambda item:(item.get('created') or '',item['id'])):
         for item in encounter['observations']:
             kind = item['kind']
             topic = item['value'].casefold()
