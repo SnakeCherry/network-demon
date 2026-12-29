@@ -1,5 +1,7 @@
 # Network-Demon · Progress and next steps
 
+[Phase 19 · Shared experiences, changing interests and relationship timelines](PHASE19.md)
+
 [Phase 18 · WhatsApp profiles, identity review and local model results](PHASE18.md)
 
 [Phase 17 · Map, memories, workplace checks and benchmark results](PHASE17.md)
