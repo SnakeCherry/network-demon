@@ -146,6 +146,8 @@ async function ask(q,voiceFrame=null) {
   q=original.replace(/^(?:hey|hi|okay|ok|um|uh)[, ]+(?=(?:who|what|why|where|how|do|can|could|would|tell|show|remind|find)\b)/i,'')
     .replace(/^(?:(?:can|could|would) you (?:please )?|please )(?=(?:tell|show|remind|find|give)\b)/i,'')
     .replace(/,? please[.?!]?$/i,'')
+  q=q.replace(/^do i know (?:someone|anybody) (at|who) /i,'Do I know anyone $1 ')
+    .replace(/^(?:do i know anyone|who do i know) who (?:can|could) help (?:me )?with /i,'Who can help with ')
   if(!q)return
   if(!snapshot) return notify('Import a profile file in Files first.')
   let result
@@ -171,7 +173,11 @@ async function ask(q,voiceFrame=null) {
   const title=original.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
   if(!voiceFrame)frame.append(create('h2',title))
   if(result.method&&!/^(Local field match|Unique initials|Related wording)/.test(result.method))frame.append(create('small',result.method))
-  if(result.message)frame.append(create('p',result.message))
+  if(result.message){
+    const reply=/^No matching evidence in (?:accepted notes|this copy)\.$/.test(result.message)?
+      'I couldn’t find that in your saved conversations or profiles.':result.message
+    frame.append(create('p',reply))
+  }
   if(result.render){
     const controls=create('div','','inlineReview')
     frame.append(controls)
