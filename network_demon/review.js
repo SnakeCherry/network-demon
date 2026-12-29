@@ -39,6 +39,12 @@ function identity(box,row){
   describe(left,row)
   if(row.original_name)add(left,'p','Original · '+row.original_name)
   for(const [kind,value] of row.facts)add(left,'div',kind+' · '+value)
+  if(row.observations){
+    if(!row.observations.length)add(left,'p','No two-way text available. Check the identity before linking.')
+    for(const [kind,value,day,,state] of row.observations){
+      add(left,'div',day+' · '+kind+' · '+value+(state==='pending'?' (suggestion)':''))
+    }
+  }
   for(const v of row.education||[])add(left,'div','Education · '+v)
   for(const note of row.notes||[])add(left,'p',note)
   add(right,'small','Existing contacts · Evidence points, not probabilities')
@@ -134,7 +140,7 @@ function render(){
   main.replaceChildren()
   const q=$('#filter').value.trim().toLowerCase()
   for(const tab of document.querySelectorAll('body>nav button'))tab.setAttribute('aria-pressed',tab.id===page)
-  const rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id).toLowerCase().includes(q)))
+  const rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id+' '+(r.source||'')).toLowerCase().includes(q)))
   $('#status').textContent=rows.length+' shown · '+data.pending.length+' identities and '+data.claims.length+' facts awaiting review'
   let start=0
   function more(){

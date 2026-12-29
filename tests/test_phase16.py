@@ -84,3 +84,19 @@ class Chats(unittest.TestCase):
             self.assertEqual(any(e['kind']=='likes' for e in lookup.describe(db,1)['entries']),expected)
         facts=whatsapp.extract([('2026-01-01',1,'I have an internship rejection')])
         self.assertNotIn(('work','Internship reported'),facts)
+
+    def test_batch_preserves_sender_review(self):
+        from network_demon import whatsapp,mobile
+        db=store.connect(':memory:')
+        self.addCleanup(db.close)
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/'person.zip'
+            p.write_bytes(self.chat())
+            self.assertEqual(whatsapp.stage_batch(db,[p],'City'),{'pending':1})
+            row=next(importer.pending(db))
+            self.assertNotIn('PRIVATE_SENTINEL',str(row))
+            importer.resolve(db,row['id'])
+            self.assertEqual(whatsapp.stage_batch(db,[p],'City'),{'repeated':1})
+            entries=mobile.snapshot(db)['people'][0]['entries']
+            self.assertIn(('relationship','City'),[(e['kind'],e['value']) for e in entries])
+            self.assertIn(('exchange','WhatsApp'),[(e['kind'],e['value']) for e in entries])

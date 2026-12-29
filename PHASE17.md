@@ -15,3 +15,7 @@ After importing LinkedIn connections, Files on the Mac offers a separate archive
 [LongMemEval](https://arxiv.org/abs/2410.10813) informed the tests for changed information and missing evidence. [LoCoMo](https://arxiv.org/abs/2402.17753) motivated person-specific histories. [FActScore](https://arxiv.org/abs/2305.14251) inspired checks for support of individual claims. These are local fixtures, not results on the papers’ datasets.
 
 The fixed 16-turn challenge in benchmarks/memory17.mjs improved from 3 passes to 16 on the shared browser recall code. It includes ambiguous names, recent topics, offers and unknown jobs. The questions guided implementation and are not a held-out estimate. The existing 26 offline turns also passed. The browser workflow verifies map navigation, adding a memory, checking a role, reviewing and reconnecting. The Mac and phone share the browser UI. The command-line interpreter has separate coverage.
+
+## Review a WhatsApp batch
+
+In Files on the Mac choose **WhatsApp · multiple ZIPs for review**, enter an optional shared context and select the chat ZIPs. The label describes your connection. It does not assert a degree or workplace. Open **Review → Identities** and search for **WhatsApp**. Confirm the right contact, create a separate person or skip the record. An unchanged ZIP will not ask again. A new export of the same conversation can have a different digest and needs a fresh identity check. Sparse archives carry context only. The app does not send or download messages itself.

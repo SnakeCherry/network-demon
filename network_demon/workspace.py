@@ -174,6 +174,15 @@ class Handler(import_review.Handler):
                     token=self.headers.get('X-Preview')
                     if source=='linkedin-context' and self.server.desktop:
                         result=linkedin_context.ingest(self.server.db,raw,token)
+                    elif source=='whatsapp-batch' and self.server.desktop:
+                        from urllib.parse import unquote
+                        context=unquote(self.headers.get('X-Context','')).strip()
+                        if len(context)>120 or (context and not context.isprintable()):
+                            raise ValueError('Use a short context label.')
+                        with tempfile.TemporaryDirectory() as folder:
+                            path=Path(folder)/'chat.zip'
+                            path.write_bytes(raw)
+                            result=whatsapp.stage_batch(self.server.db,[path],context)
                     elif source.startswith('whatsapp'):
                         if not self.server.desktop:
                             return self.reply(b'',status=403)

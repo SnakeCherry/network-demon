@@ -44,7 +44,8 @@
 <article><h2>Import to Mac</h2>
 <label>Source<select id="source"><option value="apple">Apple Contacts · vCard</option>
 <option value="samsung">Samsung Contacts · vCard</option><option value="linkedin">LinkedIn · ZIP or CSV</option>
-<option value="linkedin-context" hidden>LinkedIn · invitations and chat topics</option><option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
+<option value="linkedin-context" hidden>LinkedIn · invitations and chat topics</option><option value="whatsapp-batch" hidden>WhatsApp · multiple ZIPs for review</option><option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
+<input hidden id="batchContext" maxlength="120" aria-label="Shared context" placeholder="How you know these people (optional)">
 <input type="file" id="importFile" aria-label="Choose contact file" accept=".vcf,.csv,.zip,.json">
 <button id="preview">Preview import</button><div id="report"></div></article>
 </div><h1>On this device</h1>

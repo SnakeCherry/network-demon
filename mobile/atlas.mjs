@@ -8,7 +8,7 @@ export function groupPeople(people,lens){
     const values=(...kinds)=>p.entries.filter(e=>kinds.includes(e.kind)).map(e=>e.value)
     let labels=[]
     if(lens==='Overview'){
-      labels=[has('met','relationship','connection')?'How you met':
+      labels=[has('met','relationship','connection')?'Personal links':
         has('exchange','discussion')?'Conversations':has('employer','role','former','specialism','work')?'Work':
         has('education')?'Education':has('connected_on')?'LinkedIn only':'No context yet']
     }else if(lens==='People'){
