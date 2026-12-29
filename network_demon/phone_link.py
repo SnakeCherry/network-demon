@@ -22,8 +22,16 @@ class PhoneLink:
         self.child=None
         self.listener=None
         self.url=None
+        self.usb=None
 
     def stop(self):
+        if self.usb:
+            try:
+                subprocess.run([*self.usb,'reverse','--remove','tcp:18769'],
+                               capture_output=True,timeout=5)
+            except (OSError,subprocess.TimeoutExpired):
+                pass
+            self.usb=None
         if self.listener:
             self.listener.shutdown()
             self.listener.server_close()
@@ -49,16 +57,7 @@ class PhoneLink:
             raise ValueError('Enable MagicDNS and HTTPS in Tailscale first.')
         if '9443' in json.dumps(config('serve','status')):
             raise ValueError('Tailscale port 9443 is in use. Existing services were left alone.')
-        server=ThreadingHTTPServer(('127.0.0.1',0),desktop.RequestHandlerClass)
-        server.address=host+':9443'
-        server.origin='https://'+server.address
-        server.desktop=False
-        server.prefix=desktop.phone_prefix
-        server.db,server.lock,server.policy=desktop.db,desktop.lock,desktop.policy
-        server.sessions,server.trial=desktop.sessions.copy(),desktop.trial
-        server.sessions.clear()
-        self.listener=server
-        threading.Thread(target=server.serve_forever,daemon=True).start()
+        server=self.listen(desktop,host+':9443','https')
         try:
             self.child=subprocess.Popen(['tailscale','serve','--https=9443',
                 f'http://127.0.0.1:{server.server_port}'],stdin=subprocess.DEVNULL,
@@ -75,3 +74,34 @@ class PhoneLink:
         except Exception:
             self.stop()
             raise
+
+    def listen(self,desktop,address,scheme):
+        server=ThreadingHTTPServer(('127.0.0.1',0),desktop.RequestHandlerClass)
+        server.address=address
+        server.origin=scheme+'://'+address
+        server.desktop=False
+        server.prefix=desktop.phone_prefix
+        server.db,server.lock,server.policy=desktop.db,desktop.lock,desktop.policy
+        server.sessions,server.trial=desktop.sessions.copy(),desktop.trial
+        server.sessions.clear()
+        self.listener=server
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        return server
+
+    def android(self,desktop):
+        adb=shutil.which('adb')
+        if not adb:
+            raise ValueError('Android platform tools are missing on this Mac.')
+        self.stop()
+        command=[adb,'-d']
+        server=self.listen(desktop,'127.0.0.1:18769','http')
+        try:
+            subprocess.run([*command,'reverse','--no-rebind','tcp:18769',f'tcp:{server.server_port}'],
+                           check=True,capture_output=True,timeout=8)
+            self.usb=command
+            self.url=server.origin+server.prefix
+            subprocess.run([*command,'shell','am','start','-a','android.intent.action.VIEW',
+                            '-d',self.url,'-p','com.android.chrome'],check=True,capture_output=True,timeout=10)
+        except (OSError,subprocess.SubprocessError):
+            self.stop()
+            raise ValueError('Connect one authorised Android phone over USB with Chrome installed. Check that port 18769 is free.') from None

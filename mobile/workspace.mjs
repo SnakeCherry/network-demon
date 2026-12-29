@@ -327,13 +327,18 @@ async function pairing(post){
   const pane=$('#pairing')
   pane.hidden=false
   async function control(action){
+    if(action==='phone-usb'&&!confirm('Open your private network on the authorised USB phone? Chrome will keep an offline copy.'))return
     if(action==='phone-on'&&!confirm('Allow access over your private Tailscale network? Anyone on it with the private link can read and change this workspace until access stops.'))return
     pane.textContent='Checking phone access…'
     let info={}
     try{info=await post({action});pane.replaceChildren()}
     catch(e){pane.textContent=e.message}
     add(pane,'h2','Connect your phone')
-    if(info.url){
+    if(info.usb){
+      add(pane,'p','Opened in Android Chrome. Wait for Offline ready. After unplugging, reconnect by USB here to sync. Wireless and USB copies are separate.')
+      button(pane,'Reconnect USB',()=>control('phone-usb'))
+      button(pane,'Stop phone access',()=>control('phone-off'))
+    }else if(info.url){
       add(pane,'p','Scan on your phone while connected to Tailscale. Add the page to your Home Screen and wait for Offline ready. Keep this link private.')
       const qr=add(pane,'img')
       qr.alt='Private phone link'
@@ -344,6 +349,7 @@ async function pairing(post){
       add(pane,'p','Connect both devices to Tailscale. Access stops when you quit the Mac app. Re-enable it after relaunching.')
       button(pane,'Open Tailscale',()=>control('open-tailscale'))
       button(pane,'Enable phone',()=>control('phone-on'))
+      button(pane,'Connect Android by USB',()=>control('phone-usb'))
     }
   }
   await control('phone-status')

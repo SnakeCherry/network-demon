@@ -67,8 +67,10 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item):
     db=server.db
     name=item.get('action')
-    if server.desktop and name in ('phone-on','phone-off','phone-status','open-tailscale'):
-        if name=='phone-on':
+    if server.desktop and name in ('phone-usb','phone-on','phone-off','phone-status','open-tailscale'):
+        if name=='phone-usb':
+            server.phone.android(server)
+        elif name=='phone-on':
             server.phone.start(server)
         elif name=='phone-off':
             server.phone.stop()
@@ -76,7 +78,7 @@ def action(server,item):
             subprocess.run(['/usr/bin/open','-a','Tailscale'],check=True,timeout=8)
         if server.phone.child and server.phone.child.poll() is not None:
             server.phone.stop()
-        return dict(url=server.phone.url)
+        return dict(url=server.phone.url,usb=bool(server.phone.usb))
     if name=='ask':
         session=item.get('session')
         text=item.get('question')
