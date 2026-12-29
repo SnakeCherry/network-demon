@@ -197,6 +197,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       setup.hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
       $('#source option[value="linkedin-context"]').hidden=!info.desktop
+      $('#source option[value="whatsapp-batch"]').hidden=!info.desktop
       const gaps=$('#gaps')
       gaps.hidden=!info.gaps?.length
       if(!gaps.hidden && (changed || !gaps.childElementCount)){
@@ -245,7 +246,11 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
     setTimeout(()=>URL.revokeObjectURL(url),60000)
   }
   $('#source').onchange=()=>{
-    $('#preview').textContent=$('#source').value==='outbox'?'Import outbox':'Preview import'
+    const batch=$('#source').value==='whatsapp-batch'
+    $('#batchContext').hidden=!batch
+    $('#importFile').multiple=batch
+    $('#importFile').value=''
+    $('#preview').textContent=batch?'Stage for review':$('#source').value==='outbox'?'Import outbox':'Preview import'
     $('#report').replaceChildren()
   }
   $('#importFile').onchange=()=>$('#report').replaceChildren()
@@ -254,6 +259,20 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
     if(!file)return notify('Choose an export first.')
     report.textContent='Reading file…'
     try{
+      if(source==='whatsapp-batch'){
+        const files=[...$('#importFile').files]
+        const context=$('#batchContext').value.trim()
+        if(!confirm('Stage '+files.length+' chat archives for identity review'+(context?' with context “'+context+'”':'')+'?')){report.textContent='';return}
+        const counts={pending:0,repeated:0,sparse:0},failed=[]
+        for(const item of files){
+          try{
+            const result=await request('upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Source':source,'X-Context':encodeURIComponent(context)},body:item})
+            for(const key in counts)counts[key]+=result[key]||0
+          }catch(e){failed.push(item.name+' · '+e.message)}
+        }
+        report.textContent=counts.pending+' new · '+counts.repeated+' already seen · '+counts.sparse+' without two-way text. Open Review → Identities and search WhatsApp.'+'\n'+failed.join('\n')
+        return
+      }
       const data=await upload(file,source)
       if(source==='whatsapp'){
         report.replaceChildren()

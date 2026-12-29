@@ -140,7 +140,7 @@ function render(){
   main.replaceChildren()
   const q=$('#filter').value.trim().toLowerCase()
   for(const tab of document.querySelectorAll('body>nav button'))tab.setAttribute('aria-pressed',tab.id===page)
-  const rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id).toLowerCase().includes(q)))
+  const rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id+' '+(r.source||'')).toLowerCase().includes(q)))
   $('#status').textContent=rows.length+' shown · '+data.pending.length+' identities and '+data.claims.length+' facts awaiting review'
   let start=0
   function more(){
