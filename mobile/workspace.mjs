@@ -88,7 +88,7 @@ export function draw(people,ask,focus){
   render(people.find(p=>p.id===focus)||people[0])
 }
 
-export function workspace({notify,navigate,replace,refresh,transaction,profiles}){
+export function workspace({notify,navigate,replace,refresh,transaction,profiles,resumeVoice}){
   const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
   let online=false, syncing=null, session=crypto.randomUUID(), pending=false
   for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
@@ -193,7 +193,8 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       }
       if(ids.length)info=await request('state')
       const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
-      if(changed)await replace(info.profiles)
+      if(changed)await replace(info.profiles,true)
+      resumeVoice()
       setup.hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
       $('#source option[value="linkedin-context"]').hidden=!info.desktop
@@ -333,7 +334,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
   setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
-  return {sync,review,async remember(data){
+  return {sync,review,transcribe:blob=>upload(blob,'chat-voice'),async remember(data){
     const result=await post({...data,action:'remember'})
     await sync()
     return result
