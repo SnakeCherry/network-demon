@@ -12,9 +12,9 @@ function button(parent,text,fn){
   return b
 }
 function normal(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
-export function draw(people,ask){
+export function draw(people,ask,focus){
   const input=$('#centre'), list=$('#matches'), root=$('#diagram')
-  const groups={affiliation:'Work',former:'Work',employer:'Work',education:'Education',specialism:'Expertise'}
+  const groups={affiliation:'Work',former:'Work',employer:'Work',education:'Education',specialism:'Expertise',discussion:'Discussed',met:'Met',likes:'Interest'}
   const byName=new Map()
   for(const p of people){
     const n=normal(p.name)
@@ -81,11 +81,11 @@ export function draw(people,ask){
   input.oninput=()=>{
     list.replaceChildren()
     const match=people.filter(p=>normal(p.name+' #'+p.id).includes(normal(input.value)))
-    for(const p of match.slice(0,5))button(list,p.name+' #'+p.id,()=>render(p))
+    for(const p of match.slice(0,5))button(list,p.name,()=>render(p))
     if(!match.length)add(list,'p','No matching people.')
   }
   input.value='';input.oninput()
-  render(people[0])
+  render(people.find(p=>p.id===focus)||people[0])
 }
 
 export function workspace({notify,navigate,replace,refresh,transaction,profiles}){
@@ -196,6 +196,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       if(changed)await replace(info.profiles)
       setup.hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
+      $('#source option[value="linkedin-context"]').hidden=!info.desktop
       const gaps=$('#gaps')
       gaps.hidden=!info.gaps?.length
       if(!gaps.hidden && (changed || !gaps.childElementCount)){
@@ -212,7 +213,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       $('#ledger').textContent=info.trial?'Saved review · Mac':'Live contacts · Mac'
       renderQueue(info.queue)
       const n=info.queue.waiting.length
-      state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+' people · '+n+' awaiting processing · '+new Date().toLocaleTimeString())
+      state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+' people'+(n?' · '+n+' awaiting processing':''))
       if(announce)notify('Received by Mac. Open Review to process.')
       if(info.desktop && $('#pairing').hidden)pairing(post)
     }catch(e){
@@ -293,7 +294,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       }
       report.replaceChildren()
       add(report,'p',file.name+'\n'+Object.entries(data.counts).map(([k,v])=>k.replaceAll('_',' ')+' · '+v).join('\n'))
-      add(report,'small',data.awaiting_review+' identities would await review. No changes saved yet.')
+      add(report,'small',source==='linkedin-context'?'Match exact profile links. Save invitation direction, two-way exchange dates and topic labels only.':data.awaiting_review+' identities would await review. No changes saved yet.')
       button(report,'Apply import',async e=>{
         if(!confirm('Import the previewed contacts into this Mac workspace?'))return
         e.target.disabled=true
@@ -309,7 +310,11 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
   setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
-  return {sync,review,async checkWork(data){
+  return {sync,review,async remember(data){
+    const result=await post({...data,action:'remember'})
+    await sync()
+    return result
+  },async checkWork(data){
     const result=await post({...data,action:'check-work'})
     await sync()
     return result

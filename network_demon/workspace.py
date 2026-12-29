@@ -16,13 +16,13 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, phone_link, store, whatsapp, lookup, workplace)
+               inbox, intake, mobile, phone_link, store, whatsapp, lookup, workplace, linkedin_context, insights)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
-          'profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
+          'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024
@@ -102,6 +102,8 @@ def action(server,item):
     key=item.get('id')
     if type(key) is not int:
         raise ValueError('Select an item')
+    if name=='remember':
+        return insights.remember(db,key,item)
     if name=='check-work':
         return workplace.save(db,key,item)
     if name=='finish-reminder':
@@ -170,7 +172,9 @@ class Handler(import_review.Handler):
                     source=self.headers.get('X-Source','')
                     raw=self.rfile.read(size)
                     token=self.headers.get('X-Preview')
-                    if source.startswith('whatsapp'):
+                    if source=='linkedin-context' and self.server.desktop:
+                        result=linkedin_context.ingest(self.server.db,raw,token)
+                    elif source.startswith('whatsapp'):
                         if not self.server.desktop:
                             return self.reply(b'',status=403)
                         target=int(source.partition('-')[2] or 0)

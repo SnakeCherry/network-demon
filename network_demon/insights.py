@@ -146,3 +146,35 @@ def fill(db,key,fingerprint,value):
         if not change.rowcount:
             raise ValueError('This value was previously reviewed. Check the claim history.')
         identity.invalidate(db,(key,key))
+
+
+def remember(db,key,item):
+    """One approved observation from the profile. Never creates an outreach task."""
+    from . import identity,enrichment
+    kind=item.get('kind')
+    value=item.get('value')
+    if kind not in ('met','specialism','discussion','former','likes','education','connection'):
+        raise ValueError('Select a supported detail.')
+    if not isinstance(value,str) or not 1<=len(value.strip())<=240 or not value.isprintable():
+        raise ValueError('Add one short detail.')
+    value=value.strip()
+    day=date.fromisoformat(item.get('day') or date.today().isoformat())
+    if day>date.today():
+        raise ValueError('Choose today or an earlier day.')
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        if store.contact(db,key)['name']!=item.get('person'):
+            raise ValueError('Reopen this profile before saving.')
+        if kind=='connection':
+            matches=list(db.execute('SELECT id,name FROM active_contacts WHERE name=? COLLATE NOCASE',(value,)))
+            if len(matches)!=1 or matches[0]['id']==key:
+                raise ValueError('Choose a different person with a unique full name.')
+            value=matches[0]['name']
+        change=db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
+          VALUES(?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
+          (key,kind,value,value,'profile detail '+day.isoformat(),enrichment.revision(db,key),day.isoformat()))
+        if change.rowcount:
+            identity.invalidate(db,(key,key))
+        else:
+            raise ValueError('This detail was already recorded or withdrawn for that date.')
+    return dict(saved=True)

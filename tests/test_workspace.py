@@ -102,3 +102,17 @@ class Workspace(unittest.TestCase):
         key=self.db.execute("select id from claims where value='Oak'").fetchone()[0]
         enrichment.review(self.db,key,'revoke',contact=1)
         self.assertEqual({e['value'] for e in mobile.snapshot(self.db)['people'][0]['entries']},{'Pine','Founder'})
+
+    def test_add_memory(self):
+        from network_demon import mobile
+        self.db.executemany('INSERT INTO contacts(name) VALUES (?)',[('Jo',),('Sam',)])
+        self.db.commit()
+        server=SimpleNamespace(db=self.db,desktop=True)
+        request=dict(id=1,action='remember',kind='discussion',person='Jo',value='Sailing',day='2025-02-12')
+        workspace.action(server,request)
+        entry=mobile.snapshot(self.db)['people'][0]['entries'][0]
+        self.assertEqual((entry['kind'],entry['value'],entry['date']),('discussion','Sailing','2025-02-12'))
+        for update in [{},{'kind':'employer'},{'kind':'connection','value':'Jo'},{'person':'Sam'}]:
+            with self.assertRaises(ValueError):
+                workspace.action(server,dict(request,**update))
+        workspace.action(server,dict(request,kind='connection',value='Sam'))

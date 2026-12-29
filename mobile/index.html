@@ -11,14 +11,14 @@
 <div id="connection" hidden></div>
 <main>
 <section id="ask">
-<div class="line"><h1>My network</h1><button id="reset" class="bare">Clear chat</button></div>
+<div class="line"><h1>My network</h1><button id="reset" class="bare">Back to map</button></div>
 <p id="stamp"></p>
-<form id="search"><input type="search" id="query" aria-label="Ask about your network" placeholder="Ask about someone…" required><button>Ask</button></form>
+<form id="search"><input type="search" id="query" aria-label="Ask about your network" placeholder="Ask about your network…" required><button>Ask</button></form>
 <div id="chat" aria-live="polite"></div>
 <div id="start">
 <article id="welcome"><h2>Bring your network offline</h2><p>Load an approved profile file from your Mac. Questions stay on this device.</p>
 <button data-page="files">Import profiles</button></article>
-<h2 id="peopleTitle">People</h2><input type="search" id="filterPeople" aria-label="Filter people" placeholder="Find a person" hidden><div id="people"></div></div>
+<div id="atlas" hidden></div><h2 id="peopleTitle">People</h2><input type="search" id="filterPeople" aria-label="Filter people" placeholder="Find a person" hidden><div id="people"></div></div>
 </section>
 <section id="capture" hidden><h1>New capture</h1><p>Save a note, voice memo or image for review on your Mac.</p>
 <form id="note"><textarea rows="5" maxlength="10000" placeholder="Who did you meet? What stood out?" aria-label="New note" required></textarea><button>Save note</button></form>
@@ -44,7 +44,7 @@
 <article><h2>Import to Mac</h2>
 <label>Source<select id="source"><option value="apple">Apple Contacts · vCard</option>
 <option value="samsung">Samsung Contacts · vCard</option><option value="linkedin">LinkedIn · ZIP or CSV</option>
-<option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
+<option value="linkedin-context" hidden>LinkedIn · invitations and chat topics</option><option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
 <input type="file" id="importFile" aria-label="Choose contact file" accept=".vcf,.csv,.zip,.json">
 <button id="preview">Preview import</button><div id="report"></div></article>
 </div><h1>On this device</h1>
@@ -54,5 +54,5 @@
 <button id="send">Export outbox</button><div id="items"></div></section>
 </main>
 <aside role="status" hidden></aside>
-<nav aria-label="Sections"><button data-page="ask" aria-current="page">Network</button><button data-page="map">Map</button><button data-page="capture">Capture</button><button hidden id="reviewTab" data-page="reviewPage">Review</button><button data-page="files">Files <span id="count"></span></button></nav>
+<nav aria-label="Sections"><button data-page="ask" aria-current="page">Network</button><button data-page="map">Links</button><button data-page="capture">Capture</button><button hidden id="reviewTab" data-page="reviewPage">Review</button><button data-page="files">Files <span id="count"></span></button></nav>
 </body></html>

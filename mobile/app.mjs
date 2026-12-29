@@ -1,3 +1,4 @@
+import {atlas} from './atlas.mjs'
 import {describe} from './profile.mjs'
 import {workspace,connectedApp,draw} from './workspace.mjs'
 import {Session,memory} from './recall.mjs'
@@ -39,6 +40,57 @@ function navigate(page) {
 }
 for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=>navigate(button.dataset.page)
 $('#reset').onclick=clearChat
+function rememberForm(person){
+  const box=create('details','','workcheck')
+  box.append(create('summary','Add a memory'))
+  const form=create('form','')
+  const kind=create('select','')
+  kind.setAttribute('aria-label','Kind of memory')
+  const prompts={
+    met:'How you met',discussion:'What you talked about',specialism:'What they do',
+    former:'Previous employer',likes:'Something they enjoy',education:'School or university',
+    connection:'Someone they know'
+  }
+  for(const [k,v] of Object.entries(prompts))kind.append(new Option(v,k))
+  const value=create('input','')
+  value.required=true
+  value.maxLength=240
+  value.setAttribute('aria-label','Memory')
+  const day=create('input','')
+  day.type='date'
+  day.setAttribute('aria-label','Conversation date')
+  const options=create('datalist','')
+  options.id='links-'+crypto.randomUUID()
+  kind.onchange=()=>{
+    value.placeholder=kind.value==='connection'?'Their full name':prompts[kind.value]
+    day.hidden=kind.value!=='discussion'
+    day.required=!day.hidden
+    if(kind.value==='connection'){
+      options.replaceChildren(...snapshot.people.filter(p=>p.id!==person.id).map(p=>new Option(p.name,p.name)))
+      value.setAttribute('list',options.id)
+    }else value.removeAttribute('list')
+  }
+  kind.onchange()
+  const save=create('button','Save memory')
+  const status=create('p','')
+  status.setAttribute('role','status')
+  form.append(kind,value,options,day,save,status)
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    save.disabled=true
+    try{
+      await bridge.remember({id:person.id,person:person.name,kind:kind.value,value:value.value,day:day.hidden?'':day.value})
+      form.reset()
+      kind.onchange()
+      await ask('Tell me about #'+person.id)
+      notify('Saved to '+person.name+'’s profile.')
+    }catch(err){status.textContent=err instanceof TypeError?'Reconnect to your Mac to save.':err.message}
+    finally{save.disabled=false}
+  }
+  box.append(form)
+  return box
+}
+
 function workplaceForm(person){
   const box=create('details','', 'workcheck')
   box.append(create('summary','Update workplace'))
@@ -103,6 +155,7 @@ async function ask(q) {
   }
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
+  scrollTo(0,0)
   const frame=create('article','')
   const title=q.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
   if(!(/^tell me about /i.test(q)&&result.rows.length===1))frame.append(create('h2',title))
@@ -130,19 +183,24 @@ async function ask(q) {
       const source=e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
       sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
     }
-    if(bridge&&result.rows.length===1&&result.subject===person.id)frame.append(workplaceForm(person))
+    if(bridge&&result.rows.length===1&&result.subject===person.id)frame.append(rememberForm(person),workplaceForm(person))
     if(person.entries.length)frame.append(sources)
   }
   if(result.rows.length>1)frame.append(create('small','Try “Tell me about the second person” or “Which of those like chess?”'))
   if(result.subject) {
     if(!result.rows.length&&bridge){
       const person=snapshot.people.find(p=>p.id===result.subject)
-      if(person&&/workplace/i.test(result.message))frame.append(workplaceForm(person))
+      if(person&&/workplace/i.test(result.message))frame.append(rememberForm(person),workplaceForm(person))
     }
     for(const [label,query] of [['Last chat','What did we last discuss with them?'],['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
       const chip=create('button',label,'bare')
       // Bind chips to their original card even after a different conversation.
-      chip.onclick=()=>ask(query.replace(/they|them/,'#'+result.subject))
+      chip.onclick=()=>{
+        if(label==='Links'){
+          navigate('map')
+          draw(snapshot.people,ask,result.subject)
+        }else ask(query.replace(/they|them/,'#'+result.subject))
+      }
       frame.append(chip)
     }
   }
@@ -160,7 +218,15 @@ function profiles(data,keepChat=false) {
   $('#peopleTitle').hidden=!data?.people.length
   const filter=$('#filterPeople')
   filter.hidden=!data?.people.length
-  filter.oninput=()=>renderPeople(data,filter.value.trim().toLowerCase())
+  let pool=data?.people||[]
+  $('#peopleTitle').textContent='People'
+  atlas(pool,(members,title)=>{
+    pool=members
+    filter.value=''
+    $('#peopleTitle').textContent=(title==='Overview'?'People':title)+' · '+members.length
+    filter.oninput()
+  },person=>ask('Tell me about #'+person.id))
+  filter.oninput=()=>renderPeople({people:pool},filter.value.trim().toLowerCase())
   filter.oninput()
 }
 function renderPeople(data,query) {
