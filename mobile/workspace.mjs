@@ -196,6 +196,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       if(changed)await replace(info.profiles)
       setup.hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
+      $('#source option[value="linkedin-context"]').hidden=!info.desktop
       const gaps=$('#gaps')
       gaps.hidden=!info.gaps?.length
       if(!gaps.hidden && (changed || !gaps.childElementCount)){
@@ -293,7 +294,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       }
       report.replaceChildren()
       add(report,'p',file.name+'\n'+Object.entries(data.counts).map(([k,v])=>k.replaceAll('_',' ')+' · '+v).join('\n'))
-      add(report,'small',data.awaiting_review+' identities would await review. No changes saved yet.')
+      add(report,'small',source==='linkedin-context'?'Match exact profile links. Save invitation direction, two-way exchange dates and topic labels only.':data.awaiting_review+' identities would await review. No changes saved yet.')
       button(report,'Apply import',async e=>{
         if(!confirm('Import the previewed contacts into this Mac workspace?'))return
         e.target.disabled=true

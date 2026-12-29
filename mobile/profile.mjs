@@ -28,6 +28,10 @@ export function describe(person){
   else if(schools.length)paragraphs.push(first+' studied at '+join(schools)+'.')
   const date=values('connected_on')[0]
   if(date)paragraphs.push('You connected on LinkedIn on '+date.replace(/^0/,'')+'.')
+  const invitation=entries.find(e=>e.kind==='invitation')
+  if(invitation)paragraphs.push(invitation.value==='Received'?first+' sent you the invitation.':'You sent the invitation.')
+  const exchange=entries.find(e=>e.kind==='exchange')
+  if(exchange)paragraphs.push('You exchanged messages on LinkedIn, most recently on '+new Date(exchange.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'.')
   const phrases={
     relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
     role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
@@ -37,7 +41,7 @@ export function describe(person){
   if(values('likes').length)paragraphs.push(first+' likes '+join(values('likes'))+'.')
   if(values('specialism').length)paragraphs.push(first+' specialises in '+join(values('specialism'))+'.')
   for(const kind of unique(entries.map(e=>e.kind))){
-    if(['likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
+    if(['invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
     const items=entries.filter(e=>e.kind===kind)
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))

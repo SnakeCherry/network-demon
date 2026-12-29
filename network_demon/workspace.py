@@ -16,7 +16,7 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, phone_link, store, whatsapp, lookup, workplace)
+               inbox, intake, mobile, phone_link, store, whatsapp, lookup, workplace, linkedin_context)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
@@ -170,7 +170,9 @@ class Handler(import_review.Handler):
                     source=self.headers.get('X-Source','')
                     raw=self.rfile.read(size)
                     token=self.headers.get('X-Preview')
-                    if source.startswith('whatsapp'):
+                    if source=='linkedin-context' and self.server.desktop:
+                        result=linkedin_context.ingest(self.server.db,raw,token)
+                    elif source.startswith('whatsapp'):
                         if not self.server.desktop:
                             return self.reply(b'',status=403)
                         target=int(source.partition('-')[2] or 0)
