@@ -32,7 +32,11 @@ The research subagent froze 18 fictional two-person chats with 16 target claims 
 
 These figures count proposed facts as well as automatic saves. The initial Mistral pass took 21.33 seconds and raised review volume from two to twelve suggestions. Seven of the twelve were correct. One incorrect automatic save in both systems came from an earlier rule retaining a discontinued interest. New errors included a housemate’s attributes and a declined invitation.
 
-The corrections below used those cases during development. A fresh evaluation is needed to estimate performance on new conversations. The original evaluator and pre-fix implementation are preserved at commit 9b9659d.
+After adding checks for speaker attribution, ended interests, agreement and participation, the rules alone found 7 of 16 with zero extras. Rules plus Mistral found 13 of 16 with zero extras on replay. All 13 matched the labelled evidence lines. Six were automatic and seven required review. The final run matched 15 of 18 profiles exactly, abstained in all six negative cases and missed two shared events and a lunch arrangement. The model evaluation took 20.95 seconds.
+
+An interest proposal now needs matching evidence of enjoyment or an ending from the contact. Repetition across days without a preference cue can only support a recurring topic suggestion.
+
+These corrections used the benchmark cases during development. A fresh evaluation is needed to estimate performance on new conversations. The original evaluator and pre-fix implementation are preserved at commit 9b9659d.
 
 ## Validation
 
