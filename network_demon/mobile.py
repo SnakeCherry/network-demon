@@ -92,3 +92,25 @@ def receive(db, path):
             db.execute('INSERT INTO mobile_receipts VALUES (?,?,?)', (key,fingerprint,row.lastrowid))
             added += 1
     return dict(queued=added, repeated=len(batch['items'])-added)
+
+
+def gaps(snapshot):
+    """Describe evidence coverage without inferring current employment."""
+    fields = {'Employer': ('employer', 'affiliation', 'former'),
+              'Role': ('role',), 'Expertise': ('specialism',)}
+    rows = []
+    for person in snapshot['people']:
+        row = {'name': person['name']}
+        for label, kinds in fields.items():
+            matches = [e for e in person['entries'] if e['kind'] in kinds]
+            if not matches:
+                status = 'missing'
+            elif len({e['value'].casefold() for e in matches}) > 1:
+                status = 'multiple values'
+            elif all('import:' in e['ref'] and 'whatsapp' not in e['ref'] for e in matches):
+                status = 'undated'
+            else:
+                status = 'dated evidence'
+            row[label] = status
+        rows.append(row)
+    return rows

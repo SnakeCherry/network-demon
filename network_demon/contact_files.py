@@ -180,6 +180,17 @@ def read(source, path):
     if path.stat().st_size > 128*1024*1024:
         raise ValueError('Split files larger than 128 MiB')
     raw = path.read_bytes()
+    if source == 'linkedin' and raw.startswith(b'PK'):
+        import zipfile
+        try:
+            with zipfile.ZipFile(path) as archive:
+                entries = [e for e in archive.infolist()
+                           if e.filename.split('/')[-1].lower() == 'connections.csv']
+                if len(entries) != 1 or entries[0].file_size > 128*1024*1024:
+                    raise ValueError('Expected one Connections.csv under 128 MiB')
+                raw = archive.read(entries[0])
+        except (zipfile.BadZipFile, RuntimeError) as exc:
+            raise ValueError('Choose an unencrypted LinkedIn export ZIP') from exc
     if source in ('apple','samsung'):
         yield from cards(raw,recover=True)
     elif source in ('linkedin','google'):

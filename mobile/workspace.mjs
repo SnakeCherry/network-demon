@@ -195,6 +195,19 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
       if(changed)await replace(info.profiles)
       setup.hidden=!info.desktop
+      const gaps=$('#gaps')
+      gaps.hidden=!info.gaps?.length
+      if(!gaps.hidden && (changed || !gaps.childElementCount)){
+        gaps.replaceChildren()
+        add(gaps,'h2','Profile gaps')
+        add(gaps,'p','Evidence may be historical. Multiple values can reflect changes over time.')
+        for(const label of ['Employer','Role','Expertise']){
+          const detail=add(gaps,'details')
+          const rows=info.gaps
+          add(detail,'summary',label+' · '+rows.filter(r=>r[label]==='missing').length+' missing')
+          add(detail,'p',rows.map(r=>r.name+' — '+r[label]).join('\n')).style.whiteSpace='pre-line'
+        }
+      }
       $('#ledger').textContent=info.trial?'Saved review · Mac':'Live contacts · Mac'
       renderQueue(info.queue)
       const n=info.queue.waiting.length
