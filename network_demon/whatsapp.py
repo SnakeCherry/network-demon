@@ -136,6 +136,12 @@ def apply_facts(db,target,facts,counts):
     for (kind,value),(day,line,state) in facts.items():
         source = 'import:whatsapp'
         summary = f'{day} · TXT line {line} · {kind} · {value}'
+        if kind=='recurring':
+            # Retire only undecided legacy guesses based on repeated mentions.
+            db.execute("""UPDATE claims SET state='stale' WHERE contact=? AND source=? AND
+                         kind='likes' AND value=? AND state='pending' AND
+                         (quote LIKE '%repeated topic only%' OR quote LIKE '%suggestion, check before saving%')""",
+                       (target,source,value))
         if state=='pending':
             summary += ' (suggestion, check before saving)'
         if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
@@ -191,7 +197,11 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
                 k,v,d,n=row
                 return (k!='discussion',frequency[k,v.casefold()],d,n)
             selected=[]
+            episodes=0
             for k,v,d,n in (sorted(suggested,key=priority,reverse=True) if digest in (proposals or {}) else suggested):
+                episode=k in ('experience','shared_plan')
+                if (episode and episodes>=2) or (not episode and len(selected)-episodes>=4):
+                    continue
                 if (k,v.casefold()) in seen:
                     continue
                 if k=='discussion' and any(re.fullmatch(words,v,re.I) and ('discussion',topic) in facts
@@ -200,8 +210,7 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
                 facts[k,v]=(d,n,'pending')
                 seen.add((k,v.casefold()))
                 selected.append([k,v,d,n])
-                if len(selected)==4:
-                    break
+                episodes+=int(episode)
             suggested=selected
             from .chat_memory import summary
             activity=summary(messages,outgoing)

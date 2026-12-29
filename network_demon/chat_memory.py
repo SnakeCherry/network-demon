@@ -8,10 +8,10 @@ from .whatsapp import FACTS, TOPICS
 ACTIVITIES = {
     'tennis': 'tennis', 'rugby': 'rugby', 'football': 'football',
     'cinema': r'cinema|movies?', 'concert': r'concerts?|gigs?', 'theatre': 'theatre',
-    'dinner': 'dinner', 'lunch': 'lunch', 'coffee': r'coffee|caf[eé]',
-    'formal dinner': r'formal(?: dinner)?', 'party': r'party', 'walk': r'walk|hike',
+    'dinner': 'dinner', 'lunch': 'lunch', 'coffee': 'coffee', 'café': r'caf[eé]',
+    'formal': r'formal', 'party': r'party', 'walk': r'walk|hike',
     'hackathon': r'hackathons?', 'workshop': r'workshops?', 'trip': r'trip',
-    'presentation': r'presentations?', 'project': r'projects?', 'study session': r'study session|library',
+    'presentation': r'presentations?', 'project': r'projects?', 'study session': 'study session', 'library': 'library',
     'photo shoot': r'photo ?shoot', 'ice skating': r'ice skating|ice rink',
     'climbing': r'climbing|bouldering', 'training': r'training session',
 }
