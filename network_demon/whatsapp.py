@@ -100,12 +100,12 @@ def extract(messages):
     return facts
 
 
-def whole_chat(messages,outgoing):
+def whole_chat(messages,outgoing,timeline=None):
     from . import chat_memory
     # Replace single-message preference guesses with separate recurrence evidence.
     facts={key:detail for key,detail in extract(messages).items()
            if key[0] not in ('likes','past_interest')}
-    facts.update(chat_memory.extract(messages,outgoing))
+    facts.update(chat_memory.extract(messages,outgoing,timeline=timeline))
     return facts
 
 
@@ -140,7 +140,7 @@ def apply_facts(db,target,facts,counts):
             summary += ' (suggestion, check before saving)'
         if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
             state='pending'
-        if kind in ('likes','past_interest','discussion','exchange') and state=='accepted':
+        if kind in ('likes','past_interest','discussion','exchange','shared_topic','recurring') and state=='accepted':
             # An extended export can contain a newer observation of the same fact.
             changed=db.execute('''UPDATE claims SET created=?,quote=? WHERE contact=? AND
                 kind=? AND value=? AND source=? AND state='accepted' AND created<?''',
@@ -171,7 +171,8 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
             author,messages=parse(raw,allow_sparse=True,outgoing=outgoing)
             if not author.strip() or len(author)>240:
                 raise ValueError('Invalid chat title')
-            facts=whole_chat(messages,outgoing)
+            timeline={}
+            facts=whole_chat(messages,outgoing,timeline)
             if messages:
                 day,line,_=max(messages)
                 facts['exchange','WhatsApp']=(day,line,'accepted')
@@ -204,6 +205,8 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
             suggested=selected
             from .chat_memory import summary
             activity=summary(messages,outgoing)
+            if activity and timeline:
+                activity["topics"]=timeline
             item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
                       proposals=suggested,activity=activity,
                       observations=[[k,v,*details] for (k,v),details in facts.items()])

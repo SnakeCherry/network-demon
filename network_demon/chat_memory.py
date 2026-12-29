@@ -15,12 +15,12 @@ ACTIVITIES = {
     'photo shoot': r'photo ?shoot', 'ice skating': r'ice skating|ice rink',
     'climbing': r'climbing|bouldering', 'training': r'training session',
 }
-UNSAFE = re.compile(r'["“”<>]|https?://|\b(?:forwarded|said|told|wrote|quoted|says|imagine|wish|if|might|maybe|would|could have)\b',re.I)
-CANCEL = re.compile(r"\b(?:cancel\w*|never|not|instead|no|can[’']t|didn[’']t|postpone\w*|couldn[’']t)\b",re.I)
+UNSAFE = re.compile(r'["“”<>]|https?://|\b(?:dreams?|dreamt|dreamed|pretend|forwarded|said|told|wrote|quoted|says|imagine|wish|if|might|maybe|would|could have)\b',re.I)
+CANCEL = re.compile(r"\b(?:cancel\w*|never|not|instead|no|sold out|can[’']t|didn[’']t|postpone\w*|couldn[’']t)\b",re.I)
 PLAN = re.compile(r"\b(?:shall we|let[’']s|are we|want to|fancy|meet (?:me|you|at)|see you|join me|we should|tomorrow|tonight|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",re.I)
-DONE = re.compile(r"^(?:we (?:went|played|had|did|finished|attended|worked on)|thanks for (?:coming|joining|playing|going|having|meeting|taking)|(?:it was )?(?:great|nice|lovely|fun) (?:seeing|meeting|playing|working) (?:with )?you|i (?:really )?enjoyed .+ with you)\b",re.I)
-CHANGE = re.compile(r"^(?:you and i |we )(became friends|lost touch|reconnected|became flatmates|started working together|got back in touch|became teammates)[.!]*$",re.I)
-INTEREST = re.compile(r"^i (?:really )?(love|like|enjoy|am into|used to love|used to enjoy|used to like|no longer enjoy|no longer like|stopped playing) (rowing|chess|badminton|squash|dancing|baking|cycling|painting|skiing|reading|gardening|hiking|running|swimming|tennis|football|rugby|climbing|music|photography|coding|cooking|theatre)(?: again)?[.!]*$",re.I)
+DONE = re.compile(r"^(?:we (?:went|played|had|did|finished|attended|worked on)|thanks for (?:coming|joining|playing|going|having|meeting|taking)|(?:it was )?(?:great|nice|lovely|fun) (?:seeing|meeting|playing|working) (?:with )?you|that .+ we (?:went to|did|played) together|i (?:really )?(?:enjoyed|loved) .+ with you)\b",re.I)
+CHANGE = re.compile(r"^(?:i am (?:so )?glad )?(?:you and i |we )(became friends|lost touch|reconnected|became flatmates|started working together|got back in touch|became teammates)[.!]*$",re.I)
+INTEREST = re.compile(r"^i (?:(?:really|absolutely) )?(love|like|enjoy|am (?:really )?into|used to love|used to enjoy|used to like|no longer enjoy|no longer like|stopped playing) (rowing|chess|badminton|squash|dancing|baking|cycling|painting|skiing|reading|gardening|hiking|running|swimming|tennis|football|rugby|climbing|music|photography|coding|cooking|theatre)(?: again)?[.!]*$",re.I)
 
 
 def labels(body, vocabulary):
@@ -29,16 +29,29 @@ def labels(body, vocabulary):
             and not (key.lower()=='theatre' and 'lecture theatre' in body.lower())}
 
 
-def extract(messages, outgoing=()):
+def extract(messages, outgoing=(), *, timeline=None):
     """Use outgoing turns only for activity context, never for personal attributes."""
     facts, interests, recent, mentions = {}, {}, {}, defaultdict(dict)
     turns=[(d,n,t,True) for d,n,t in messages]+[(d,n,t,False) for d,n,t in outgoing]
-    for day,line,text,incoming in sorted(turns):
+    bilateral=defaultdict(dict)
+    proposal=None
+    ordered=[]
+    for turn in sorted(turns):
+        if re.search(r'\bwrong (chat|person|number|group)\b',turn[2],re.I):
+            if ordered and ordered[-1][0]==turn[0] and ordered[-1][3]==turn[3]:
+                ordered.pop()
+            continue
+        ordered.append(turn)
+    for day,line,text,incoming in ordered:
         body=text.strip().replace('’',"'")
         ordinal=date.fromisoformat(day).toordinal()
         if UNSAFE.search(body) or body.startswith("'"):
             continue
+        for label in labels(body,ACTIVITIES):
+            bilateral[day,label][incoming]=line
         if incoming:
+            body=re.sub(r"^i'm ", "I am ",body,flags=re.I)
+            body=re.sub(r"^i (?:don't|do not) (like|enjoy) (.+?) any ?more[.!]*$",r"I no longer \1 \2",body,flags=re.I)
             match=INTEREST.fullmatch(body)
             if match:
                 kind='past_interest' if match[1].lower().startswith(('used','no','stopped')) else 'likes'
@@ -56,10 +69,17 @@ def extract(messages, outgoing=()):
             for topic in labels(body,TOPICS):
                 mentions[topic][day]=line
         if CANCEL.search(body):
+            proposal=None
             recent.clear()
             continue
         activities=labels(body,ACTIVITIES)
         recent={a:t for a,t in recent.items() if ordinal-t<=7}
+        if proposal:
+            when,speaker,label=proposal
+            if (ordinal-when<=1 and speaker!=incoming and
+                    re.fullmatch(r"(?:yes|yeah|yep|sure|sounds good|absolutely|i'm in|see you there|let's do it)[.! ]*",body,re.I)):
+                facts['shared_plan',label]=(day,line,'pending')
+            proposal=None
         if incoming and DONE.search(body) and '?' not in body and not PLAN.search(body):
             choices=activities or (set(recent) if re.search(r'\b(together|yesterday|last night|with me)\b',body,re.I) else set())
             if len(choices)==1:
@@ -67,8 +87,16 @@ def extract(messages, outgoing=()):
                 facts['experience',activity]=(day,line,'pending')
                 recent.pop(activity,None)
         elif PLAN.search(body):
+            if len(activities)==1:
+                proposal=(ordinal,incoming,next(iter(activities)))
             for activity in activities:
                 recent[activity]=ordinal
+    for (day,label),speakers in sorted(bilateral.items()):
+        if len(speakers)==2:
+            facts['shared_topic',label]=(day,max(speakers.values()),'accepted')
+    if timeline is not None:
+        timeline.update({topic:dict(first=min(days),last=max(days),days=len(days))
+                         for topic,days in mentions.items() if len(days)>=2})
     for value,(kind,day,line) in interests.items():
         facts[kind,value]=(day,line,'accepted')
     for topic,days in sorted(mentions.items()):
