@@ -211,6 +211,7 @@ def pending(db):
     for row in db.execute("SELECT * FROM contact_imports WHERE state='pending' ORDER BY id"):
         item = json.loads(row['data'])
         item.pop('anchors',None)
+        item.pop('proposals',None)
         reason, ids = index.candidates(item)
         if row['source']=='whatsapp':
             extra,item['suggested']=chat_identity.suggest(index,item)

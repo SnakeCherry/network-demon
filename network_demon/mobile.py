@@ -13,6 +13,11 @@ from . import lookup, store
 def snapshot(db, *, topics=()):
     people = []
     profiles = store.network_profiles(db)
+    activity={}
+    for contact,summary in db.execute("""SELECT contact,json_extract(data,'$.activity') FROM contact_imports
+            WHERE source='whatsapp' AND state='attached' AND json_extract(data,'$.activity') IS NOT NULL
+            ORDER BY json_extract(data,'$.activity.last'),json_extract(data,'$.activity.days')"""):
+        activity[contact]=json.loads(summary)
     suggested = {}
     if topics:
         from . import semantic
@@ -32,6 +37,12 @@ def snapshot(db, *, topics=()):
             related = suggested.get((person['id'],entry['kind'],entry['value']))
             if related:
                 entry['related'] = related
+        for entry in entries:
+            if entry['kind']=='exchange' and entry['value']=='WhatsApp' and person['id'] in activity:
+                summary=activity[person['id']]
+                if summary['last']==entry['date']:
+                    entry['days']=summary['days']
+                    entry['first']=summary['first']
         people.append(dict(id=person['id'], name=person['name'], entries=entries,
                            restricted=bool(person['blocked'] or person['held'])))
     return dict(format='nd-profiles-1', created=datetime.now(timezone.utc).isoformat(), people=people)
