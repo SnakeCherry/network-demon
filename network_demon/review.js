@@ -43,7 +43,7 @@ function identity(box,row){
     if(row.activity)add(left,'p',`Messages on ${row.activity.days} distinct days · ${row.activity.first} – ${row.activity.last}`)
     if(!row.observations.length)add(left,'p','No two-way text available. Check the identity before linking.')
     for(const [kind,value,day,,state] of row.observations){
-      add(left,'div',day+' · '+kind+' · '+value+(state==='pending'?' (suggestion)':''))
+      add(left,'div',day+' · '+chatLabel(kind,value)+(state==='pending'?' (suggestion)':''))
     }
   }
   for(const v of row.education||[])add(left,'div','Education · '+v)
@@ -136,6 +136,16 @@ function checks(box,row){
   }
   profile(box,row)
 }
+function chatLabel(kind,value){
+  const labels={
+    shared_plan:'Did you make plans involving '+value+'? This won’t record that you went.',
+    experience:'Did you do this together? '+value,
+    shared_topic:'You both mentioned '+value,
+    recurring:'Did '+value+' come up repeatedly? This won’t count as a personal interest.',
+    relationship_event:'Does this describe your relationship? You '+value+'.'
+  }
+  return labels[kind]||kind+' · '+value
+}
 function chatOverview(main,rows){
   const named=rows.filter(r=>r.suggested)
   if(named.length){
@@ -197,7 +207,7 @@ function render(){
         add(box,'small',r.sources.length+' source(s) · Contact #'+r.contact)
         for(const ref of r.sources)add(box,'small',ref.source+' · '+ref.quote)
         add(box,'h2',r.name)
-        add(box,'p',r.kind+' · '+r.value)
+        add(box,'p',chatLabel(r.kind,r.value))
         if(r.differences.length)add(box,'p','Existing values · '+r.differences.join(', '))
         const actions=add(box,'nav')
         for(const action of ['accept','reject'])button(actions,action==='accept'?'Accept':'Reject',

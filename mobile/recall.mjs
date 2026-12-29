@@ -56,6 +56,11 @@ export function memory(people,question,focus){
     return rows.length?{rows,subject:rows.length===1?rows[0].id:null,message:'These are dated checks. Their roles may have changed.'}:empty('No verified workplace matches in your saved profiles.')
   }
   const rules=[
+    [/^(?:what (?:did|have) (?:we (?:do|done) together|i (?:do|done) with (.+?)(?: together)?)|what (?:did|have) (.+) and i (?:do|done) together|shared experiences(?: with (.+))?)$/,['experience'],'a confirmed shared experience'],
+    [/^(?:what (?:did we plan|plans did we make|did i plan with (.+))|plans with (.+))$/,['shared_plan'],'a shared plan'],
+    [/^(?:what (?:did we both mention|do we keep talking about|keeps coming up)(?: with (.+))?|recurring topics(?: with (.+))?)$/,['recurring','shared_topic'],'a recurring or mutual topic'],
+    [/^(?:how (?:has|did) (?:our relationship|my relationship with (.+?)) (?:change|changed|evolve|evolved)|our history|relationship history(?: with (.+))?|how often (?:do we|do i and (.+)) (?:talk|chat))$/,['relationship_event','experience','exchange','met','shared_topic','recurring'],'a relationship history'],
+    [/^(?:what did (.+) use to (?:like|enjoy)|past interests)$/,['past_interest'],'a past interest'],
     [/^(?:what did we|what have we) (?:last |recently )?(?:discuss|talk(?:ed)? about|chat(?:ted)? about)(?: with (.+))?$/,['discussion'],'a conversation topic'],
     [/^(?:what (?:is|are) (.+) into|what (?:does|do) (.+) (?:like|enjoy)|what are (his|her|their) interests|(?:his |her |their )?(?:interests|likes))$/,['likes'],'an interest'],
     [/^what (?:can|could|might) (.+) help me with$/,['offer','introduction','specialism','role','work'],'an offer or area of expertise'],

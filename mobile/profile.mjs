@@ -32,10 +32,23 @@ export function describe(person){
   if(invitation)paragraphs.push(invitation.value==='Received'?first+' sent you the invitation.':'You sent the invitation.')
   const exchange=entries.find(e=>e.kind==='exchange'&&e.value==='LinkedIn')
   if(exchange)paragraphs.push('You exchanged messages on LinkedIn, most recently on '+new Date(exchange.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'.')
+  const stamp=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+  const timeline=entries.filter(e=>['relationship_event','experience','shared_plan'].includes(e.kind))
+    .sort((a,b)=>a.date.localeCompare(b.date))
+  for(const e of timeline){
+    const event=e.kind==='relationship_event'?'you '+e.value:
+      e.kind==='experience'?'you shared an experience involving '+e.value:'you made plans involving '+e.value
+    paragraphs.push('Your messages from '+stamp(e.date)+' mention that '+event+'.')
+  }
+  if(values('shared_topic').length)paragraphs.push('You and '+first+' both mentioned '+join(values('shared_topic'))+'.')
+  for(const e of entries.filter(e=>e.kind==='recurring')){
+    paragraphs.push(e.value+' came up '+(e.days?'on '+e.days+' days between '+stamp(e.first)+' and '+stamp(e.date):'more than once')+'.')
+  }
   const chat=entries.find(e=>e.kind==='exchange'&&e.value==='WhatsApp')
   if(chat?.days>1){
-    const date=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
-    paragraphs.push('Your WhatsApp export includes messages from '+first+' on '+chat.days+' days, from '+date(chat.first)+' to '+date(chat.date)+'.')
+    paragraphs.push(first+' messaged you on '+chat.days+' days between '+stamp(chat.first)+' and '+stamp(chat.date)+'.'+
+      (chat.mutual?' You both wrote on '+chat.mutual+' of those days.':''))
+    if(chat.gap)paragraphs.push('There’s a '+chat.gap+'-day gap in their WhatsApp messages before '+stamp(chat.resumed)+'.')
   }else if(chat)paragraphs.push(first+' last messaged you on WhatsApp on '+new Date(chat.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' in this export.')
   const phrases={
     relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
@@ -49,12 +62,12 @@ export function describe(person){
   if(values('offer').length)paragraphs.push(first+' offered to help with '+join(values('offer'))+'.')
   if(values('former').length)paragraphs.push(first+' previously worked at '+join(values('former'))+'.')
   for(const kind of unique(entries.map(e=>e.kind))){
-    if(['met','offer','former','invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
+    if(['relationship_event','experience','shared_topic','shared_plan','recurring','met','offer','former','invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
     const items=entries.filter(e=>e.kind===kind)
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
   }
-  const history=entries.filter(e=>e.kind==='discussion').sort((a,b)=>b.date.localeCompare(a.date))
+  const history=entries.filter(e=>e.kind==='discussion'&&!values('recurring').includes(e.value)).sort((a,b)=>b.date.localeCompare(a.date))
   const topics=unique(history.map(e=>e.value))
   if(topics.length){
     const names=topics.map(t=>/^[A-Z][a-z]+$/.test(t)?t.toLowerCase():t)

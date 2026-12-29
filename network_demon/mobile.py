@@ -43,6 +43,13 @@ def snapshot(db, *, topics=()):
                 if summary['last']==entry['date']:
                     entry['days']=summary['days']
                     entry['first']=summary['first']
+                    for key in ('mutual','gap','resumed'):
+                        if key in summary:
+                            entry[key]=summary[key]
+            if entry['kind']=='recurring' and 'import:whatsapp' in entry['ref']:
+                stats=activity.get(person['id'],{}).get('topics',{}).get(entry['value'])
+                if stats and stats['last']==entry['date']:
+                    entry.update(first=stats['first'],days=stats['days'])
         people.append(dict(id=person['id'], name=person['name'], entries=entries,
                            restricted=bool(person['blocked'] or person['held'])))
     return dict(format='nd-profiles-1', created=datetime.now(timezone.utc).isoformat(), people=people)
