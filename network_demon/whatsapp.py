@@ -31,7 +31,7 @@ FACTS = {
 }
 
 
-def parse(raw):
+def parse(raw, *, allow_sparse=False):
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             def part(ext):
@@ -54,6 +54,8 @@ def parse(raw):
         if sender == author:
             day = datetime.strptime(stamp,'%m/%d/%y, %I:%M:%S %p').date().isoformat()
             messages.append((day,number,body))
+    if allow_sparse and len(senders)<=1 and author:
+        return author,[]
     if len(senders)!=2 or not messages or not author:
         raise ValueError('Expected a two-person chat with a matching sender and US timestamps')
     return author, messages
@@ -97,30 +99,76 @@ def ingest(db,raw,target=None,confirmation=None):
         digest = hashlib.sha256(raw+json.dumps([target,person['name'],list(facts.items())]).encode()).hexdigest()
         if confirmation and confirmation!=digest:
             raise ValueError('Preview changed. Check sender and profile again.')
-        stamp = enrichment.revision(db,target)
-        for (kind,value),(day,line,state) in facts.items():
-            source = 'import:whatsapp'
-            summary = f'{day} · TXT line {line} · {kind} · {value}'
-            if state=='pending':
-                summary += ' (repeated topic only, check preference)'
-            if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
-                state='pending'
-            if kind in ('likes','past_interest','discussion') and state=='accepted':
-                # An extended export can contain a newer observation of the same fact.
-                changed=db.execute('''UPDATE claims SET created=?,quote=? WHERE contact=? AND
-                    kind=? AND value=? AND source=? AND state='accepted' AND created<?''',
-                    (day,summary,target,kind,value,source,day))
-                if changed.rowcount:
-                    counts['updated']+=1
-                    continue
-            inserted = db.execute("""INSERT OR IGNORE INTO claims
-                (contact,kind,value,quote,source,stamp,state,created,decided)
-                VALUES(?,?,?,?,?,?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
-                (target,kind,value,summary,source,stamp,state,day,state))
-            counts[state if inserted.rowcount else 'repeated'] += 1
+        apply_facts(db,target,facts,counts)
         if not confirmation:
             db.rollback()
         elif counts['accepted'] or counts['updated']:
             identity.invalidate(db,(target,target))
     return dict(author=author,messages=len(messages),counts=dict(counts),confirmation=digest,
                 summary=[f'{k} · {v}' for k,v in facts])
+
+
+def apply_facts(db,target,facts,counts):
+    stamp = enrichment.revision(db,target)
+    for (kind,value),(day,line,state) in facts.items():
+        source = 'import:whatsapp'
+        summary = f'{day} · TXT line {line} · {kind} · {value}'
+        if state=='pending':
+            summary += ' (repeated topic only, check preference)'
+        if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
+            state='pending'
+        if kind in ('likes','past_interest','discussion','exchange') and state=='accepted':
+            # An extended export can contain a newer observation of the same fact.
+            changed=db.execute('''UPDATE claims SET created=?,quote=? WHERE contact=? AND
+                kind=? AND value=? AND source=? AND state='accepted' AND created<?''',
+                (day,summary,target,kind,value,source,day))
+            if changed.rowcount:
+                counts['updated']+=1
+                continue
+        inserted = db.execute("""INSERT OR IGNORE INTO claims
+            (contact,kind,value,quote,source,stamp,state,created,decided)
+            VALUES(?,?,?,?,?,?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
+            (target,kind,value,summary,source,stamp,state,day,state))
+        counts[state if inserted.rowcount else 'repeated'] += 1
+
+
+def stage_batch(db,paths,context,confirmed=None):
+    """Stage local metadata only. Never guess a chat's owner from a display name."""
+    from . import importer
+    confirmed=confirmed or {}
+    counts=Counter()
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        index=importer.Index(db)
+        for path in paths:
+            if path.stat().st_size>64*1024*1024:
+                raise ValueError('Chat archive exceeds 64 MiB')
+            raw=path.read_bytes()
+            author,messages=parse(raw,allow_sparse=True)
+            if not author.strip() or len(author)>240:
+                raise ValueError('Invalid chat title')
+            facts=extract(messages)
+            if messages:
+                day,line,_=max(messages)
+                facts['exchange','WhatsApp']=(day,line,'accepted')
+            phone=re.sub(r'[ ()-]','',author)
+            fields=[('relationship',context)] if context else []
+            if re.fullmatch(r'\+\d{8,15}',phone):
+                fields.append(('phone',phone))
+            item=dict(name=author,facts=fields,
+                      observations=[[k,v,*details] for (k,v),details in facts.items()])
+            digest=hashlib.sha256(raw).hexdigest()
+            created=db.execute("""INSERT OR IGNORE INTO contact_imports(source,digest,occurrence,data)
+                VALUES('whatsapp',?,0,?)""",(digest,json.dumps(item)))
+            if not created.rowcount:
+                counts['repeated']+=1
+                continue
+            if not messages:
+                counts['sparse']+=1
+            if digest in confirmed:
+                target=confirmed[digest]
+                importer.attach(db,index,dict(id=created.lastrowid,source='whatsapp'),item,target)
+                counts['linked']+=1
+            else:
+                counts['pending']+=1
+    return dict(counts)
