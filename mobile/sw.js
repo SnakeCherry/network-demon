@@ -1,8 +1,8 @@
-const version='nd-shell-13.2'
-const assets=['./','index.html','style.css','app.mjs','recall.mjs','icon.png','manifest.webmanifest']
+const scope='nd-shell-'+self.registration.scope+'-'; const version=scope+'15.1'
+const assets=['./','index.html','style.css','app.mjs','workspace.mjs','recall.mjs','icon.png','manifest.webmanifest']
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(assets))))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
-  for(const key of await caches.keys()) if(key.startsWith('nd-shell-') && key!==version) await caches.delete(key)
+  for(const key of await caches.keys()) if(key.startsWith(scope) && key!==version) await caches.delete(key)
   await self.clients.claim()
 })()))
 self.addEventListener('fetch',event=>{

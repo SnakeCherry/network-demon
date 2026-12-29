@@ -1,8 +1,9 @@
+import {workspace,connectedApp,draw} from './workspace.mjs'
 import {Session} from './recall.mjs'
 const session=new Session()
 const $ = s=>document.querySelector(s)
 const create = (tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
-let db, snapshot, timer
+let db, snapshot, timer, bridge
 function notify(text) {
   clearTimeout(timer)
   $('aside').textContent=text
@@ -19,6 +20,7 @@ function transaction(store,action,write=false) {
 }
 function clearChat() {
   session.clear()
+  bridge?.reset()
   $('#query').value=''
   $('#chat').replaceChildren()
   $('#start').hidden=false
@@ -29,13 +31,22 @@ function navigate(page) {
     if(tab.dataset.page===page) tab.setAttribute('aria-current','page')
     else tab.removeAttribute('aria-current')
   }
+  if(page==='map')draw(snapshot?.people||[],ask)
+  if(page==='reviewPage')bridge?.review()
+  if(page==='files')bridge?.sync()
   scrollTo(0,0)
 }
 for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=>navigate(button.dataset.page)
 $('#reset').onclick=clearChat
-function ask(q) {
+async function ask(q) {
   if(!snapshot) return notify('Import a profile file in Files first.')
-  const result=session.answer(snapshot.people,q)
+  let result
+  if(bridge){
+    $('#search button').disabled=true
+    try {result=await bridge.ask(q)}
+    finally {$('#search button').disabled=false}
+  }
+  result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
   const frame=create('article','')
   frame.append(create('h2',q))
@@ -64,8 +75,8 @@ function ask(q) {
   $('#query').value=''
 }
 $('#search').onsubmit=e=>{e.preventDefault();ask($('#query').value)}
-function profiles(data) {
-  clearChat()
+function profiles(data,keepChat=false) {
+  if(!keepChat)clearChat()
   snapshot=data
   const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
   $('#stamp').textContent=$('#summary').textContent=label
@@ -73,16 +84,17 @@ function profiles(data) {
   $('#forget').hidden=!data
   $('#peopleTitle').hidden=!data
   $('#people').replaceChildren()
-  for(const p of data?.people || []) {
+  if(data?.people.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
+  for(const p of data?.people.slice(0,100) || []) {
     const btn=create('button',p.name+' · #'+p.id)
     btn.append(create('small',p.entries.find(e=>['specialism','role','employer'].includes(e.kind))?.value || 'View profile'))
     btn.onclick=()=>ask('Tell me about #'+p.id)
     $('#people').append(btn)
   }
 }
-async function replace(data) {
+async function replace(data,keepChat=false) {
   await transaction('profiles',s=>data?s.put(data,1):s.delete(1),true)
-  profiles(data)
+  profiles(data,keepChat)
 }
 $('#forget').onclick=async()=>{
   if(confirm('Remove this profile copy and chat? Captures will stay.')) await replace(null)
@@ -158,9 +170,10 @@ async function refresh() {
 async function capture(kind,data) {
   const item={kind,data,id:crypto.randomUUID(),sent:Math.floor(Date.now()/1000)}
   await transaction('items',s=>s.add(item),true)
-  notify('Saved on this device. Export from Files.')
+  notify(bridge?'Saved on device. Syncing with Mac…':'Saved on this device. Export from Files.')
   navigator.storage?.persist?.().catch(()=>{})
   refresh()
+  if(bridge)await bridge.sync(true)
 }
 $('#note').onsubmit=async e=>{
   e.preventDefault()
@@ -214,7 +227,7 @@ mic.onclick=async()=>{
 }
 try {
   db=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open('nd-phone',1)
+    const req=indexedDB.open(connectedApp?'nd-phone-'+location.pathname:'nd-phone',1)
     req.onupgradeneeded=()=>{
       req.result.createObjectStore('profiles')
       req.result.createObjectStore('items',{keyPath:'id'})
@@ -224,6 +237,10 @@ try {
   })
   profiles(await transaction('profiles',s=>s.get(1)))
   await refresh()
+  if(connectedApp){
+    bridge=workspace({notify,navigate,replace,refresh,transaction,profiles:()=>snapshot})
+    bridge.sync()
+  }
   await navigator.serviceWorker.register('./sw.js')
   await navigator.serviceWorker.ready
   $('#ready').textContent='Offline ready'

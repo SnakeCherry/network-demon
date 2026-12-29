@@ -27,3 +27,28 @@ nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,6
 nav button{flex:1;padding:12px 2px;background:transparent;color:var(--green);font-size:.95rem}
 nav [aria-current]{background:var(--green);color:white}
 aside{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fae5a7;color:#382e17;border-radius:14px;padding:12px;width:min(90%,520px);box-shadow:0 4px 24px #0001}
+[hidden]{display:none!important}
+#connection{padding:9px 12px;margin-top:10px;background:#e2eedc;border-radius:12px;font-size:.88rem}
+#connection.offline{background:#fae5a7}
+select{display:block;width:100%;font:inherit;color:inherit;border:1px solid #baccc2;background:white;border-radius:12px;padding:11px;margin:8px 0}
+#reviewFrame{width:100%;height:74vh;border:1px solid #ccd8d0;border-radius:16px}
+#queue article button,#bridge article button{margin:6px 4px 4px 0}
+#chat article p,#queue p,#report p{white-space:pre-wrap}
+#chat article p{line-height:1.7;color:#183d37}
+#diagram canvas{width:100%;background:#fff;border-radius:22px;touch-action:manipulation}
+#matches button{margin:6px 4px 8px 0;font-size:14px}
+nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
+#bridge input{margin:6px 0}#pairing img{display:block;width:min(260px,100%);margin:auto}
+#pairing{overflow-wrap:anywhere}#pairing a{color:#165045}
+@media(min-width:900px){
+ body{max-width:1080px;padding:0 36px 80px 242px}
+ body>nav{display:flex;flex-direction:column;position:fixed;align-items:stretch;left:max(20px,calc(50vw - 515px));width:185px;top:110px;bottom:auto;transform:none;border:0;gap:6px}
+ nav button{text-align:left;padding:14px 20px}
+ #people{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+ #people button{margin:2px 0;padding:18px}
+ #people small{grid-column:1/-1}
+ header{padding:30px 0}
+ h1{font-size:2.7rem}
+ #diagram canvas{max-height:490px;object-fit:contain}
+ #reviewFrame{height:78vh}
+}

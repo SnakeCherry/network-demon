@@ -102,7 +102,7 @@ def review(db, key, action, *, contact, confirm=False, related=()):
         for other in related:
             changed = db.execute('''UPDATE claims SET state=?,decided=CURRENT_TIMESTAMP
                 WHERE id=? AND contact=? AND state='pending' AND kind=? AND value=? AND stamp=?
-                AND source LIKE 'import:%' ''',(state,other,contact,row['kind'],row['value'],row['stamp']))
+                AND (source LIKE 'import:%' OR source LIKE 'image:%') ''',(state,other,contact,row['kind'],row['value'],row['stamp']))
             if not changed.rowcount:
                 raise ValueError('The evidence changed. Reload before deciding.')
         if state in ('accepted','revoked'):

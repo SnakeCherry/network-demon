@@ -25,7 +25,7 @@ def snapshot(db):
     grouped = {}
     for r in db.execute("""
             SELECT c.*,a.name FROM claims c JOIN active_contacts a ON c.contact=a.id
-            WHERE c.state='pending' AND c.source LIKE 'import:%' ORDER BY c.id"""):
+            WHERE c.state='pending' AND (c.source LIKE 'import:%' OR c.source LIKE 'image:%') ORDER BY c.id"""):
         key = (r['contact'],r['kind'],r['value'],r['stamp'])
         if key not in grouped:
             grouped[key] = dict(r,differences=enrichment.conflicts(db,r),sources=[],related=[])
@@ -74,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        policy = getattr(self.server,'policy',"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',policy)
         self.end_headers()
         self.wfile.write(data)
 
@@ -103,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (not self.allowed() or self.path!=self.server.prefix+'decision'
-                or self.headers.get('Origin')!='http://'+self.server.address
+                or self.headers.get('Origin')!=getattr(self.server,'origin','http://'+self.server.address)
                 or self.headers.get('Content-Type')!='application/json'):
             return self.reply(b'',status=403)
         try:
