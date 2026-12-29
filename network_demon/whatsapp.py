@@ -44,7 +44,7 @@ FACTS = {
 }
 
 
-def parse(raw, *, allow_sparse=False):
+def parse(raw, *, allow_sparse=False, outgoing=None):
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             def part(ext):
@@ -64,9 +64,9 @@ def parse(raw, *, allow_sparse=False):
             continue
         stamp, sender, body = match.groups()
         senders.add(sender)
-        if sender == author:
+        if sender == author or outgoing is not None:
             day = datetime.strptime(stamp,'%m/%d/%y, %I:%M:%S %p').date().isoformat()
-            messages.append((day,number,body))
+            (messages if sender==author else outgoing).append((day,number,body))
     if allow_sparse and len(senders)<=1 and author:
         return author,[]
     if len(senders)!=2 or not messages or not author:
@@ -100,14 +100,24 @@ def extract(messages):
     return facts
 
 
+def whole_chat(messages,outgoing):
+    from . import chat_memory
+    # Replace single-message preference guesses with separate recurrence evidence.
+    facts={key:detail for key,detail in extract(messages).items()
+           if key[0] not in ('likes','past_interest')}
+    facts.update(chat_memory.extract(messages,outgoing))
+    return facts
+
+
 def ingest(db,raw,target=None,confirmation=None):
-    author,messages = parse(raw)
+    outgoing=[]
+    author,messages = parse(raw,outgoing=outgoing)
     if not target:
         return dict(author=author,messages=len(messages))
     with db:
         db.execute('BEGIN IMMEDIATE')
         person = store.contact(db,target)
-        facts = extract(messages)
+        facts = whole_chat(messages,outgoing)
         counts = Counter()
         digest = hashlib.sha256(raw+json.dumps([target,person['name'],list(facts.items())]).encode()).hexdigest()
         if confirmation and confirmation!=digest:
@@ -157,10 +167,11 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
             if path.stat().st_size>64*1024*1024:
                 raise ValueError('Chat archive exceeds 64 MiB')
             raw=path.read_bytes()
-            author,messages=parse(raw,allow_sparse=True)
+            outgoing=[]
+            author,messages=parse(raw,allow_sparse=True,outgoing=outgoing)
             if not author.strip() or len(author)>240:
                 raise ValueError('Invalid chat title')
-            facts=extract(messages)
+            facts=whole_chat(messages,outgoing)
             if messages:
                 day,line,_=max(messages)
                 facts['exchange','WhatsApp']=(day,line,'accepted')
@@ -191,8 +202,8 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
                 if len(selected)==4:
                     break
             suggested=selected
-            days=sorted({day for day,_,_ in messages})
-            activity=dict(first=days[0],last=days[-1],days=len(days)) if days else None
+            from .chat_memory import summary
+            activity=summary(messages,outgoing)
             item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
                       proposals=suggested,activity=activity,
                       observations=[[k,v,*details] for (k,v),details in facts.items()])
