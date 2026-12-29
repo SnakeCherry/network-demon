@@ -80,9 +80,9 @@ function profiles(data,keepChat=false) {
   snapshot=data
   const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
   $('#stamp').textContent=$('#summary').textContent=label
-  $('#welcome').hidden=!!data
+  $('#welcome').hidden=!!data?.people.length
   $('#forget').hidden=!data
-  $('#peopleTitle').hidden=!data
+  $('#peopleTitle').hidden=!data?.people.length
   $('#people').replaceChildren()
   if(data?.people.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
   for(const p of data?.people.slice(0,100) || []) {

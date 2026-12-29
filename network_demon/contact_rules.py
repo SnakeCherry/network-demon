@@ -1,9 +1,10 @@
 """Explicit local name tags and region-specific phone evidence."""
 import json
+import os
 import re
 from pathlib import Path
 
-DEFAULT = Path(__file__).resolve().parents[1] / 'contact-rules.local.json'
+DEFAULT = Path(os.environ.get('ND_RULES',Path(__file__).resolve().parents[1] / 'contact-rules.local.json'))
 
 
 def load(path=DEFAULT):

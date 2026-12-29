@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import signal
 import shutil
 import sqlite3
 import subprocess
@@ -15,7 +16,7 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, store)
+               inbox, intake, mobile, phone_link, store)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
@@ -24,7 +25,7 @@ ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'applic
           'recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
-MAX_UPLOAD = 32_000_000
+MAX_UPLOAD = 128*1024*1024
 
 
 def status(db):
@@ -35,7 +36,11 @@ def status(db):
                                     WHERE r.state='pending' ORDER BY n.id""")]
     pictures = [dict(id=r['id'],text=json.loads(r['data'])['text'])
                 for r in db.execute("SELECT id,data FROM images WHERE state='pending'")]
-    return dict(waiting=waiting,notes=notes,pictures=pictures,
+    tasks=[dict(r) for r in db.execute("""SELECT t.id,t.kind,t.state,c.name,n.body,
+             json_extract(r.data,'$.due') AS due FROM tasks t JOIN notes n ON t.note=n.id
+             JOIN contacts c ON n.contact=c.id JOIN reviews r ON r.note=n.id
+             WHERE t.state IN ('pending','paused') AND r.state='accepted' ORDER BY due,t.id""")]
+    return dict(waiting=waiting,notes=notes,pictures=pictures,tasks=tasks,
                 text=bool(intake.TEXT.is_file() and shutil.which(os.environ.get('ND_SERVER','llama-server'))),
                 speech=bool(shutil.which('whisper-cli') and shutil.which('ffmpeg') and
                             (intake.TURBO.is_file() or (intake.CACHE/'whisper-models/ggml-base.bin').is_file())))
@@ -62,6 +67,16 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item):
     db=server.db
     name=item.get('action')
+    if server.desktop and name in ('phone-on','phone-off','phone-status','open-tailscale'):
+        if name=='phone-on':
+            server.phone.start(server)
+        elif name=='phone-off':
+            server.phone.stop()
+        elif name=='open-tailscale':
+            subprocess.run(['/usr/bin/open','-a','Tailscale'],check=True,timeout=8)
+        if server.phone.child and server.phone.child.poll() is not None:
+            server.phone.stop()
+        return dict(url=server.phone.url)
     if name=='ask':
         session=item.get('session')
         text=item.get('question')
@@ -80,7 +95,11 @@ def action(server,item):
     key=item.get('id')
     if type(key) is not int:
         raise ValueError('Select an item')
-    if name=='retry':
+    if name=='finish-reminder':
+        if not db.execute("SELECT 1 FROM tasks WHERE id=? AND kind='remind'",(key,)).fetchone():
+            raise ValueError('Select a reminder')
+        store.finish(db,key)
+    elif name=='retry':
         inbox.decide(db,key,True)
     elif name in ('accept','reject'):
         target=item.get('contact')
@@ -111,6 +130,10 @@ class Handler(import_review.Handler):
         if route=='review':
             self.path=self.server.prefix
         with self.server.lock:
+            if route=='qr' and self.server.desktop and self.server.phone.url and os.environ.get('ND_QR'):
+                png=subprocess.run([os.environ['ND_QR'],'--qr'],input=self.server.phone.url.encode(),
+                                   capture_output=True,timeout=10)
+                return self.reply(png.stdout,'image/png',200 if png.returncode==0 else 500)
             if route=='state':
                 db=self.server.db
                 return self.reply(json.dumps(dict(profiles=mobile.snapshot(db),queue=status(db),
@@ -127,8 +150,11 @@ class Handler(import_review.Handler):
                     return super().do_POST()
                 size=int(self.headers.get('Content-Length','0'))
                 uploading=route=='upload'
-                if not 0<size<=(MAX_UPLOAD if uploading else 16384):
-                    raise ValueError('Check file size. Maximum upload is 32 MB.')
+                limit=MAX_UPLOAD if uploading else 16384
+                if self.headers.get('X-Source')=='outbox':
+                    limit=32_000_000
+                if not 0<size<=limit:
+                    raise ValueError('Request too large. Contacts up to 128 MiB, capture files up to 32 MB.')
                 if uploading and self.headers.get('Content-Type')=='application/octet-stream':
                     result=upload(self.server.db,self.rfile.read(size),self.headers.get('X-Source'),
                                   self.headers.get('X-Preview'))
@@ -165,19 +191,30 @@ def serve(db,path,port,trial=False):
         server.sessions=OrderedDict()
         server.lock=threading.RLock()
         server.prefix=prefix(path,'desktop')
+        server.phone_prefix=prefix(path,'phone')
+        server.phone=phone_link.PhoneLink()
         print(server.origin+server.prefix,flush=True)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            server.phone.stop()
+
+
+def exit_server():
+    raise SystemExit(0)
 
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--db',type=Path,default=Path.home()/'.network-demon'/'notes.sqlite3')
+    parser.add_argument('--ledger',choices=('auto','live','review'),default='auto')
     parser.add_argument('--port',type=int,default=18765)
     args=parser.parse_args()
     os.umask(0o077)
     args.db.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     saved=args.db.with_name(args.db.name+'.review.sqlite3')
-    trial=saved.exists() and not args.db.exists()
+    signal.signal(signal.SIGTERM,lambda *_:exit_server())
+    trial=args.ledger=='review' or (args.ledger=='auto' and saved.exists() and not args.db.exists())
     path=saved if trial else args.db
     with closing(store.connect(path,check_same_thread=False)) as db:
         serve(db,path,args.port,trial)

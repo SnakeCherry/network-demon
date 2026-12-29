@@ -16,3 +16,7 @@ contacts.csv
 
 # Private import preferences
 contact-rules.local.json
+
+# Local workspace credentials
+*.desktop.key
+*.phone.key

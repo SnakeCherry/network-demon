@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import secrets
 
-from . import enrichment, importer, insights
+from . import enrichment, importer, insights, identity
 
 
 def snapshot(db):
@@ -55,6 +55,20 @@ def decide(db, request):
             raise ValueError('Check the selected claim')
         enrichment.review(db,key,action,contact=target,confirm=request.get('confirm') is True,
                           related=item['related'])
+    elif action=='edit-evidence':
+        reference=request.get('reference')
+        row=insights.report(db,key)[0]
+        if not isinstance(reference,dict) or reference not in row['facts']:
+            raise ValueError('Check the contact and current evidence')
+        source=reference['source']
+        entry=int(source.split()[1])
+        if source.startswith('claim '):
+            enrichment.review(db,entry,'revoke',contact=key)
+        else:
+            value=request.get('replacement')
+            if value is not None and (not isinstance(value,str) or len(value)>240 or not value.isprintable()):
+                raise ValueError('Enter one short fact')
+            identity.correct(db,entry,reference['kind'],reference['value'],value)
     elif action=='dismiss':
         insights.dismiss(db,key,request.get('fingerprint'))
     elif action=='fill':
