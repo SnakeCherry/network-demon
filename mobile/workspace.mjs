@@ -334,6 +334,50 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
   setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
+  async function chatReview(matches){
+    if(!online||setup.hidden)return {rows:[],message:'Open this conversation on your Mac to check WhatsApp suggestions.'}
+    const data=await request('data')
+    const rows=matches?data.pending.filter(r=>r.source==='whatsapp'):
+      data.claims.filter(c=>c.sources.some(s=>s.source==='import:whatsapp'))
+    const choices=matches?rows.filter(r=>r.candidates.length).sort((a,b)=>Number(!a.chat_clues?.length)-Number(!b.chat_clues?.length)):rows
+    const summary=matches?rows.length+' WhatsApp chats still need a name. '+choices.length+' have possible matches.':
+      rows.length?'I found '+rows.length+' WhatsApp suggestions for people you’ve identified.':'There are no WhatsApp suggestions waiting for identified people.'
+    if(!choices.length)return {rows:[],message:summary}
+    function show(container,i=0){
+      container.replaceChildren()
+      if(!choices[i])return
+      const r=choices[i]
+      const controls=add(container,'div')
+      function option(label,action,contact){
+        button(controls,label,async()=>{
+          for(const b of controls.querySelectorAll('button'))b.disabled=true
+          try{
+            await request('decision',{method:'POST',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({action,contact,id:r.id,version:data.version,confirm:!!r.differences?.length})})
+            container.textContent=action==='link'?'Chat linked.':action==='accept'?'Saved to the profile.':'Suggestion dismissed.'
+            await sync()
+            button(container,'Next',async()=>{try{const next=await chatReview(matches);if(next.render)next.render(container);else container.textContent=next.message}catch{container.textContent='Ask again after reconnecting.'}})
+          }catch(e){container.textContent=e.message+' Ask again for the latest suggestions.'}
+        })
+      }
+      if(matches){
+        const hint=r.chat_clues?.[0]
+        const label=r.name.startsWith('+')?'the number ending in '+r.name.slice(-4):r.name
+        add(container,'p',hint?(hint[0]==='self_name'?'They introduced themselves as ':'You addressed them as ')+'“'+hint[1]+'” on '+hint[2]+'.':'Check the name before linking.')
+        add(container,'p','Who is '+label+'?')
+        for(const c of r.candidates)option('Link to '+c.name+(c.signals.includes('different phone')?' (different number)':''),'link',c.id)
+      }else{
+        const verbs={likes:'enjoys',past_interest:'used to enjoy',employer:'worked at',former:'previously worked at',specialism:'specialises in',role:'had the role of',discussion:'mentioned',recurring:'mentioned more than once',shared_plan:'made plans with you for',experience:'shared this experience with you —'}
+        add(container,'p','Did I get this right? '+r.name+' '+(verbs[r.kind]||r.kind.replaceAll('_',' ')+' —')+' '+r.value+'.')
+        add(container,'small','WhatsApp · '+r.created.slice(0,10)+(r.differences.length?' · Also on record: '+r.differences.join(', '):''))
+        option('Save','accept',r.contact)
+        option('Dismiss','reject',r.contact)
+      }
+      if(i+1<choices.length)button(controls,'Next',()=>show(container,i+1))
+      container.append(controls)
+    }
+    return {rows:[],message:summary,render:show}
+  }
   return {sync,review,transcribe:blob=>upload(blob,'chat-voice'),async remember(data){
     const result=await post({...data,action:'remember'})
     await sync()
@@ -343,6 +387,11 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
     await sync()
     return result
   },reset(){session=crypto.randomUUID()},async ask(q){
+    const review=q.trim().toLowerCase().replace(/[?.!]+$/,'')
+    const matches=/^(who needs matching|which chats need matching|who needs identifying|show unmatched chats)$/.test(review)
+    if(matches||/^(what did you learn|what have you learned|what needs review|show suggestions)( from whatsapp)?$/.test(review)){
+      try{return await chatReview(matches)}catch{return {rows:[],message:'Reconnect to your Mac to review suggestions.'}}
+    }
     if(!online)return null
     q=q.replace(/#(\d+)\b/g,'$1')
     try{

@@ -169,6 +169,11 @@ async function ask(q,voiceFrame=null) {
   if(!voiceFrame)frame.append(create('h2',title))
   if(result.method)frame.append(create('small',result.method))
   if(result.message)frame.append(create('p',result.message))
+  if(result.render){
+    const controls=create('div','','inlineReview')
+    frame.append(controls)
+    result.render(controls)
+  }
   for(const [i,person] of result.rows.entries()){
     const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name,'result')
     card.dataset.person=person.id
@@ -206,7 +211,7 @@ async function ask(q,voiceFrame=null) {
   if(voiceFrame?.isConnected)voiceFrame.after(frame)
   else $('#chat').append(frame)
   $('#query').placeholder='Ask a follow-up…'
-  if(!voiceFrame)$('#query').value=''
+  if(!voiceFrame&&$('#query').value.trim()===q)$('#query').value=''
   frame.scrollIntoView({block:'start'})
 }
 $('#search').onsubmit=e=>{e.preventDefault();ask($('#query').value)}
