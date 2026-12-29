@@ -1,5 +1,7 @@
 # Network-Demon Batch 4 evaluation
 
+[Phase 18 · WhatsApp profiles, identity review and local model results](PHASE18.md)
+
 [Phase 17 · Map, memories, workplace checks and benchmark results](PHASE17.md)
 
 [Phase 16 · Contact imports, conversational profiles and Galaxy USB setup](PHASE16.md)
