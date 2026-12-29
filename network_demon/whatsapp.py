@@ -44,7 +44,7 @@ FACTS = {
 }
 
 
-def parse(raw, *, allow_sparse=False):
+def parse(raw, *, allow_sparse=False, outgoing=None):
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             def part(ext):
@@ -64,9 +64,9 @@ def parse(raw, *, allow_sparse=False):
             continue
         stamp, sender, body = match.groups()
         senders.add(sender)
-        if sender == author:
+        if sender == author or outgoing is not None:
             day = datetime.strptime(stamp,'%m/%d/%y, %I:%M:%S %p').date().isoformat()
-            messages.append((day,number,body))
+            (messages if sender==author else outgoing).append((day,number,body))
     if allow_sparse and len(senders)<=1 and author:
         return author,[]
     if len(senders)!=2 or not messages or not author:
@@ -100,14 +100,24 @@ def extract(messages):
     return facts
 
 
+def whole_chat(messages,outgoing,timeline=None):
+    from . import chat_memory
+    # Replace single-message preference guesses with separate recurrence evidence.
+    facts={key:detail for key,detail in extract(messages).items()
+           if key[0] not in ('likes','past_interest')}
+    facts.update(chat_memory.extract(messages,outgoing,timeline=timeline))
+    return facts
+
+
 def ingest(db,raw,target=None,confirmation=None):
-    author,messages = parse(raw)
+    outgoing=[]
+    author,messages = parse(raw,outgoing=outgoing)
     if not target:
         return dict(author=author,messages=len(messages))
     with db:
         db.execute('BEGIN IMMEDIATE')
         person = store.contact(db,target)
-        facts = extract(messages)
+        facts = whole_chat(messages,outgoing)
         counts = Counter()
         digest = hashlib.sha256(raw+json.dumps([target,person['name'],list(facts.items())]).encode()).hexdigest()
         if confirmation and confirmation!=digest:
@@ -126,11 +136,17 @@ def apply_facts(db,target,facts,counts):
     for (kind,value),(day,line,state) in facts.items():
         source = 'import:whatsapp'
         summary = f'{day} · TXT line {line} · {kind} · {value}'
+        if kind=='recurring':
+            # Retire only undecided legacy guesses based on repeated mentions.
+            db.execute("""UPDATE claims SET state='stale' WHERE contact=? AND source=? AND
+                         kind='likes' AND value=? AND state='pending' AND
+                         (quote LIKE '%repeated topic only%' OR quote LIKE '%suggestion, check before saving%')""",
+                       (target,source,value))
         if state=='pending':
             summary += ' (suggestion, check before saving)'
         if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
             state='pending'
-        if kind in ('likes','past_interest','discussion','exchange') and state=='accepted':
+        if kind in ('likes','past_interest','discussion','exchange','shared_topic','recurring') and state=='accepted':
             # An extended export can contain a newer observation of the same fact.
             changed=db.execute('''UPDATE claims SET created=?,quote=? WHERE contact=? AND
                 kind=? AND value=? AND source=? AND state='accepted' AND created<?''',
@@ -157,10 +173,12 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
             if path.stat().st_size>64*1024*1024:
                 raise ValueError('Chat archive exceeds 64 MiB')
             raw=path.read_bytes()
-            author,messages=parse(raw,allow_sparse=True)
+            outgoing=[]
+            author,messages=parse(raw,allow_sparse=True,outgoing=outgoing)
             if not author.strip() or len(author)>240:
                 raise ValueError('Invalid chat title')
-            facts=extract(messages)
+            timeline={}
+            facts=whole_chat(messages,outgoing,timeline)
             if messages:
                 day,line,_=max(messages)
                 facts['exchange','WhatsApp']=(day,line,'accepted')
@@ -179,7 +197,11 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
                 k,v,d,n=row
                 return (k!='discussion',frequency[k,v.casefold()],d,n)
             selected=[]
+            episodes=0
             for k,v,d,n in (sorted(suggested,key=priority,reverse=True) if digest in (proposals or {}) else suggested):
+                episode=k in ('experience','shared_plan')
+                if (episode and episodes>=2) or (not episode and len(selected)-episodes>=4):
+                    continue
                 if (k,v.casefold()) in seen:
                     continue
                 if k=='discussion' and any(re.fullmatch(words,v,re.I) and ('discussion',topic) in facts
@@ -188,11 +210,12 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
                 facts[k,v]=(d,n,'pending')
                 seen.add((k,v.casefold()))
                 selected.append([k,v,d,n])
-                if len(selected)==4:
-                    break
+                episodes+=int(episode)
             suggested=selected
-            days=sorted({day for day,_,_ in messages})
-            activity=dict(first=days[0],last=days[-1],days=len(days)) if days else None
+            from .chat_memory import summary
+            activity=summary(messages,outgoing)
+            if activity and timeline:
+                activity["topics"]=timeline
             item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
                       proposals=suggested,activity=activity,
                       observations=[[k,v,*details] for (k,v),details in facts.items()])

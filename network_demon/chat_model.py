@@ -46,14 +46,17 @@ def propose(address, rows, *, activity=True):
 
 
 def analyse(paths):
+    from . import episodes
     work={}
     for path in paths:
         if path.stat().st_size>64*1024*1024:
             raise ValueError('Chat archive exceeds 64 MiB')
         raw=path.read_bytes()
-        _,rows=whatsapp.parse(raw,allow_sparse=True)
-        work[hashlib.sha256(raw).hexdigest()]=[r for r in rows if candidate(r[2])]
-    if not any(work.values()):
+        outgoing=[]
+        _,rows=whatsapp.parse(raw,allow_sparse=True,outgoing=outgoing)
+        work[hashlib.sha256(raw).hexdigest()]=([r for r in rows if candidate(r[2])], list(episodes.windows(rows,outgoing)))
+    if not any(rows or windows for rows,windows in work.values()):
         return {}
     with intake.worker(intake.TEXT) as address:
-        return {digest:propose(address,rows,activity=False)+propose(address,rows) for digest,rows in work.items()}
+        return {digest:propose(address,rows,activity=False)+propose(address,rows)+episodes.propose(address,windows)
+                for digest,(rows,windows) in work.items()}
