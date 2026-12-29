@@ -40,6 +40,57 @@ function links(people, a, b) {
   return evidence
 }
 
+// Resolve a turn only against the current approved snapshot. A discussion
+// is evidence of a shared topic, never a preference or qualification.
+export function memory(people,question,focus){
+  const q=normalize(question).replace(/^(and |so )/,'')
+  const empty=(message,subject=null)=>({message,subject,rows:[]})
+  const topic=q.match(/^who (?:did i|have i) (?:talk(?:ed)? to about|discuss(?:ed)? .+ with about|chat(?:ted)? with about) (.+)$/)
+  if(topic){
+    const rows=people.map(p=>({...p,entries:p.entries.filter(e=>e.kind==='discussion'&&same(e.value,topic[1]))})).filter(p=>p.entries.length)
+    return rows.length?{rows,subject:rows.length===1?rows[0].id:null}:empty('I don’t have a conversation recorded on that topic.')
+  }
+  const rules=[
+    [/^(?:what did we|what have we) (?:last |recently )?(?:discuss|talk(?:ed)? about|chat(?:ted)? about)(?: with (.+))?$/,['discussion'],'a conversation topic'],
+    [/^(?:what (?:is|are) (.+) into|what (?:does|do) (.+) (?:like|enjoy)|what are (his|her|their) interests|(?:his |her |their )?(?:interests|likes))$/,['likes'],'an interest'],
+    [/^what (?:can|could|might) (.+) help me with$/,['offer','introduction','specialism','role','work'],'an offer or area of expertise'],
+    [/^(?:where did we meet|how did we meet|how (?:do i know|did i meet) (.+))$/,['met','relationship'],'how you met'],
+    [/^what (?:did|have|has) (.+) (?:offer|offered)(?: to do)?$/,['offer','introduction'],'an offer'],
+    [/^(?:where (?:does|do) (.+?) (?:currently )?work(?: now| these days| at the moment)?|what is (.+?)['’]s current workplace|(?:their |his |her )?current (?:job|workplace))$/,['current'],'a verified workplace'],
+    [/^(?:remind me about|give me a rundown on|catch me up on) (.+)$/,[], 'a detail']
+  ]
+  for(const [pattern,kinds,missing] of rules){
+    const match=q.match(pattern)
+    if(!match)continue
+    const name=match.slice(1).find(Boolean)
+    const pronoun=!name||/^(they|him|her|his|their|them|he|she)$/.test(name)
+    let list=people.filter(p=>pronoun?p.id===focus:same(p.name,name)||'#'+p.id===name)
+    if(!list.length&&!pronoun)list=people.filter(p=>same(p.name.split(' ')[0],name))
+    if(list.length!==1)return empty(list.length?'Which person? '+list.map(p=>p.name).join(' or '):'Which person do you mean?')
+    const p=list[0]
+    if(p.restricted&&kinds.includes('offer'))return empty('Outreach is on hold.')
+    let entries=p.entries.filter(e=>!kinds.length||kinds.includes(e.kind))
+    if(kinds[0]==='current'){
+      entries=p.entries.filter(e=>e.kind==='employer'&&e.ref.includes('workcheck:'))
+      if(!entries.length&&!/\b(now|currently|current|these days|at the moment)\b/.test(q)){
+        const history=p.entries.filter(e=>jobs.includes(e.kind))
+        if(history.length)return {rows:[{...p,entries:history}],subject:p.id,message:'I can’t confirm their current workplace. Here’s what you’ve recorded.'}
+      }
+      if(entries.length){
+        const refs=new Set(entries.map(e=>e.ref.split('workcheck:')[1]))
+        entries=entries.concat(p.entries.filter(e=>e.kind==='role'&&refs.has(e.ref.split('workcheck:')[1])))
+      }
+    }
+    if(kinds[0]==='discussion'&&/\b(last|recently)\b/.test(q)){
+      const latest=entries.map(e=>e.date).sort().at(-1)
+      entries=entries.filter(e=>e.date===latest)
+    }
+    if(!entries.length&&kinds.length)return empty('I haven’t recorded '+missing+' for '+p.name+'.',p.id)
+    return {rows:[{...p,entries}],subject:p.id}
+  }
+  return null
+}
+
 export function answer(people, question, previous=null, original=question) {
   const empty = (message='No matching evidence in this copy.') => ({message, rows:[], subject:null})
   const resolve = name => {
@@ -143,8 +194,8 @@ export class Session {
       q=prefix+' #'+this.ids[n-1]+(position[3]||'')
       preserve=true
     }
-    const result=answer(pool,q,this.focus,question)
-    if(!result.rows.length){this.clear();return result}
+    const result=memory(pool,q,this.focus)??answer(pool,q,this.focus,question)
+    if(!result.rows.length){this.clear();this.source=people;this.focus=result.subject;return result}
     if(!preserve||!this.ids.includes(result.subject))this.ids=result.rows.map(p=>p.id)
     this.focus=result.subject
     if(subset && result.rows.length===1)this.focus=result.subject=result.rows[0].id

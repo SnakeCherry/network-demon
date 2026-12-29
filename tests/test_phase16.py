@@ -70,3 +70,17 @@ class Chats(unittest.TestCase):
         contact_rules.prepare(item,dict(education={'College - City':['College','University']}))
         self.assertEqual(item['facts'],[('affiliation','Oak')])
         self.assertEqual(item['education'],['College','University'])
+
+    def test_updated_preferences(self):
+        from network_demon import whatsapp,lookup
+        db=store.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute("insert into contacts(name) values ('Jo')")
+        db.commit()
+        for extra,expected in [('',True),('[10/29/26, 9:59:07 AM] Jo: I no longer play tennis.',False),
+                               ('[10/30/26, 9:59:07 AM] Jo: I love tennis.',True)]:
+            raw=self.chat(extra)
+            whatsapp.ingest(db,raw,1,whatsapp.ingest(db,raw,1)['confirmation'])
+            self.assertEqual(any(e['kind']=='likes' for e in lookup.describe(db,1)['entries']),expected)
+        facts=whatsapp.extract([('2026-01-01',1,'I have an internship rejection')])
+        self.assertNotIn(('work','Internship reported'),facts)

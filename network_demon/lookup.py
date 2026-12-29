@@ -68,8 +68,21 @@ def evidence(profile):
     # Undated import claims cannot reactivate an explicitly ended preference.
     ended = {item['value'].casefold() for kind in ('dislikes','past_interest')
              for item in profile['relationship'].get(kind,[])}
-    for item in recorded(profile):
-        if item['kind']=='likes' and item['value'].casefold() in ended:
+    entries = list(recorded(profile))
+    latest = {}
+    for item in entries:
+        if item.get('citation')=='import:whatsapp' and item['kind'] in ('likes','past_interest'):
+            topic=item['value'].casefold()
+            latest[topic]=max(latest.get(topic,('',False)),(item['created'],item['kind']=='past_interest'))
+    for item in entries:
+        topic=item['value'].casefold()
+        if topic in latest and item['kind'] in ('likes','past_interest'):
+            if latest[topic][1] and item['kind']=='likes' and (
+                    item.get('claim') or item['created'][:10]<=latest[topic][0]):
+                continue
+            if not latest[topic][1] and item.get('citation')=='import:whatsapp' and item['kind']=='past_interest':
+                continue
+        if item['kind']=='likes' and topic in ended:
             continue
         yield item
 
