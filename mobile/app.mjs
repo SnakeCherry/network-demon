@@ -39,6 +39,49 @@ function navigate(page) {
 }
 for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=>navigate(button.dataset.page)
 $('#reset').onclick=clearChat
+function workplaceForm(person){
+  const box=create('details','', 'workcheck')
+  box.append(create('summary','Update workplace'))
+  const form=create('form','')
+  const source=create('select','')
+  source.setAttribute('aria-label','How did you check?')
+  source.append(new Option('LinkedIn · Experience shows Present','linkedin'),new Option('Confirmed directly','direct'))
+  const field=(title,required)=>{
+    const input=create('input','')
+    input.required=required
+    input.maxLength=160
+    input.placeholder=title
+    input.setAttribute('aria-label',title)
+    return input
+  }
+  const company=field('Employer',true),role=field('Job title (optional)',false)
+  const check=create('input','')
+  check.type='checkbox'
+  check.required=true
+  const label=create('label','I checked this is '+person.name+'’s current position.')
+  label.prepend(check)
+  const save=create('button','Save position')
+  const status=create('p','')
+  status.setAttribute('role','status')
+  form.append(create('p','Check the person and the dates in Experience. A headline alone can be outdated. Save each active role separately.'),source,company,role,label,save,status)
+  form.oninput=event=>{if(event.target!==check)check.checked=false}
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    save.disabled=true
+    try{
+      const result=await bridge.checkWork({id:person.id,person:person.name,source:source.value,
+        company:company.value,role:role.value,confirmed:check.checked})
+      notify(result.saved?'Position saved.':'Already saved today.')
+      form.reset()
+      await ask('Tell me about #'+person.id)
+    }catch(error){
+      status.textContent=error instanceof TypeError?'Reconnect to your Mac to save this position.':error.message
+    }finally{save.disabled=false}
+  }
+  box.append(form)
+  return box
+}
+
 async function ask(q) {
   if(!snapshot) return notify('Import a profile file in Files first.')
   let result
@@ -84,13 +127,18 @@ async function ask(q) {
         if(e.kind==='website'&&/^https:\/\//i.test(e.value)){link.href=e.value;link.target='_blank';link.rel='noopener noreferrer'}
         frame.append(link)
       }
-      const source=e.ref.match(/import:([^: ]+)/)?.[1]||'Saved note'
+      const source=e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
       sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
     }
+    if(bridge&&result.rows.length===1&&result.subject===person.id)frame.append(workplaceForm(person))
     if(person.entries.length)frame.append(sources)
   }
   if(result.rows.length>1)frame.append(create('small','Try “Tell me about the second person” or “Which of those like chess?”'))
   if(result.subject) {
+    if(!result.rows.length&&bridge){
+      const person=snapshot.people.find(p=>p.id===result.subject)
+      if(person&&/workplace/i.test(result.message))frame.append(workplaceForm(person))
+    }
     for(const [label,query] of [['Last chat','What did we last discuss with them?'],['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
       const chip=create('button',label,'bare')
       // Bind chips to their original card even after a different conversation.
@@ -122,7 +170,10 @@ function renderPeople(data,query) {
   if(rows.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
   for(const p of rows.slice(0,100)) {
     const btn=create('button',p.name)
-    btn.append(create('small',p.entries.find(e=>['specialism','role','employer','education','discussion'].includes(e.kind))?.value || 'View profile'))
+    const preview=['specialism','role','employer','education','discussion']
+      .map(kind=>p.entries.filter(e=>e.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0]?.value)
+      .filter(Boolean).slice(0,2)
+    btn.append(create('small',preview.join(' · ') || 'View profile'))
     btn.onclick=()=>ask('Tell me about #'+p.id)
     $('#people').append(btn)
   }

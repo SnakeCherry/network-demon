@@ -58,3 +58,7 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
 #chat details{color:#49605b;font-size:.88rem;border-top:1px solid #e1e6dc;padding:12px 0;margin:8px 0}
 #chat summary{cursor:pointer;font-weight:600}
 #chat details div{margin:8px 0}
+.workcheck form{max-width:34rem;margin-top:12px}
+.workcheck input{margin:5px 0}
+.workcheck label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.workcheck input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--green)}

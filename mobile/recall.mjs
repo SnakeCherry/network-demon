@@ -45,10 +45,15 @@ function links(people, a, b) {
 export function memory(people,question,focus){
   const q=normalize(question).replace(/^(and |so )/,'')
   const empty=(message,subject=null)=>({message,subject,rows:[]})
-  const topic=q.match(/^who (?:did i|have i) (?:talk(?:ed)? to about|discuss(?:ed)? .+ with about|chat(?:ted)? with about) (.+)$/)
+  const topic=q.match(/^who (?:did i|have i) (?:talk(?:ed)? to about|chat(?:ted)? with about) (.+)$/)
   if(topic){
     const rows=people.map(p=>({...p,entries:p.entries.filter(e=>e.kind==='discussion'&&same(e.value,topic[1]))})).filter(p=>p.entries.length)
     return rows.length?{rows,subject:rows.length===1?rows[0].id:null}:empty('I don’t have a conversation recorded on that topic.')
+  }
+  const workplace=q.match(/^who (?:currently works|works now|is currently) (?:at|for) (.+)$/)
+  if(workplace){
+    const rows=people.map(p=>({...p,entries:p.entries.filter(e=>e.kind==='employer'&&e.ref.includes('workcheck:')&&same(e.value,workplace[1]))})).filter(p=>p.entries.length)
+    return rows.length?{rows,subject:rows.length===1?rows[0].id:null,message:'These are dated checks. Their roles may have changed.'}:empty('No verified workplace matches in your saved profiles.')
   }
   const rules=[
     [/^(?:what did we|what have we) (?:last |recently )?(?:discuss|talk(?:ed)? about|chat(?:ted)? about)(?: with (.+))?$/,['discussion'],'a conversation topic'],
@@ -80,6 +85,11 @@ export function memory(people,question,focus){
         const refs=new Set(entries.map(e=>e.ref.split('workcheck:')[1]))
         entries=entries.concat(p.entries.filter(e=>e.kind==='role'&&refs.has(e.ref.split('workcheck:')[1])))
       }
+    }
+    if(kinds[0]==='current'&&entries.length){
+      const newest=entries.map(e=>e.date).sort().at(-1)
+      return {rows:[{...p,entries:entries.filter(e=>e.date===newest)}],subject:p.id,
+        message:'This is the latest check I have. Their role may have changed.'}
     }
     if(kinds[0]==='discussion'&&/\b(last|recently)\b/.test(q)){
       const latest=entries.map(e=>e.date).sort().at(-1)
