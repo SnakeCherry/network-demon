@@ -26,6 +26,7 @@ function clearChat() {
   $('#query').value=''
   $('#chat').replaceChildren()
   $('#start').hidden=false
+  $('#query').placeholder='Ask about someone…'
 }
 function navigate(page) {
   for(const panel of document.querySelectorAll('section')) panel.hidden=panel.id!==page
@@ -39,7 +40,13 @@ function navigate(page) {
   scrollTo(0,0)
 }
 for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=>navigate(button.dataset.page)
-$('#reset').onclick=clearChat
+$('#reset').onclick=async()=>{
+  if(clips.size&&!confirm('Start a new chat and remove these voice messages and transcripts from this device?'))return
+  if(clips.size)await transaction('voices',s=>s.clear(),true)
+  for(const id of clips.keys())releaseClip(id)
+  clearChat()
+  $('#query').focus()
+}
 function rememberForm(person){
   const box=create('details','','workcheck')
   box.append(create('summary','Add a memory'))
@@ -134,7 +141,14 @@ function workplaceForm(person){
   return box
 }
 
-async function ask(q) {
+async function ask(q,voiceFrame=null) {
+  const original=q.trim()
+  q=original.replace(/^(?:hey|hi|okay|ok|um|uh)[, ]+(?=(?:who|what|why|where|how|do|can|could|would|tell|show|remind|find)\b)/i,'')
+    .replace(/^(?:(?:can|could|would) you (?:please )?|please )(?=(?:tell|show|remind|find|give)\b)/i,'')
+    .replace(/,? please[.?!]?$/i,'')
+  q=q.replace(/^do i know (?:someone|anybody) (at|who) /i,'Do I know anyone $1 ')
+    .replace(/^(?:do i know anyone|who do i know) who (?:can|could) help (?:me )?with /i,'Who can help with ')
+  if(!q)return
   if(!snapshot) return notify('Import a profile file in Files first.')
   let result
   if(bridge&&(memory(snapshot.people,q,session.focus)||(/^(which|who) (of |among )?(them|those|these) /i.test(q)&&session.ids.length))){
@@ -155,12 +169,20 @@ async function ask(q) {
   }
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
-  scrollTo(0,0)
   const frame=create('article','')
-  const title=q.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
-  if(!(/^tell me about /i.test(q)&&result.rows.length===1))frame.append(create('h2',title))
-  if(result.method)frame.append(create('small',result.method))
-  if(result.message)frame.append(create('p',result.message))
+  const title=original.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
+  if(!voiceFrame)frame.append(create('h2',title))
+  if(result.method&&!/^(Local field match|Unique initials|Related wording)/.test(result.method))frame.append(create('small',result.method))
+  if(result.message){
+    const reply=/^No matching evidence in (?:accepted notes|this copy)\.$/.test(result.message)?
+      'I couldn’t find that in your saved conversations or profiles.':result.message
+    frame.append(create('p',reply))
+  }
+  if(result.render){
+    const controls=create('div','','inlineReview')
+    frame.append(controls)
+    result.render(controls)
+  }
   for(const [i,person] of result.rows.entries()){
     const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name,'result')
     card.dataset.person=person.id
@@ -185,29 +207,24 @@ async function ask(q) {
       const source=e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
       sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
     }
-    if(bridge&&result.rows.length===1&&result.subject===person.id)frame.append(rememberForm(person),workplaceForm(person))
+    const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
+    if(bridge&&full&&result.rows.length===1&&result.subject===person.id)frame.append(rememberForm(person),workplaceForm(person))
     if(person.entries.length)frame.append(sources)
   }
-  if(result.rows.length>1)frame.append(create('small','Try “Tell me about the second person” or “Which of those like chess?”'))
+
   if(result.subject) {
     if(!result.rows.length&&bridge){
       const person=snapshot.people.find(p=>p.id===result.subject)
       if(person&&/workplace/i.test(result.message))frame.append(rememberForm(person),workplaceForm(person))
     }
-    for(const [label,query] of [['Last chat','What did we last discuss with them?'],['Interests','What do they like?'],['Work','Where do they work?'],['Links','Who is connected to them?']]) {
-      const chip=create('button',label,'bare')
-      // Bind chips to their original card even after a different conversation.
-      chip.onclick=()=>{
-        if(label==='Links'){
-          navigate('map')
-          draw(snapshot.people,ask,result.subject)
-        }else ask(query.replace(/they|them/,'#'+result.subject))
-      }
-      frame.append(chip)
-    }
   }
-  $('#chat').prepend(frame)
-  $('#query').value=''
+  if(voiceFrame&&!voiceFrame.isConnected)return
+  if(voiceFrame)voiceFrame.after(frame)
+  else $('#chat').append(frame)
+  $('#query').placeholder='Ask a follow-up…'
+  if(!voiceFrame&&$('#query').value.trim()===original)$('#query').value=''
+  frame.scrollIntoView({block:'start'})
+  if(!voiceFrame&&matchMedia('(pointer:fine)').matches)$('#query').focus({preventScroll:true})
 }
 $('#search').onsubmit=e=>{e.preventDefault();ask($('#query').value)}
 function profiles(data,keepChat=false) {
@@ -217,6 +234,7 @@ function profiles(data,keepChat=false) {
   $('#stamp').textContent=$('#summary').textContent=label
   $('#welcome').hidden=!!data?.people.length
   $('#forget').hidden=!data
+  $('#directory').hidden=!data?.people.length
   $('#peopleTitle').hidden=!data?.people.length
   const filter=$('#filterPeople')
   filter.hidden=!data?.people.length
@@ -298,6 +316,7 @@ async function refresh() {
     if(size>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
     download(await outbox())
   }
+  $('#count').hidden=!items.length
   $('#count').textContent=items.length
   $('#send').disabled=!items.length
   $('#items').replaceChildren()
@@ -353,36 +372,142 @@ for(const kind of ['image','voice']) $('#'+kind).onchange=async e=>{
   catch(err){notify('Not saved. '+err.message)}
   finally {e.target.value=''}
 }
+const talk=$('#talk')
+const clips=new Map()
+let voiceBusy=false
+function releaseClip(id){
+  const clip=clips.get(id)
+  if(!clip)return
+  clip.el.remove()
+  URL.revokeObjectURL(clip.url)
+  clips.delete(id)
+}
+function displayClip(item){
+  const el=create('div','','voiceBubble')
+  el.setAttribute('aria-label','Voice message')
+  const audio=create('audio','')
+  const url=URL.createObjectURL(item.blob)
+  audio.controls=true
+  audio.src=url
+  audio.preload='metadata'
+  const status=create('p',item.transcript||'Waiting for your Mac…')
+  const retry=create('button','Retry','bare')
+  retry.hidden=true
+  retry.onclick=()=>resumeVoice()
+  const remove=create('button','Delete','bare')
+  remove.onclick=async()=>{
+    if(!confirm('Delete this recording and transcript from this device?'))return
+    await transaction('voices',s=>s.delete(item.id),true)
+    releaseClip(item.id)
+    if(!$('#chat').childElementCount)$('#start').hidden=false
+  }
+  const save=create('button','Save as note','bare')
+  save.hidden=!item.transcript||item.saved
+  save.onclick=async()=>{
+    save.disabled=true
+    try{
+      await capture('text',item.transcript)
+      item.saved=true
+      await transaction('voices',s=>s.put(item),true)
+      save.hidden=true
+    }catch{notify('Could not save the note.');save.disabled=false}
+  }
+  el.append(audio,status,save,retry,remove)
+  $('#start').hidden=true
+  $('#chat').append(el)
+  clips.set(item.id,{item,el,status,retry,url,save})
+  if(!connectedApp&&!item.transcript)status.textContent='Connect through the Mac app for transcription.'
+}
+async function resumeVoice(){
+  if(!bridge||voiceBusy)return
+  voiceBusy=true
+  try{
+    for(const [id,clip] of clips){
+      const {item,el,status,retry,save}=clip
+      if(item.transcript)continue
+      status.textContent='Transcribing on your Mac…'
+      retry.hidden=true
+      try{
+        const {transcript}=await bridge.transcribe(item.blob)
+        if(!el.isConnected)continue
+        item.transcript=transcript
+        await transaction('voices',s=>s.put(item),true)
+        status.textContent=transcript
+        save.hidden=false
+        if(snapshot&&transcript.length<=2000&&(/\?$/.test(transcript)||/^(?:(?:hey|hi|um|uh|okay|ok)[, ]+)?(who|where|when|why|what|which|how|can you|could you|would you|do i|did i|tell me|remind me|show me|find)\b/i.test(transcript))){
+          await ask(transcript,el)
+        }
+      }catch(err){
+        status.textContent=item.transcript||(err instanceof TypeError?'Saved here. I’ll transcribe when your Mac reconnects.':'Transcription unavailable. Your recording is saved here.')
+        retry.hidden=!!item.transcript
+      }
+    }
+  }finally{voiceBusy=false}
+}
+async function voiceMessage(blob){
+  if(!blob.size||blob.size>15000000)throw Error('Use a recording under 15 MB.')
+  if(!connectedApp)return media('voice',blob)
+  const item={id:crypto.randomUUID(),sent:Date.now(),blob}
+  await transaction('voices',s=>s.add(item),true)
+  displayClip(item)
+  clips.get(item.id).el.scrollIntoView({block:'center'})
+  navigator.storage?.persist?.().catch(()=>{})
+  await resumeVoice()
+}
 const mic=$('#mic')
 let recorder
-mic.onclick=async()=>{
-  if(recorder?.state==='recording') return recorder.stop()
-  mic.disabled=true
+async function record(button){
+  if(recorder?.state==='recording')return recorder.stop()
+  button.disabled=true
   let stream
-  try {
+  try{
     stream=await navigator.mediaDevices.getUserMedia({audio:true})
     const parts=[]
     const r=recorder=new MediaRecorder(stream)
     r.ondataavailable=e=>parts.push(e.data)
     r.onstop=async()=>{
       clearTimeout(limit)
+      clearInterval(ticker)
       stream.getTracks().forEach(t=>t.stop())
       mic.textContent='Start recording'
-      try {await media('voice',new Blob(parts,{type:r.mimeType}))}
+      talk.classList.remove('recording')
+      talk.querySelector('span').hidden=true
+      talk.setAttribute('aria-label','Record voice message')
+      mic.disabled=talk.disabled=false
+      const blob=new Blob(parts,{type:r.mimeType})
+      try{if(button===talk)await voiceMessage(blob);else await media('voice',blob)}
       catch(err){notify('Recording not saved. '+err.message)}
     }
     r.start()
-    const limit=setTimeout(()=>{if(r.state==='recording') r.stop()},180000)
-    mic.textContent='Stop & save · 3 min max'
-  } catch {
+    const began=Date.now()
+    const ticker=setInterval(()=>{
+      const seconds=Math.floor((Date.now()-began)/1000)
+      talk.querySelector('span').textContent='Stop '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+    },1000)
+    const limit=setTimeout(()=>{if(r.state==='recording')r.stop()},180000)
+    if(button===talk){
+      mic.disabled=true
+      talk.classList.add('recording')
+      talk.querySelector('span').textContent='Stop 0:00'
+      talk.querySelector('span').hidden=false
+      talk.setAttribute('aria-label','Stop voice message')
+    }else{
+      talk.disabled=true
+      mic.textContent='Stop & save · 3 min max'
+    }
+  }catch{
     stream?.getTracks().forEach(t=>t.stop())
-    notify('Microphone unavailable. Choose a voice file instead.')
-  } finally {mic.disabled=false}
+    notify('Microphone unavailable. Check your browser permissions.')
+  }finally{button.disabled=false}
 }
+mic.onclick=()=>record(mic)
+talk.onclick=()=>record(talk)
 try {
   db=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open(connectedApp?'nd-phone-'+location.pathname:'nd-phone',1)
+    const req=indexedDB.open(connectedApp?'nd-phone-'+location.pathname:'nd-phone',2)
     req.onupgradeneeded=()=>{
+      req.result.createObjectStore('voices',{keyPath:'id'})
+      if(req.result.objectStoreNames.contains('profiles'))return
       req.result.createObjectStore('profiles')
       req.result.createObjectStore('items',{keyPath:'id'})
     }
@@ -392,7 +517,8 @@ try {
   profiles(await transaction('profiles',s=>s.get(1)))
   await refresh()
   if(connectedApp){
-    bridge=workspace({notify,navigate,replace,refresh,transaction,profiles:()=>snapshot})
+    bridge=workspace({notify,navigate,replace,refresh,transaction,profiles:()=>snapshot,resumeVoice})
+    for(const clip of (await transaction('voices',s=>s.getAll())).sort((a,b)=>a.sent-b.sent))displayClip(clip)
     bridge.sync()
   }
   await navigator.serviceWorker.register('./sw.js')

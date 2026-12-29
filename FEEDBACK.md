@@ -1,5 +1,7 @@
 # Network-Demon Batch 4 evaluation
 
+[Phase 20 · Voice messages, chat and local profile evaluation](PHASE20.md)
+
 [Phase 19 · Shared experiences, changing interests and relationship timelines](PHASE19.md)
 
 [Phase 18 · WhatsApp profiles, identity review and local model results](PHASE18.md)

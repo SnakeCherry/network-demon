@@ -80,3 +80,34 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
 .contexts button{margin:3px}
 #peopleTitle{scroll-margin:20px}
 @media(max-width:550px){.lenses button{font-size:12px;padding:6px 9px}header{padding:14px 0}h1{font-size:1.85rem;margin:16px 0 10px}}
+
+/* Keep the conversation and composer together at every viewport width. */
+#ask{max-width:760px;margin:auto}
+#ask:has(#start:not([hidden])){padding-top:clamp(28px,19vh,210px)}
+#ask:has(#start[hidden]) h1{display:none}
+#ask:has(#start[hidden]) .line{justify-content:flex-end}
+#search{padding:7px;background:white;border:1px solid #bfd2c7;border-radius:24px;box-shadow:0 6px 22px #183d3709;gap:4px;position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:3}
+#search:focus-within{border-color:#497962}
+#query{border:0;outline-offset:-2px;background:transparent}
+#search button{border-radius:18px}
+#talk{order:1;background:#e5efe6;color:#143e38;display:grid;place-items:center}
+#sendQuestion{order:2;padding-inline:18px}
+#talk.recording{background:#942e24;color:white}
+#talk.recording svg{display:none}
+#directory>summary{cursor:pointer;font-size:.92rem;color:#41675f;padding:18px 4px}
+#chat article{border:0;padding:0 4px;margin:16px 0 30px;background:transparent;scroll-margin-top:18px}
+#chat h2,.voiceBubble{margin:0 0 16px auto;width:fit-content;max-width:90%;background:#e1ede1;color:#183d37;border-radius:20px 20px 5px 20px;padding:11px 17px;font:500 1rem/1.5 system-ui;overflow-wrap:anywhere}
+#chat .result{background:transparent;font-size:1.28rem}
+#chat .result span{line-height:1.6}
+#chat .voiceBubble audio{display:block;max-width:100%;width:290px}
+#chat .voiceBubble p{margin:6px 0}
+#chat .voiceBubble button{min-height:36px;padding:6px 10px}
+#connection:not(.offline){font-size:.8rem;padding:4px 0;background:none;color:#537069}
+@media(min-width:900px){#search{bottom:18px}}
+.inlineReview button{margin:8px 6px 0 0;font-size:.9rem}
+.inlineReview button:not(:first-child){background:#e2eedc;color:#143e38}
+#talk.recording{white-space:nowrap;font-variant-numeric:tabular-nums}#search:has(.recording) #sendQuestion{display:none}
+#talk{flex-shrink:0;min-width:46px}
+#ask:has(#start[hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - 224px)}
+#ask[hidden]{display:none}
+#ask:has(#start[hidden]) #search{margin-top:auto}

@@ -23,7 +23,7 @@ WEB = ROOT/'mobile'
 ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
-POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
+POLICY = ("default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024
 
@@ -50,6 +50,15 @@ def upload(db,raw,source,confirmation=None):
     with tempfile.TemporaryDirectory() as folder:
         path=Path(folder)/'transfer'
         path.write_bytes(raw)
+        if source=='chat-voice':
+            from . import voice
+            if not 0<len(raw)<=15_000_000 or not (raw.startswith((b'OggS',b'\x1aE\xdf\xa3',b'RIFF',b'ID3',b'\xff\xfb')) or raw[4:8]==b'ftyp'):
+                raise ValueError('Use a voice recording smaller than 15 MB.')
+            model=intake.TURBO if intake.TURBO.is_file() else intake.CACHE/'whisper-models/ggml-base.bin'
+            text=voice.transcribe(path,model).strip()
+            if not text:
+                raise ValueError('No speech detected. Try recording again.')
+            return dict(transcript=text)
         if source=='outbox':
             return mobile.receive(db,path)
         if source not in ('apple','samsung','linkedin','google'):

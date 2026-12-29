@@ -56,6 +56,11 @@ export function memory(people,question,focus){
     return rows.length?{rows,subject:rows.length===1?rows[0].id:null,message:'These are dated checks. Their roles may have changed.'}:empty('No verified workplace matches in your saved profiles.')
   }
   const rules=[
+    [/^(?:what (?:does|do) (.+?) do(?: for (?:work|a living))?|what(?: is|['’]s) (his|her|their) job|what(?: is|['’]s) (.+?)['’]s (?:role|job)|what (?:is|are) (.+) good at)$/,['role','work','specialism'],'a role or specialism'],
+    [/^(?:what (?:do you know|can you tell me) about (.+)|who['’]s (.+)|tell me (?:more|a bit) about (.+))$/,[],'a detail'],
+    [/^(?:what (?:are|were) (.+?)['’]s (?:interests|hobbies)|what (?:are|is) (.+?) keen on|what (?:does|do) (.+?) (?:do for fun|like doing))$/,['likes'],'an interest'],
+    [/^(?:where (?:did|have) (.+) and i (?:first )?(?:meet|met)|where did i (?:first )?meet (.+)|how (?:did|do) (.+) and i know each other)$/,['met','relationship'],'how you met'],
+    [/^(?:what did we (?:talk|speak|chat) about last|what were we (?:talking|chatting) about|what was our last (?:conversation|chat) about|what did (.+?) and i (?:last )?(?:discuss|talk about|speak about)|what (?:was|did we discuss) in (?:my|our) last (?:conversation|chat) with (.+))$/,['discussion'],'a conversation topic'],
     [/^(?:what (?:did|have) (?:we (?:do|done) together|i (?:do|done) with (.+?)(?: together)?)|what (?:did|have) (.+) and i (?:do|done) together|shared experiences(?: with (.+))?)$/,['experience'],'a confirmed shared experience'],
     [/^(?:what (?:did we plan|plans did we make|did i plan with (.+))|plans with (.+))$/,['shared_plan'],'a shared plan'],
     [/^what did we both mention(?: with (.+))?$/,['shared_topic'],'a topic you both mentioned'],
@@ -64,7 +69,7 @@ export function memory(people,question,focus){
     [/^(?:how (?:has|did) (?:our relationship|my relationship with (.+?)) (?:change|changed|evolve|evolved)|our history|relationship history(?: with (.+))?)$/,['relationship_event','experience','exchange','met','shared_topic','recurring'],'a relationship history'],
     [/^(?:what did (.+) use to (?:like|enjoy)|past interests)$/,['past_interest'],'a past interest'],
     [/^(?:what did we|what have we) (?:last |recently )?(?:discuss|talk(?:ed)? about|chat(?:ted)? about)(?: with (.+))?$/,['discussion'],'a conversation topic'],
-    [/^(?:what (?:is|are) (.+) into|what (?:does|do) (.+) (?:like|enjoy)|what are (his|her|their) interests|(?:his |her |their )?(?:interests|likes))$/,['likes'],'an interest'],
+    [/^(?:what (?:is|are) (.+) into|what (?:does|do) (.+) (?:like|enjoy)|what are (his|her|their) (?:interests|hobbies)|(?:his |her |their )?(?:interests|likes))$/,['likes'],'an interest'],
     [/^what (?:can|could|might) (.+) help me with$/,['offer','introduction','specialism','role','work'],'an offer or area of expertise'],
     [/^(?:where did we meet|how did we meet|how (?:do i know|did i meet) (.+))$/,['met','relationship'],'how you met'],
     [/^what (?:did|have|has) (.+) (?:offer|offered)(?: to do)?$/,['offer','introduction'],'an offer'],
@@ -98,7 +103,7 @@ export function memory(people,question,focus){
       return {rows:[{...p,entries:entries.filter(e=>e.date===newest)}],subject:p.id,
         message:'This is the latest check I have. Their role may have changed.'}
     }
-    if(kinds[0]==='discussion'&&/\b(last|recently)\b/.test(q)){
+    if(kinds[0]==='discussion'&&/\b(last|recently|were we)\b/.test(q)){
       const latest=entries.map(e=>e.date).sort().at(-1)
       entries=entries.filter(e=>e.date===latest)
     }

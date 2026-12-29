@@ -26,3 +26,15 @@ assert.match(ask('What did she use to like?'),/hiking/)
 assert.match(ask('What have I done with Sam?'),/haven’t recorded/)
 assert.match(ask('How often do I talk to Jo?'),/both wrote on 4/)
 console.log('9 timeline and follow-up checks passed')
+const spoken=new Session()
+const sample=[{id:2,name:'Rae Shaw',entries:[item('role','architect'),item('likes','chess'),item('discussion','Music'),item('discussion','Art','2025-02-01'),item('met','college')]}]
+for(const [question,expected] of [
+ ['What do you know about Rae?',5],['What does she do?', 'architect'],
+ ['What are her hobbies?', 'chess'],['What is her job?', 'architect'],
+ ['What did we speak about last?', 'Art'],['What was our last conversation about?', 'Art'],
+ ['Where did I first meet Rae?', 'college'],['What does Rae do for fun?', 'chess']]){
+ const result=spoken.answer(sample,question)
+ const entries=result.rows[0]?.entries||[]
+ assert.equal(typeof expected==='number'?entries.length:entries[0]?.value,expected,question)
+}
+console.log('8 spoken question variants passed')
