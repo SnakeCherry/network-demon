@@ -39,6 +39,11 @@ function identity(box,row){
   describe(left,row)
   if(row.original_name)add(left,'p','Original · '+row.original_name)
   for(const [kind,value] of row.facts)add(left,'div',kind+' · '+value)
+  if(row.context_conflict)add(left,'p','The names in this chat disagree. Check the identity manually.')
+  for(const [kind,name,day,model] of row.chat_clues||[]){
+    add(left,'p',(kind==='self_name'?'They introduced themselves as ':'You addressed them as ')+
+      '“'+name+'” on '+day+'.'+(model?' Mistral also identified this name.':''))
+  }
   if(row.observations){
     if(row.activity)add(left,'p',`Messages on ${row.activity.days} distinct days · ${row.activity.first} – ${row.activity.last}`)
     if(!row.observations.length)add(left,'p','No two-way text available. Check the identity before linking.')
@@ -52,7 +57,10 @@ function identity(box,row){
   for(const c of row.candidates){
     const card=add(right,'article')
     describe(card,c)
-    add(card,'b',c.score+'/100 · '+c.signals.join(', '))
+    if(row.reason==='context'){
+      add(card,'b',row.candidates.length===1?'Possible match from chat context':'One of '+row.candidates.length+' possible matches')
+      if(c.signals.includes('different phone'))add(card,'p','This profile has a different saved number.')
+    }else add(card,'b',c.score+'/100 · '+c.signals.join(', '))
     for(const [k,v] of Object.entries(c.fields))add(card,'div',k+' · '+v.join(', '))
     button(card,'Link to #'+c.id,{id:row.id,action:'link',contact:c.id},
       'Attach '+row.name+' to '+c.name+' (#'+c.id+')? Review differing values in Facts.',true)

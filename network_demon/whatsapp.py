@@ -213,6 +213,9 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
                 episodes+=int(episode)
             suggested=selected
             # A quick replay retains the last deep pass. Store short proposals only.
+            hints=previous.get('chat_clues')
+            if hints is None or digest in (deep or {}):
+                hints=chat_identity.clues(index,messages,outgoing,(deep or {}).get(digest,[]))
             deep_facts=previous.get('deep_facts',[])
             if digest in (deep or {}):
                 from .deep_chat import additions
@@ -225,11 +228,11 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
             if activity and timeline:
                 activity["topics"]=timeline
             item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
-                      deep_facts=deep_facts,proposals=suggested,activity=activity,
+                      chat_clues=hints,deep_facts=deep_facts,proposals=suggested,activity=activity,
                       observations=[[k,v,*details] for (k,v),details in facts.items()])
             if old:
                 if old['state']!='skipped':
-                    previous.update(activity=activity,deep_facts=deep_facts,proposals=suggested,anchors=item['anchors'],observations=item['observations'])
+                    previous.update(activity=activity,chat_clues=hints,deep_facts=deep_facts,proposals=suggested,anchors=item['anchors'],observations=item['observations'])
                     db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous),old['id']))
                     if old['state']=='attached':
                         changes=Counter()
@@ -246,6 +249,8 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
                     target=next(iter(matched))
                 elif matched:
                     target=None
+            if target and digest not in confirmed and not chat_identity.supports(index,item,target):
+                target=None
             created=db.execute("""INSERT OR IGNORE INTO contact_imports(source,digest,occurrence,data)
                 VALUES('whatsapp',?,0,?)""",(digest,json.dumps(item)))
             if not created.rowcount:
