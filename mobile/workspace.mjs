@@ -264,17 +264,17 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
         const files=[...$('#importFile').files]
         const context=$('#batchContext').value.trim()
         if(!confirm('Stage '+files.length+' chat archives for identity review'+(context?' with context “'+context+'”':'')+'?')){report.textContent='';return}
-        const model=$('#chatModel').checked?'gemma':'off'
+        const model=$('#chatModel').value
         let current=0
-        const counts={linked:0,pending:0,repeated:0,sparse:0},failed=[]
+        const counts={linked:0,pending:0,repeated:0,sparse:0,deep_suggestions:0},failed=[]
         for(const item of files){
-          report.textContent='Reading chat '+(++current)+' of '+files.length+(model==='gemma'?' with Gemma…':'…')
+          report.textContent='Reading chat '+(++current)+' of '+files.length+(model==='mistral'?' with Mistral 12B…':model==='gemma'?' with Gemma…':'…')
           try{
             const result=await request('upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Source':source,'X-Chat-Model':model,'X-Context':encodeURIComponent(context)},body:item})
             for(const key in counts)counts[key]+=result[key]||0
           }catch(e){failed.push(item.name+' · '+e.message)}
         }
-        report.textContent=counts.linked+' linked · '+counts.pending+' to review · '+counts.repeated+' already seen · '+counts.sparse+' without two-way text. Open Review → Identities and search WhatsApp.'+'\n'+failed.join('\n')
+        report.textContent=counts.linked+' linked · '+counts.pending+' to review · '+counts.repeated+' already seen · '+counts.sparse+' without two-way text.'+(model==='mistral'?' '+counts.deep_suggestions+' deep suggestions.':'')+' Open Review → Identities and search WhatsApp.'+'\n'+failed.join('\n')
         return
       }
       const data=await upload(file,source)

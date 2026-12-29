@@ -94,13 +94,71 @@ def analyse(address,incoming,outgoing):
     return list(found.values())
 
 
-def enrich(address,incoming,outgoing):
-    facts=whatsapp.whole_chat(incoming,outgoing)
+THIRD=re.compile(r"\b(?:he|she|they|his|her|their|housemate|flatmate|roommate|colleague|partner|dad|mum|father|mother|cousin|uncle|aunt|friend|brother|sister)\b",re.I)
+DECLINE=re.compile(r"\b(?:cancel\w*|another time|sold out|wrong (?:person|chat)|can't|cannot|couldn't|could not|didn't|did not|wish i|i'm away|i am away|maybe|sorry i missed)\b",re.I)
+AGREE=re.compile(r"^(?:yes|yeah|yep|sure|absolutely|sounds good|count me in|i'm in|see you there|let's do it|works for me|perfect)\b",re.I)
+
+
+def filter_results(incoming,outgoing,results):
+    """Revalidate checkpointed proposals against the source before staging."""
+    from datetime import date
+    turns=sorted((d,n,s,t.replace('’',"'").strip()) for s,rows in [('A',incoming),('B',outgoing)] for d,n,t in rows)
+    positions={r[1]:i for i,r in enumerate(turns)}
+    for kind,value,day,line in results:
+        if line not in positions:
+            continue
+        i=positions[line]
+        d,_,who,body=turns[i]
+        if d!=day or value.casefold().replace('’',"'") not in body.casefold() or SKIP.search(body):
+            continue
+        if kind.endswith('_name'):
+            if grounded([turns[i]],dict(kind=kind,value=value,line=1)):
+                yield kind,value,d,line
+            continue
+        if THIRD.search(body):
+            continue
+        if kind in ('experience','shared_plan'):
+            nearby=[r for r in turns[max(0,i-4):i+5]
+                    if abs((date.fromisoformat(r[0])-date.fromisoformat(day)).days)<=2]
+            if any(DECLINE.search(r[3]) for r in nearby):
+                continue
+            if kind=='shared_plan':
+                agreement=next((r for r in nearby if r[1]>line and r[2]!=who and AGREE.search(r[3])),None)
+                if not agreement:
+                    continue
+                d,line=agreement[:2]
+            elif not any(re.search(r'\b(together|with you|with me|thanks for|seeing you)\b',r[3],re.I) for r in nearby):
+                continue
+        elif who!='A' or re.search(r"\b(?:may|might|wish|possibly|applying|would|not|never|don't|didn't)\b",body,re.I):
+            continue
+        yield kind,value,d,line
+
+
+def additions(incoming,outgoing,results,facts):
     seen={(k,v.casefold()) for k,v in facts}
-    for k,v,d,n in analyse(address,incoming,outgoing):
+    selected=[]
+    for k,v,d,n in filter_results(incoming,outgoing,results):
         if k.endswith('_name') or (k,v.casefold()) in seen:
             continue
         if k in ('likes','past_interest') and any((key,v.casefold()) in seen for key in ('likes','past_interest')):
             continue
+        selected.append([k,v,d,n])
+        seen.add((k,v.casefold()))
+    return sorted(selected,key=lambda x:(x[0] not in ('experience','shared_plan'),x[2],x[3]),reverse=True)[:5]
+
+
+def enrich(address,incoming,outgoing):
+    facts=whatsapp.whole_chat(incoming,outgoing)
+    for k,v,d,n in additions(incoming,outgoing,analyse(address,incoming,outgoing),facts):
         facts[k,v]=(d,n,'pending')
     return facts
+
+
+def scan(path):
+    raw=path.read_bytes()
+    outgoing=[]
+    _,incoming=whatsapp.parse(raw,allow_sparse=True,outgoing=outgoing)
+    if not incoming:
+        return {}
+    with intake.worker(MODEL) as address:
+        return {hashlib.sha256(raw).hexdigest():analyse(address,incoming,outgoing)}

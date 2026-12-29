@@ -142,7 +142,7 @@ def main():
     parser.add_argument('--baseline',action='store_true')
     args=parser.parse_args()
     print('cases',hashlib.sha256(json.dumps(CASES).encode()).hexdigest(),flush=True)
-    print('phase19',json.dumps(evaluate(whatsapp.whole_chat)),flush=True)
+    print('current rules',json.dumps(evaluate(whatsapp.whole_chat)),flush=True)
     if not args.baseline:
         from network_demon import deep_chat
         binary=next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),None)

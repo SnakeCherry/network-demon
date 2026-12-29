@@ -161,7 +161,7 @@ def apply_facts(db,target,facts,counts):
         counts[state if inserted.rowcount else 'repeated'] += 1
 
 
-def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
+def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
     """Stage local metadata only. Never guess a chat's owner from a display name."""
     from . import importer,chat_identity
     confirmed=confirmed or {}
@@ -212,16 +212,24 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
                 selected.append([k,v,d,n])
                 episodes+=int(episode)
             suggested=selected
+            # A quick replay retains the last deep pass. Store short proposals only.
+            deep_facts=previous.get('deep_facts',[])
+            if digest in (deep or {}):
+                from .deep_chat import additions
+                deep_facts=additions(messages,outgoing,deep[digest],facts)
+                counts['deep_suggestions']+=len(deep_facts)
+            for kind,value,day,line in deep_facts:
+                facts.setdefault((kind,value),(day,line,'pending'))
             from .chat_memory import summary
             activity=summary(messages,outgoing)
             if activity and timeline:
                 activity["topics"]=timeline
             item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
-                      proposals=suggested,activity=activity,
+                      deep_facts=deep_facts,proposals=suggested,activity=activity,
                       observations=[[k,v,*details] for (k,v),details in facts.items()])
             if old:
                 if old['state']!='skipped':
-                    previous.update(activity=activity,proposals=suggested,anchors=item['anchors'],observations=item['observations'])
+                    previous.update(activity=activity,deep_facts=deep_facts,proposals=suggested,anchors=item['anchors'],observations=item['observations'])
                     db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous),old['id']))
                     if old['state']=='attached':
                         changes=Counter()
