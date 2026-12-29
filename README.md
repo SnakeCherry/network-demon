@@ -1,5 +1,7 @@
 # Network-Demon
 
+[Phase 15 · Start Network Demon on Mac and phone](PHASE15.md) covers the menu-bar app, offline use, private pairing and review.
+
 [Phase 14 · Profile checks](BATCH14.md) covers changing evidence, missing details, shared connections and fewer repeat decisions.
 
 [Batch 13 · Conversational groups and automatic local search](BATCH13.md) includes Mac and offline phone results.

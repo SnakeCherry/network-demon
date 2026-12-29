@@ -95,6 +95,11 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
   $('#forget').closest('article').hidden=true
   $('#transfer').textContent='Each capture stays here until your Mac confirms receipt. You can also export a private backup.'
   $('#welcome h2').textContent='Start with your contacts'
+  $('#welcome button').textContent='Preview an import'
+  const quick=button($('#welcome'),'Capture a meeting',()=>navigate('capture'))
+  quick.className='bare'
+  const setup=add($('#welcome'),'small','To connect your phone, open Files → Enable phone on the Mac.')
+  setup.style.marginTop='16px'
   $('#welcome p').textContent='Preview a contact export from Apple, Google, Samsung or LinkedIn before adding it to your Mac.'
   function state(text,offline=false){
     banner.className=offline?'offline':''
@@ -189,6 +194,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
       if(ids.length)info=await request('state')
       const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
       if(changed)await replace(info.profiles)
+      setup.hidden=!info.desktop
       $('#ledger').textContent=info.trial?'Saved review · Mac':'Live contacts · Mac'
       renderQueue(info.queue)
       const n=info.queue.waiting.length

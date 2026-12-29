@@ -20,7 +20,7 @@ async function run(){
     await page.getByText('Offline ready').waitFor()
     await page.locator('#connection').filter({hasText:'Connected'}).waitFor()
     const tab=name=>page.click('nav [data-page='+name+']')
-    await tab('files')
+    await page.getByText('Preview an import',{exact:true}).click()
     await page.setInputFiles('#importFile',{name:'test.vcf',mimeType:'text/vcard',buffer:Buffer.from('BEGIN:VCARD\nFN:Jo Hall\nORG:Oak\nEND:VCARD\nBEGIN:VCARD\nFN:Sam Lake\nORG:Oak\nEND:VCARD')})
     await page.click('#preview')
     await page.getByText('Apply import').click()
