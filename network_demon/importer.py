@@ -216,8 +216,15 @@ def pending(db):
         reason, ids = index.candidates(item)
         if row['source']=='whatsapp':
             extra,item['suggested']=chat_identity.suggest(index,item)
-            item['unmatched_phone']=bool(chat_identity.phone(item) and not ids)
             ids=list(dict.fromkeys([*ids,*extra]))
+            item['context_conflict']=chat_identity.conflict(item) or any(
+                not chat_identity.supports(index,item,key) for key in ids if key not in extra)
+            if item['context_conflict']:
+                ids=[]
+                item['suggested']=None
+            item['unmatched_phone']=bool(chat_identity.phone(item) and not ids)
+            if item.get('chat_clues') and ids:
+                reason='context'
         yield dict(id=row['id'],source=row['source'],**item,reason=reason,
                    candidates=[dict(id=k,name=store.contact(db,k)['name'],**index.score(item,k),
                                     fields={f:sorted(v) for f,v in index.facts[k].items() if v}) for k in ids])
