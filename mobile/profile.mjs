@@ -35,10 +35,19 @@ export function describe(person){
   const stamp=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
   const timeline=entries.filter(e=>['relationship_event','experience','shared_plan'].includes(e.kind))
     .sort((a,b)=>a.date.localeCompare(b.date))
+  const events={
+    tennis:'played tennis',football:'played football',rugby:'played rugby',cinema:'went to the cinema',
+    dinner:'had dinner',lunch:'had lunch',coffee:'had coffee',concert:'went to a concert',
+    walk:'went for a walk',project:'worked on a project',presentation:'worked on a presentation',
+    trip:'went on a trip',library:'went to the library',party:'went to a party',
+    theatre:'went to the theatre',hackathon:'took part in a hackathon',workshop:'attended a workshop',
+    café:'went to a café',formal:'went to a formal',climbing:'went climbing','ice skating':'went ice skating',
+    'photo shoot':'did a photo shoot',training:'trained','study session':'studied'
+  }
   for(const e of timeline){
     const event=e.kind==='relationship_event'?'you '+e.value:
-      e.kind==='experience'?'you shared an experience involving '+e.value:'you made plans involving '+e.value
-    paragraphs.push('Your messages from '+stamp(e.date)+' mention that '+event+'.')
+      e.kind==='experience'?'you '+(events[e.value]||'shared '+e.value)+' together':'you discussed plans for '+e.value
+    paragraphs.push('Your messages from '+stamp(e.date)+' say '+event+'.')
   }
   if(values('shared_topic').length)paragraphs.push('You and '+first+' both mentioned '+join(values('shared_topic'))+'.')
   for(const e of entries.filter(e=>e.kind==='recurring')){
