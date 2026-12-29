@@ -40,6 +40,7 @@ function identity(box,row){
   if(row.original_name)add(left,'p','Original · '+row.original_name)
   for(const [kind,value] of row.facts)add(left,'div',kind+' · '+value)
   if(row.observations){
+    if(row.activity)add(left,'p',`Messages on ${row.activity.days} distinct days · ${row.activity.first} – ${row.activity.last}`)
     if(!row.observations.length)add(left,'p','No two-way text available. Check the identity before linking.')
     for(const [kind,value,day,,state] of row.observations){
       add(left,'div',day+' · '+kind+' · '+value+(state==='pending'?' (suggestion)':''))

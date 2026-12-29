@@ -11,6 +11,14 @@ from . import enrichment, identity, store
 
 LINE = re.compile(r'^\[(\d+/\d+/\d+, \d+:\d+:\d+ [AP]M)\] ([^:\n]{1,120}): (.+)$')
 TOPICS = {
+    'Interviews': r'interviews?', 'Coursework': r'coursework|assignments?|dissertations?',
+    'Exams': r'exams?|revision', 'Lectures': r'lectures?',
+    'Ice skating': r'ice skating|ice rink', 'Gym': r'gym|weightlifting',
+    'Cooking': r'cooking|baking', 'Startups': r'start-?ups?',
+    '3D design': r'3d (?:modelling|design|printing)', 'Concerts': r'concerts?|gigs?',
+    'Hackathons': r'hackathons?', 'Films': r'films?|cinema|movies?',
+    'Teaching': r'teaching|tutoring', 'Climbing': r'bouldering|rock climbing',
+
     'Photography': r'photography|photoshoot|camera|lightroom',
     'Theatre': r'theatre|theater|rehearsal|stage productions?',
     'Filmmaking': r'film ?making|cinematography',
@@ -23,6 +31,11 @@ TOPICS = {
     'Travel': r'travelling|backpacking',
 }
 FACTS = {
+    'former': r'I used to work (?:at|for) ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})',
+    'education': r'I studied at ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3} (?:University|College|School))',
+    'met': r'We (?:first )?met at ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})',
+    'offer': r'I can help you with (coding|interviews|photography|maths|programming|Python|finance)',
+
     'likes': r'I (?:really )?(?:love|enjoy|like) (tennis|rugby|football|theatre|photography|music|coding|cooking|hiking|climbing|running|swimming)',
     'past_interest': r'I (?:no longer|used to) (?:like|enjoy|play) (tennis|rugby|football|theatre|photography|music|coding|cooking|hiking|climbing|running|swimming)',
     'employer': r'I work (?:at|for) ([A-Z][\w&-]*(?: [A-Z][\w&-]*){0,3})',
@@ -70,7 +83,7 @@ def extract(messages):
         if re.match(r"^(?:now that )?I have (?:my|an) internship(?=$|[.!.,]| (?:I |at |with |for the summer))",body,re.I):
             facts['work','Internship reported'] = (day,line,'accepted')
         for kind,pattern in FACTS.items():
-            match = re.fullmatch(pattern+r'[.!]?',body,0 if kind=='employer' else re.I)
+            match = re.fullmatch(pattern+r'[.!]?',body,0 if kind in ('employer','former','education','met') else re.I)
             if match and not re.search(r"\b(not|never|no|but|or|if|and|nothing|home|the|a|my)\b",match[1],re.I):
                 facts[kind,match[1]] = (day,line,'accepted')
         for topic,words in TOPICS.items():
@@ -114,7 +127,7 @@ def apply_facts(db,target,facts,counts):
         source = 'import:whatsapp'
         summary = f'{day} · TXT line {line} · {kind} · {value}'
         if state=='pending':
-            summary += ' (repeated topic only, check preference)'
+            summary += ' (suggestion, check before saving)'
         if kind in ('role','employer','specialism') and enrichment.conflicts(db,dict(contact=target,kind=kind,value=value)):
             state='pending'
         if kind in ('likes','past_interest','discussion','exchange') and state=='accepted':
@@ -132,7 +145,7 @@ def apply_facts(db,target,facts,counts):
         counts[state if inserted.rowcount else 'repeated'] += 1
 
 
-def stage_batch(db,paths,context,confirmed=None):
+def stage_batch(db,paths,context,confirmed=None,*,proposals=None):
     """Stage local metadata only. Never guess a chat's owner from a display name."""
     from . import importer,chat_identity
     confirmed=confirmed or {}
@@ -155,14 +168,37 @@ def stage_batch(db,paths,context,confirmed=None):
             fields=[('relationship',context)] if context else []
             if re.fullmatch(r'\+\d{8,15}',phone):
                 fields.append(('phone',phone))
-            item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
-                      observations=[[k,v,*details] for (k,v),details in facts.items()])
             digest=hashlib.sha256(raw).hexdigest()
             old=db.execute("SELECT id,contact,state,data FROM contact_imports WHERE source='whatsapp' AND digest=? AND occurrence=0",(digest,)).fetchone()
+            previous=json.loads(old['data']) if old else {}
+            suggested=(proposals or {}).get(digest,previous.get('proposals',[]))
+            seen={(k,v.casefold()) for k,v in facts}
+            # Personal details first, then repeated and recent topics. Bound the review queue.
+            frequency=Counter((k,v.casefold()) for k,v,d,n in suggested)
+            def priority(row):
+                k,v,d,n=row
+                return (k!='discussion',frequency[k,v.casefold()],d,n)
+            selected=[]
+            for k,v,d,n in (sorted(suggested,key=priority,reverse=True) if digest in (proposals or {}) else suggested):
+                if (k,v.casefold()) in seen:
+                    continue
+                if k=='discussion' and any(re.fullmatch(words,v,re.I) and ('discussion',topic) in facts
+                                           for topic,words in TOPICS.items()):
+                    continue
+                facts[k,v]=(d,n,'pending')
+                seen.add((k,v.casefold()))
+                selected.append([k,v,d,n])
+                if len(selected)==4:
+                    break
+            suggested=selected
+            days=sorted({day for day,_,_ in messages})
+            activity=dict(first=days[0],last=days[-1],days=len(days)) if days else None
+            item=dict(name=author,facts=fields,anchors=chat_identity.signature(messages),
+                      proposals=suggested,activity=activity,
+                      observations=[[k,v,*details] for (k,v),details in facts.items()])
             if old:
-                previous=json.loads(old['data'])
                 if old['state']!='skipped':
-                    previous.update(anchors=item['anchors'],observations=item['observations'])
+                    previous.update(activity=activity,proposals=suggested,anchors=item['anchors'],observations=item['observations'])
                     db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous),old['id']))
                     if old['state']=='attached':
                         changes=Counter()

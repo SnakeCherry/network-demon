@@ -33,7 +33,10 @@ export function describe(person){
   const exchange=entries.find(e=>e.kind==='exchange'&&e.value==='LinkedIn')
   if(exchange)paragraphs.push('You exchanged messages on LinkedIn, most recently on '+new Date(exchange.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'.')
   const chat=entries.find(e=>e.kind==='exchange'&&e.value==='WhatsApp')
-  if(chat)paragraphs.push(first+' last messaged you on WhatsApp on '+new Date(chat.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' in this export.')
+  if(chat?.days>1){
+    const date=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+    paragraphs.push('Your WhatsApp export includes messages from '+first+' on '+chat.days+' days, from '+date(chat.first)+' to '+date(chat.date)+'.')
+  }else if(chat)paragraphs.push(first+' last messaged you on WhatsApp on '+new Date(chat.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' in this export.')
   const phrases={
     relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
     role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
@@ -42,8 +45,11 @@ export function describe(person){
   }
   if(values('likes').length)paragraphs.push(first+' likes '+join(values('likes'))+'.')
   if(values('specialism').length)paragraphs.push(first+' specialises in '+join(values('specialism'))+'.')
+  if(values('met').length)paragraphs.push('You met '+first+' at '+join(values('met'))+'.')
+  if(values('offer').length)paragraphs.push(first+' offered to help with '+join(values('offer'))+'.')
+  if(values('former').length)paragraphs.push(first+' previously worked at '+join(values('former'))+'.')
   for(const kind of unique(entries.map(e=>e.kind))){
-    if(['invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
+    if(['met','offer','former','invitation','exchange','likes','specialism','connected_on','education','discussion','website','phone','email'].includes(kind))continue
     const items=entries.filter(e=>e.kind===kind)
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
