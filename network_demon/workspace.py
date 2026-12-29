@@ -136,7 +136,9 @@ class Handler(import_review.Handler):
                 return self.reply(png.stdout,'image/png',200 if png.returncode==0 else 500)
             if route=='state':
                 db=self.server.db
-                return self.reply(json.dumps(dict(profiles=mobile.snapshot(db),queue=status(db),
+                profiles=mobile.snapshot(db)
+                return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
+                         gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          trial=self.server.trial,desktop=self.server.desktop)).encode())
             return super().do_GET()
 
