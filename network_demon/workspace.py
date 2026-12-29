@@ -16,13 +16,13 @@ import tempfile
 import threading
 
 from . import (contact_rules, conversation, images, importer, import_review,
-               inbox, intake, mobile, phone_link, store, whatsapp)
+               inbox, intake, mobile, phone_link, store, whatsapp, lookup)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
-          'recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
+          'profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024
@@ -88,8 +88,13 @@ def action(server,item):
                 sessions.popitem(last=False)
             sessions[session]=conversation.Session(db)
         trace={}
-        answer,_=sessions[session].answer(text,trace=trace,related='auto')
-        return dict(answer=answer,trace=trace)
+        cards=[]
+        answer,subject=sessions[session].answer(text,trace=trace,related='auto',cards=cards)
+        rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
+                   entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
+                                 ref=lookup.citation(e)) for e in p['entries']])
+              for p in cards]
+        return dict(answer=answer,trace=trace,rows=rows,subject=subject)
     if name=='process':
         return dict(results=inbox.drain(db))
     key=item.get('id')

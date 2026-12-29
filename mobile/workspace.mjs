@@ -311,10 +311,11 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles}
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
   return {sync,review,reset(){session=crypto.randomUUID()},async ask(q){
     if(!online)return null
-    if(/^tell me about #\d+$/i.test(q))q=q.replace('#','')
+    q=q.replace(/#(\d+)\b/g,'$1')
     try{
       const result=await post({action:'ask',session,question:q})
-      return {rows:[],method:'Mac · '+result.trace.route+' · '+(result.trace.models.join(', ')||'no model'),message:result.answer}
+      return {rows:result.rows||[],subject:result.subject,
+        method:result.trace.models.length?'Possible matches based on related wording.':'',message:result.rows?.length?'':result.answer}
     }catch(e){
       if(e instanceof TypeError){online=false;state('Offline · using saved profiles',true);return null}
       return {rows:[],message:e.message}

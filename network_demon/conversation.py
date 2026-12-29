@@ -93,7 +93,7 @@ class Session:
         return reply,subject
 
 
-def answer(db, question, previous=None, *, related=False, trace=None, network=None, scope=None):
+def answer(db, question, previous=None, *, related=False, trace=None, network=None, scope=None, cards=None):
     """Return the response and a single unambiguous subject for a follow-up."""
     if trace is None:
         trace = {}
@@ -147,6 +147,8 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
             if not person['entries']:
                 return f"No matching detail recorded for {person['name']}.", person['id']
         trace['ids'] = [person['id']]
+        if cards is not None:
+            cards.extend(people)
         return lookup.render(people), person['id']
     text = re.sub(r"^(?:who do I know (?:who |that )?|do I know anyone (?:who |that )?)",
                   "Who ", text, flags=re.I)
@@ -185,4 +187,6 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
     trace['ids'] = [p['id'] for p in people]
     if unavailable:
         return 'No literal match. Related expertise search is unavailable locally.',None
+    if cards is not None:
+        cards.extend(people)
     return lookup.render(people), people[0]['id'] if len(people) == 1 else None

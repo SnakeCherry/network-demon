@@ -52,3 +52,9 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
  #diagram canvas{max-height:490px;object-fit:contain}
  #reviewFrame{height:78vh}
 }
+#chat .result{padding:6px 0;border:0;font:normal 1.65rem/1.2 Georgia;color:#143e38}
+#chat .result span{display:block;font:1rem/1.55 system-ui;margin-top:10px}
+#chat article>a{display:inline-block;margin:4px 14px 8px 0;color:#22644d}
+#chat details{color:#49605b;font-size:.88rem;border-top:1px solid #e1e6dc;padding:12px 0;margin:8px 0}
+#chat summary{cursor:pointer;font-weight:600}
+#chat details div{margin:8px 0}
