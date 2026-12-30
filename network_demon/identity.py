@@ -51,6 +51,8 @@ def merge(db, keep, duplicate):
                       (keep, duplicate)).fetchone():
             raise ValueError('Resolve pending notes for both contacts first')
         invalidate(db, (keep, duplicate))
+        from . import friendships
+        friendships.merge(db,keep,duplicate)
         db.execute('INSERT INTO merges(old,kept) VALUES (?,?)', (duplicate, keep))
         db.execute('UPDATE notes SET contact=? WHERE contact=?', (keep, duplicate))
         db.execute('UPDATE contact_imports SET contact=? WHERE contact=?', (keep, duplicate))
@@ -117,3 +119,31 @@ def correct(db, note, kind, old, new):
         db.execute('INSERT INTO corrections(note,kind,old,new) VALUES (?,?,?,?)',
                    (note, kind, old, new))
         invalidate(db, (key, key))
+
+
+def edit_contact(db,action,key,expected,new_name=None):
+    """Trash keeps receipts and stable IDs for replay, restoration and friendships."""
+    from . import store
+    if type(key)!=int or action not in ('rename-contact','delete-contact','restore-contact'):
+        raise ValueError('Choose a contact and action.')
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        if action=='restore-contact':
+            row=db.execute('SELECT name FROM contacts JOIN deleted_contacts ON contact=id WHERE id=?',(key,)).fetchone()
+        else:
+            row=store.contact(db,key)
+        if not row or row['name']!=expected:
+            raise ValueError('Contact changed. Refresh and check the name.')
+        if action=='restore-contact':
+            db.execute('DELETE FROM deleted_contacts WHERE contact=?',(key,))
+        elif action=='delete-contact':
+            invalidate(db,(key,key))
+            db.execute('INSERT INTO deleted_contacts(contact) VALUES (?)',(key,))
+        else:
+            if not isinstance(new_name,str) or not new_name.isprintable() or not 1<=len(new_name.strip())<=160:
+                raise ValueError('Enter a name of up to 160 characters.')
+            new_name=new_name.strip()
+            if new_name!=expected:
+                invalidate(db,(key,key))
+                db.execute('UPDATE contacts SET name=? WHERE id=?',(new_name,key))
+        return dict(id=key)

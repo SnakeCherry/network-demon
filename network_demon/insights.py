@@ -148,12 +148,30 @@ def fill(db,key,fingerprint,value):
         identity.invalidate(db,(key,key))
 
 
-def remember(db,key,item):
+def detail(db,key,item):
+    import re
+    value=item.get('value')
+    if not isinstance(value,str) or not value.strip() or len(value)>240:
+        raise ValueError('Enter a detail up to 240 characters.')
+    value=value.strip()
+    kind='role' if re.match(r'(runs|leads|heads)\s+.',value,re.I) else 'detail'
+    for pattern,label in [(r'(?:likes|loves|enjoys|is interested in)','likes'),
+                          (r'(?:studies|studied) at','education'),(r'works at','employer'),
+                          (r'we met at','met'),(r'we discussed','discussion'),
+                          (r'is an?','role')]:
+        match=re.fullmatch(pattern+r'\s+(.+)',value,re.I)
+        if match:
+            kind,value=label,match[1].strip().removesuffix('.')
+            break
+    return remember(db,key,dict(person=item.get('person'),kind=kind,value=value),quick=True)
+
+
+def remember(db,key,item,*,quick=False):
     """One approved observation from the profile. Never creates an outreach task."""
     from . import identity,enrichment
     kind=item.get('kind')
     value=item.get('value')
-    if kind not in ('met','specialism','discussion','former','likes','education','connection'):
+    if not quick and kind not in ('met','specialism','discussion','former','likes','education','connection'):
         raise ValueError('Select a supported detail.')
     if not isinstance(value,str) or not 1<=len(value.strip())<=240 or not value.isprintable():
         raise ValueError('Add one short detail.')
@@ -174,6 +192,9 @@ def remember(db,key,item):
           VALUES(?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
           (key,kind,value,value,'profile detail '+day.isoformat(),enrichment.revision(db,key),day.isoformat()))
         if change.rowcount:
+            if kind in ("education","met"):
+                from . import workplace
+                workplace.durham_default(db,key)
             identity.invalidate(db,(key,key))
         else:
             raise ValueError('This detail was already recorded or withdrawn for that date.')

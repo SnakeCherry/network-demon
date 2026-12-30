@@ -16,7 +16,7 @@ def previous(db,item):
     if len(anchors)<3:
         return None
     targets=set()
-    for row in db.execute("SELECT contact,data,state FROM contact_imports WHERE source='whatsapp'"):
+    for row in db.execute("SELECT contact,data,state FROM contact_imports WHERE source='whatsapp' AND (contact IS NULL OR contact IN (SELECT id FROM active_contacts))"):
         other=json.loads(row['data'])
         if other['name'].casefold()!=item['name'].casefold():
             continue
