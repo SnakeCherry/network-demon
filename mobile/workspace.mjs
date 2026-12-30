@@ -1,3 +1,4 @@
+import {newProfile} from './newprofile.mjs'
 export const connectedApp=/^\/nd-[\w-]+\/$/.test(location.pathname)
 const $=s=>document.querySelector(s)
 function add(parent,tag,text=''){
@@ -440,6 +441,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
       resumeVoice()
       phoneBox.hidden=!info.desktop
       $('#networkExamples').hidden=!info.desktop||!info.profiles.people.length
+      $('#source option[value="sent-mail"]').hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
       $('#source option[value="linkedin-context"]').hidden=!info.desktop
       $('#source option[value="whatsapp-batch"]').hidden=!info.desktop
@@ -494,12 +496,17 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     const batch=$('#source').value==='whatsapp-batch'
     $('#batchContext').hidden=!batch
     $('#modelOption').hidden=!batch
+    const mail=$('#source').value==='sent-mail'
+    $('#mailHelp').hidden=!mail
+    $('#mailFolder').value=''
+    $('#importFile').accept=mail?'':'.vcf,.csv,.zip,.json'
     $('#importFile').multiple=batch
     $('#importFile').value=''
     $('#preview').textContent=batch?'Stage for review':$('#source').value==='outbox'?'Import outbox':'Preview import'
     $('#report').replaceChildren()
   }
-  $('#importFile').onchange=()=>$('#report').replaceChildren()
+  $('#importFile').onchange=()=>{$('#mailFolder').value='';$('#report').replaceChildren()}
+  $('#mailFolder').onchange=()=>{$('#importFile').value='';$('#report').replaceChildren()}
   function recapReport(counts){
     return [counts.archive_failed&&"Original ZIP unavailable. Reimport to retry message search.",counts.memories&&counts.memories+' conversation summaries saved.',
       counts.recap_existing&&counts.recap_existing+' existing recaps preserved.',
@@ -509,7 +516,13 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     ].filter(Boolean).join(' ')
   }
   $('#preview').onclick=async()=>{
-    const file=$('#importFile').files[0],source=$('#source').value,report=$('#report')
+    const source=$('#source').value,report=$('#report')
+    let file=$('#importFile').files[0]
+    if(source==='sent-mail'&&$('#mailFolder').files.length){
+      const boxes=[...$('#mailFolder').files].filter(f=>f.name==='mbox'||/\.mbox$/i.test(f.name))
+      if(boxes.length!==1||/\.partial/i.test(boxes[0].webkitRelativePath))return notify('Choose one finished Sent Items export folder.')
+      file=boxes[0]
+    }
     if(!file)return notify('Choose an export first.')
     report.textContent='Reading file…'
     try{
@@ -577,8 +590,13 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         if(!confirm('Import the previewed contacts into this Mac workspace?'))return
         e.target.disabled=true
         try{
-          await upload(file,source,data.confirmation)
-          report.textContent='Imported. Use Review for unresolved records.'
+          if(source==='sent-mail')report.textContent='Importing and checking email summaries with local Mistral. Keep this window open. Large batches can take several minutes.'
+          const saved=await upload(file,source,data.confirmation)
+          if(source==='sent-mail'){
+            const c=saved.counts
+            report.textContent=(c.create||0)+' new contacts · '+(c.match||0)+' linked · '+(c.updated||0)+' updated · '+c.summarised_messages+(c.summarised_messages===1?' message':' messages')+' summarised. Unresolved identities stay in Review.'+
+              (c.analysis_failed?' '+c.analysis_failed+' could not be analysed. Check local Mistral and import this file again to retry.':'')
+          }else report.textContent='Imported. Use Review for unresolved records.'
           await sync()
         }catch(err){report.textContent=err.message}
       })
@@ -610,6 +628,13 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
       for(const q of questions)add(container,'p',q)
     }
   }
+  function separate(container,row,version){
+    button(container,'Create separate profile',()=>newProfile(row,version,async key=>{
+      container.textContent='Profile saved.'
+      await sync()
+      await ask('Tell me about #'+key)
+    }))
+  }
   async function profileMatches(container,person,refreshProfile){
     if(!online||setup.hidden)return
     let data
@@ -639,6 +664,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         await sync()
         await refreshProfile()
       })
+      separate(block,row,data.version)
       button(block,'Not now',()=>{block.remove();if(!container.querySelector('button'))container.replaceChildren()
         else container.firstChild.textContent='Possible matches'})
     }
@@ -674,6 +700,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         const label=r.name.startsWith('+')?'the number ending in '+r.name.slice(-4):r.name
         add(container,'p',hint?(hint[0]==='self_name'?'They introduced themselves as ':'You addressed them as ')+'“'+hint[1]+'” on '+hint[2]+'.':'Check the name before linking.')
         add(container,'p','Who is '+label+'?')
+        separate(controls,r,data.version)
         for(const c of r.candidates)option('Link to '+c.name+(c.signals.includes('different phone')?' (different number)':''),'link',c.id)
       }else{
         const verbs={likes:'enjoys',past_interest:'used to enjoy',employer:'worked at',former:'previously worked at',specialism:'specialises in',role:'had the role of',discussion:'mentioned',recurring:'repeatedly mentioned',shared_plan:'discussed plans with you for',experience:'joined you for'}

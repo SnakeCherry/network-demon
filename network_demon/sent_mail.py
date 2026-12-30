@@ -1,4 +1,4 @@
-"""Import sent-message metadata. No attachments, bodies or inferred friendships."""
+"""Import sent-message evidence. No attachments, full bodies or inferred friendships."""
 from contextlib import closing
 from collections import Counter
 from email import policy
@@ -111,7 +111,7 @@ def record(db,key,events):
                 (key,value,quote,source,stamp,state,event['day'],state))
 
 
-def read(path,counts):
+def read(path,counts,inputs=None):
     people={}
     with closing(mailbox.mbox(path,create=False)) as box:
         for i in box.iterkeys():
@@ -131,6 +131,11 @@ def read(path,counts):
             subject=' '.join(str(m.get('subject') or '(No subject)').split())[:240]
             mid=str(m.get('message-id') or (str(m['date'])+subject))
             digest=hashlib.sha256(mid.encode()).hexdigest()
+            if inputs is not None:
+                from .mail_analysis import evidence
+                data=evidence(m,recipients)
+                if data:
+                    inputs[digest]=data
             for a in recipients:
                 address=a.addr_spec.casefold()
                 if address in owners or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',address) or re.search(r'(?:no[._-]?reply|do[._-]?not[._-]?reply|^notifications?@)',address):
@@ -163,26 +168,68 @@ def read(path,counts):
     return people
 
 
-def run(db,path,apply=False):
+def run(db,path,apply=False,*,confirmation=None,lock=None):
+    """Preview or apply a local export. Never hold the database lock during inference."""
+    from contextlib import nullcontext
+    from . import mail_analysis
+    lock=lock or nullcontext()
     counts=Counter()
-    people=read(path,counts)
+    with open(path,'rb') as stream:
+        file_hash=hashlib.file_digest(stream,'sha256').hexdigest()
+    inputs={}
+    people=read(path,counts,inputs)
     counts['recipients']=len(people)
+    jobs={}
+    with lock:
+        preview=_store(db,people,counts.copy(),False,inputs,jobs,{})
+    token=hashlib.sha256((file_hash+preview['confirmation']).encode()).hexdigest()
+    if not apply:
+        return dict(preview,confirmation=token)
+    if confirmation is not None and confirmation!=token:
+        raise ValueError('The export or matches changed. Preview again.')
+    results=mail_analysis.analyse(jobs)
+    with lock:
+        return _store(db,people,counts,True,inputs,{},results,preview['confirmation'])
+
+
+def _store(db,people,counts,apply,inputs,jobs,results,expected=None):
+    plan=[]
+    def analyse(events):
+        for event in events:
+            digest=event['digest']
+            if digest not in inputs:
+                continue
+            jobs[digest]=inputs[digest]
+            if not apply:
+                continue
+            if digest not in results:
+                event['retry']=True
+            elif results[digest]:
+                event['summary']=results[digest]
+                event['automatic']=True
+                counts['profile_summaries']+=1
+
     with db:
         db.execute('BEGIN IMMEDIATE')
         idx=importer.Index(db)
-        for address,item in people.items():
+        for address,original in people.items():
+            # attach() may modify the candidate during preview.
+            item=json.loads(json.dumps(original))
             digest=hashlib.sha256(address.encode()).hexdigest()
             old=db.execute("SELECT * FROM contact_imports WHERE source='sent-mail' AND digest=?",(digest,)).fetchone()
             if old:
+                plan.append((digest,old['state'],old['contact'],old['data']))
                 if old['state']=='skipped' or (old['contact'] and old['contact'] not in idx.names):
                     counts['skipped']+=1
                     continue
                 previous=json.loads(old['data'])
-                new=[v for k,v in item['mail'].items() if k not in previous['mail']]
+                new=[v for k,v in item['mail'].items() if k not in previous['mail'] or
+                     (previous['mail'][k].get('retry') and not previous['mail'][k].get('summary') and k in inputs)]
                 if not new:
                     counts['repeated']+=1
                     continue
-                previous['mail'].update(item['mail'])
+                analyse(new)
+                previous['mail'].update({e['digest']:e for e in new})
                 db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous),old['id']))
                 if old['contact']:
                     record(db,old['contact'],new)
@@ -192,6 +239,8 @@ def run(db,path,apply=False):
             if name==address:
                 item['unnamed']=True
             action,ids=resolve(idx,address,item)
+            plan.append((digest,action,ids))
+            analyse(item['mail'].values())
             key=db.execute("INSERT INTO contact_imports(source,digest,occurrence,data) VALUES ('sent-mail',?,0,?)",
                            (digest,json.dumps(item))).lastrowid
             if action in ('create','match'):
@@ -199,7 +248,14 @@ def run(db,path,apply=False):
                 counts[action]+=1
             else:
                 counts['review']+=1
-        result=dict(counts=dict(counts),awaiting_review=db.execute("SELECT count(*) FROM contact_imports WHERE state='pending'").fetchone()[0])
+        token=hashlib.sha256(json.dumps([people,plan,jobs],sort_keys=True).encode()).hexdigest()
+        if expected and expected!=token:
+            raise ValueError('The matches changed during analysis. Preview again.')
+        counts['messages_to_analyse']=len(jobs)
+        if apply:
+            counts['analysis_failed']=len(jobs.keys()-results.keys())
+            counts['summarised_messages']=sum(bool(v) for v in results.values())
+        result=dict(confirmation=token,counts=dict(counts),awaiting_review=db.execute("SELECT count(*) FROM contact_imports WHERE state='pending'").fetchone()[0])
         if not apply:
             db.rollback()
         return result
@@ -211,7 +267,7 @@ def save_summary(db,key,event,stamp):
     return db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
         VALUES (?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
         (key,kind,value,'Sent mail · '+event['day']+' · '+value,
-         'import:sent-mail:summary:'+event['digest'],stamp,event['day'])).rowcount
+         ('import:sent-mail:auto:' if event.get('automatic') else 'import:sent-mail:summary:')+event['digest'],stamp,event['day'])).rowcount
 
 
 def annotate(db,summaries,apply=False):

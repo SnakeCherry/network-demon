@@ -12,6 +12,8 @@ with store.connect(sys.argv[1]) as db:
     db.execute("insert into contacts(name) values ('Jo Hall'),('Reception'),('Apple (中国大陆)'),('Home'),('Morgan'),('Morgan Hart'),('Morgan Finch')")
     db.execute("insert into contact_imports(source,digest,occurrence,data) values ('linkedin','fixture',0,?)",
                (json.dumps(dict(name='Jo Hall',facts=[['connected_on','12 May 2020']])),))
+    db.execute("insert into contact_imports(source,digest,occurrence,data) values ('sent-mail','mail',0,?)",
+               (json.dumps(dict(name='Taylor Green',facts=[['email','taylor@example.org']],mail={})),))
     db.execute("insert into contact_imports(source,digest,occurrence,data,state,contact) values ('whatsapp','chat',0,?,'attached',1)",
                (json.dumps(dict(name='Jo Hall',facts=[],recap=dict(memories=[dict(day='2026-10-27',line=2,summary='They mentioned playing tennis.',question='Still playing?')]))),))
 `,db])
@@ -77,6 +79,17 @@ async function run(){
     await ask('Who knows Jo Hall?')
     await page.getByText(/Casey Jones · Close friends/).waitFor()
     await page.click('nav [data-page=reviewPage]')
+    const review=page.frameLocator('#reviewFrame')
+    await review.getByText('Create separate profile',{exact:true}).first().click()
+    const editor=review.getByRole('dialog')
+    await editor.getByLabel('Name',{exact:true}).fill('Taylor Grey')
+    await editor.getByLabel('About this person').fill('Met at the astronomy club')
+    await editor.getByText('Save profile').click()
+    await review.locator('#status').filter({hasText:/Profile #.*saved/}).waitFor()
+    await page.click('nav [data-page=ask]')
+    await ask('Tell me about Taylor Grey')
+    await page.locator('#chat article').last().getByText(/Notes .*astronomy club/).waitFor()
+    await page.click('nav [data-page=reviewPage]')
     await page.locator('#cleanup summary').click()
     const cleanup=page.locator('#cleanup')
     if(!await cleanup.getByText('Delete selected').isDisabled())throw Error('Unexpected initial selection')
@@ -94,6 +107,21 @@ async function run(){
     await page.click('nav [data-page=files]')
     await page.locator('#deletedList').getByText(/Reception/).waitFor()
     await page.click('nav [data-page=ask]')
+    if(process.env.ND_TEST_MAIL){
+      await page.click('nav [data-page=files]')
+      await page.selectOption('#source','sent-mail')
+      const mail=Buffer.from(['From me@example.org Mon Dec  7 10:00:00 2026','From: me@example.org',
+        'To: Jo Hall <jo.hall@example.org>','Date: Mon, 7 Dec 2026 10:00:00 +0000','Message-ID: <robotics@example.org>',
+        'Subject: Advice','','You are my academic adviser. Could we meet to discuss choosing between a degree and an integrated masters in robotics?',''].join('\n'))
+      await page.setInputFiles('#importFile',{name:'mbox',mimeType:'application/octet-stream',buffer:mail})
+      await page.click('#preview')
+      page.once('dialog',d=>d.accept())
+      await page.getByText('Apply import',{exact:true}).click()
+      await page.locator('#report').filter({hasText:'1 message summarised'}).waitFor({timeout:120000})
+      await page.click('nav [data-page=ask]')
+      await ask('Tell me about Jo Hall')
+      await page.locator('#chat article').last().getByText(/Email summary .*robotics/).waitFor()
+    }
     await ask('Jo Hall runs Example Society')
     await page.locator('#chat article').last().getByText(/runs Example Society/).first().waitFor()
     const field=page.locator('#chat article').last().getByLabel('Add a detail about Jo Hall')

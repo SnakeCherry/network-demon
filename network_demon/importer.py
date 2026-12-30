@@ -304,7 +304,7 @@ def pending(db):
                                     fields={f:sorted(v) for f,v in index.facts[k].items() if v}) for k in ids])
 
 
-def resolve(db, key, target=None, skip=False):
+def resolve(db, key, target=None, skip=False, *, profile=None):
     with db:
         db.execute('BEGIN IMMEDIATE')
         row = db.execute("SELECT * FROM contact_imports WHERE id=? AND state='pending'",(key,)).fetchone()
@@ -314,8 +314,27 @@ def resolve(db, key, target=None, skip=False):
             db.execute("UPDATE contact_imports SET state='skipped' WHERE id=?", (key,))
             return dict(skipped=key)
         item = json.loads(row['data'])
+        note=''
+        if profile is not None:
+            if target is not None or not isinstance(profile,dict):
+                raise ValueError('Check the new profile.')
+            name=profile.get('name')
+            note=profile.get('note','')
+            if not isinstance(name,str) or not 1<=len(name.strip())<=160 or not name.isprintable():
+                raise ValueError('Enter a name up to 160 characters.')
+            if not isinstance(note,str) or len(note)>500:
+                raise ValueError('Enter a note up to 500 characters.')
+            note=' '.join(note.split())
+            if not note.isprintable():
+                raise ValueError('Check the note for invalid characters.')
+            item['name']=name.strip()
+            item.pop('unnamed',None)
         if item.get('unnamed') and target is None:
             raise ValueError('Attach the unnamed record to a verified contact or skip it')
         contact = attach(db,Index(db),row,item,target)
+        if note:
+            db.execute('''INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
+                          VALUES (?,'detail',?,?,'profile creation',?,'accepted',CURRENT_TIMESTAMP)''',
+                       (contact,note,note,enrichment.revision(db,contact)))
         reconcile(db)
         return dict(contact=contact)

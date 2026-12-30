@@ -20,7 +20,7 @@ from . import (contact_cleanup, contact_rules, conversation, images, importer, i
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
-ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
+ASSETS = {'newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
@@ -215,6 +215,25 @@ class Handler(import_review.Handler):
         route=self.path[len(self.server.prefix):]
         recap=False
         try:
+            if route=='upload' and self.headers.get('X-Source')=='sent-mail':
+                if not self.server.desktop or self.headers.get('Content-Type')!='application/octet-stream':
+                    return self.reply(b'',status=403)
+                from . import sent_mail
+                remaining=int(self.headers.get('Content-Length','0'))
+                if not 0<remaining<=2*1024**3:
+                    raise ValueError('Choose a nonempty sent MBOX up to 2 GiB.')
+                with tempfile.TemporaryDirectory() as folder:
+                    path=Path(folder)/'mbox'
+                    with path.open('wb') as out:
+                        while remaining:
+                            chunk=self.rfile.read(min(remaining,1024**2))
+                            if not chunk:
+                                raise ValueError('The upload was interrupted. Choose the export again.')
+                            out.write(chunk)
+                            remaining-=len(chunk)
+                    token=self.headers.get('X-Preview')
+                    result=sent_mail.run(self.server.db,path,bool(token),confirmation=token,lock=self.server.lock)
+                    return self.reply(json.dumps(result).encode())
             with self.server.lock:
                 if route=='decision':
                     return super().do_POST()

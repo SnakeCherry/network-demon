@@ -1,9 +1,13 @@
-# Sent mail summaries
+# Automatic sent mail summaries
 
-The local MBOX importer links recipients by address and corroborated identity clues. Shared accounts are filtered and unresolved identities go to Review. An email sent to a group does not establish a friendship.
+On the Mac, open Files and choose **Sent Mail · MBOX**. Select a finished MBOX file or the folder containing one Apple Mail export. Use only your own sent folder. The importer treats the sender as you. Files can be up to 2 GiB.
 
-The initial analysis is a reviewed backfill. Future exports do not automatically generate prose. For a new batch, call network_demon.sent_mail.annotate with the database and a mapping from sent-mail receipt ID to message digest to a pair of kind and reviewed sentence. Use email_context for explicit relationship evidence and email_topic for an outgoing message or group topic. Check the sender of a quoted reply before attributing it. Use the date of the sent message as the source date.
+Choose **Preview import** to check recipient counts and how many messages need analysis. Choose **Apply import** and leave the app open until the report appears. You can reuse the full export next time. The app skips processed messages and preserves reviewed summaries.
 
-Preview first with apply=False. Passing apply=True stores the summaries on the corresponding receipts and adds claims for attached contacts. Pending recipients inherit their summaries when linked. Replaying the same batch skips existing entries. The importer retains no full body or attachment in these records.
+The local Mistral model drafts a short summary of each eligible new message and checks it against the text. Group emails describe what you sent to the group. A quoted reply can supply context when its sender address matches the sole recipient. Brief, sensitive or unsupported messages may have no summary. Automatic summaries can be wrong. Check the source email before relying on one.
 
-Use “How do I know Jo Hall?”, “What did I email Jo Hall about?” or “Who did I email about robotics?” in desktop Chat. Search covers reviewed summaries. Phone snapshots omit them.
+The app stores recipient links, message identifiers as hashes, dates, role evidence and accepted summaries locally. The temporary MBOX is removed after processing. The importer does not save full bodies or attachments in the database. Phone snapshots exclude the summaries.
+
+If analysis fails, contacts can still be imported. Check the local Mistral installation and reimport the same export to retry failed messages. Unresolved recipients stay in Review until linked or assigned a separate profile. Opening **Create separate profile** lets you name the person and add notes before saving their imported evidence.
+
+Try “How do I know Jo Hall?”, “What did I email Jo Hall about?” or “Who did I email about robotics?” in desktop Chat. Search covers summaries. The original emails remain in your mail archive.
