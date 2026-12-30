@@ -3,7 +3,7 @@ import http.client
 import re
 import subprocess
 import threading
-from . import intake, recaps, deep_chat
+from . import intake, recaps, deep_chat, query_plan
 
 ROUTES=('students_now','education','work_now','work','interest','expertise','role','profile','conversation','email','direct')
 SCHEMA=dict(type='object',additionalProperties=False,required=['route','term'],properties={
@@ -43,6 +43,9 @@ class Planner:
                     worker=intake.worker(deep_chat.MODEL)
                     self.address=worker.__enter__()
                     self.worker=worker
+                if query_plan.compound(text):
+                    result=recaps.predict(self.address,query_plan.PROMPT,text,query_plan.SCHEMA,350)
+                    return 'compound',query_plan.validate(text,result)
                 result=recaps.predict(self.address,PROMPT,text,SCHEMA,100)
                 route,term=result['route'],result['term'].strip()
                 if route not in ROUTES or not term or len(term)>180 or term.casefold() not in text.casefold():
@@ -60,7 +63,7 @@ class Planner:
 def rewrite(text,plan):
     """Keep explicit filters, temporal qualifiers and source-specific prompts intact."""
     from . import network_search, intelligence
-    if not plan or plan[0]=='direct':
+    if not plan or plan[0] in ('direct','compound'):
         return text
     route,term=plan
     if network_search.intent(text) or re.search(r"\b(?:not|except|without|excluding|before|after|between|both|then|them|those|former|previously|last|\d{4})\b|#",text,re.I):
