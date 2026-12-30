@@ -37,26 +37,3 @@ def save(db,key,item):
                     (key,kind,value,'Checked '+today+' · '+source+' · '+value,reference,stamp,today))
         identity.invalidate(db,(key,key))
     return dict(saved=True,date=today)
-
-
-def durham_default(db,key):
-    """Apply the user's Durham rule to structured affiliation evidence only."""
-    import re
-    name=store.contact(db,key)['name']
-    rows=db.execute("SELECT kind,value FROM claims WHERE contact=? AND state='accepted'",(key,)).fetchall()
-    if not (re.search(r'\bdurham\b',name,re.I) or any(
-            (kind in ('relationship','education','affiliation','met') and re.search(r'\bdurham\b',value,re.I))
-            or (kind=='email' and value.lower().endswith('@durham.ac.uk')) for kind,value in rows)):
-        return
-    employers=[value.casefold() for kind,value in rows if kind in ('employer','affiliation')]
-    if 'durham university' in employers and any(k=='employer' and v.casefold()=='durham university' for k,v in rows):
-        return
-    state='pending' if set(employers)-{'durham university','durham'} else 'accepted'
-    added=db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
-        VALUES (?,'employer','Durham University','Durham connection · your default employer rule',
-        'import:durham-default',?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
-        (key,enrichment.revision(db,key),state,date.today().isoformat(),state))
-    if added.rowcount:
-        if state=='accepted':
-            identity.invalidate(db,(key,key))
-        return state

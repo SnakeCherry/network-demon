@@ -185,8 +185,6 @@ def attach(db, index, row, item, key):
     if row['source']=='sent-mail':
         from . import sent_mail
         sent_mail.record(db,key,item['mail'].values())
-    from . import workplace
-    workplace.durham_default(db,key)
     propose_notes(db,key,source,item.get('notes',[]))
     index.add(key, store.contact(db,key)['name'],accepted)
     db.execute("UPDATE contact_imports SET state='attached',contact=? WHERE id=?", (key,row['id']))

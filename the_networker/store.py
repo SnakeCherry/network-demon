@@ -144,6 +144,12 @@ def connect(path, *, uri=False, check_same_thread=True):
     conversation_store.migrate(db)
     from . import evidence
     evidence.migrate(db)
+    # Retire only the discontinued automatic rule. The journal preserves its
+    # previous versions, while independent checks and corrections stay active.
+    with db:
+        db.execute("""UPDATE claims SET state='revoked',decided=CURRENT_TIMESTAMP
+                      WHERE source='import:durham-default' AND kind='employer'
+                      AND state IN ('accepted','pending')""")
     return db
 
 

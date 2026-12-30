@@ -22,7 +22,6 @@ export function describe(person){
   }
   for(const e of summaries.slice(0,4))paragraphs.push((e.ref?.includes('sent-mail:auto:')?'Email summary · ':'')+e.value)
   if(summaries.length>4)paragraphs.push('See Sources and dates for '+(summaries.length-4)+' more email summaries.')
-  if(defaults.length&&!checks.some(e=>e.kind==='employer'))paragraphs.push('Current employer — Durham University (Durham default)')
   for(const e of mail){
     const source=e.ref.includes(':signature:')?'Email signature':e.ref.includes(':directory:')?'Recipient label':'Email'
     paragraphs.push(source+' ('+e.date+') — '+e.value)

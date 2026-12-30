@@ -193,9 +193,6 @@ def remember(db,key,item,*,quick=False,current=False):
           VALUES(?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
           (key,kind,value,value,('current-study:' if current else 'profile detail ')+day.isoformat(),enrichment.revision(db,key),day.isoformat()))
         if change.rowcount:
-            if kind in ("education","met"):
-                from . import workplace
-                workplace.durham_default(db,key)
             identity.invalidate(db,(key,key))
         else:
             raise ValueError('This detail was already recorded or withdrawn for that date.')

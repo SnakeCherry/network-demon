@@ -43,6 +43,8 @@ def citation(item):
 
 def recorded(profile):
     for c in profile.get('claims', []):
+        if c['source']=='import:durham-default':
+            continue
         yield dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
                    claim=c['id'], citation=c['source'], created=c['created'])
     for kind, entries in profile['relationship'].items():
