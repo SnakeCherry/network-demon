@@ -756,6 +756,33 @@ async function attachPhoto(file){
 $('#attachment').onchange=async e=>{
   const files=Array.from(e.target.files)
   e.target.value=''
+  await attachFiles(files)
+}
+const dropHint=$('#photoDrop')
+const draggingFiles=e=>!$('#ask').hidden&&Array.from(e.dataTransfer?.types||[]).includes('Files')
+function clearDropHint(){dropHint.hidden=true}
+for(const event of ['dragenter','dragover']){
+  window.addEventListener(event,e=>{
+    if(!draggingFiles(e))return
+    e.preventDefault()
+    e.dataTransfer.dropEffect='copy'
+    dropHint.hidden=false
+  })
+}
+window.addEventListener('dragleave',e=>{if(!e.relatedTarget)clearDropHint()})
+window.addEventListener('dragend',clearDropHint)
+window.addEventListener('blur',clearDropHint)
+window.addEventListener('drop',e=>{
+  clearDropHint()
+  if(!draggingFiles(e))return
+  e.preventDefault()
+  const files=Array.from(e.dataTransfer.files)
+  if(!files.length||files.some(file=>!/^image\/(jpeg|png|heic|heif)$/i.test(file.type)&&!(/\.(jpe?g|png|heic|heif)$/i.test(file.name)))){
+    return notify('Drop JPEG, PNG, HEIC or HEIF photos into Chat.')
+  }
+  attachFiles(files)
+})
+async function attachFiles(files){
   if(files.length>12)return notify('Choose up to 12 attachments at a time.')
   for(const file of files){
     try{
