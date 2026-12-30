@@ -1,14 +1,14 @@
 """Read-only local lookup. Match evidence across encounters, never across identities."""
 import re
 
-from . import store
+from . import store, affiliations
 
 LABELS = {
     'memory':'Shared memory', 'location':'Location', 'detail':'Profile note', 'email_context':'Connection from sent mail', 'email_topic':'Sent email',
     'contact_note': 'Imported note',
     'invitation': 'LinkedIn invitation', 'exchange': 'Exchanged messages',
     'connected_on': 'Connected on LinkedIn',
-    'affiliation': 'Reported employer (undated)', 'email': 'Email', 'phone': 'Phone', 'website': 'Website',
+    'institution': 'Institution (role unknown)', 'affiliation': 'Reported affiliation', 'email': 'Email', 'phone': 'Phone', 'website': 'Website',
     'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
     'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
     'education': 'Studied at', 'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
@@ -19,7 +19,9 @@ LABELS = {
     'discussion': 'Discussed', 'promise': 'You promised or offered',
 }
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former', 'affiliation')
+CURRENT_WORK = re.compile(r'^who (?:currently works?|works? now|still works?|is currently employed) (?:at|for) ',re.I)
 QUESTIONS = [
+    (r"(?:currently works?|works? now|still works?|is currently employed) (?:at|for)", ('employer',)),
     (r'shared memories about', ('memory',)),
     (r"runs|leads|heads", ("role",)),
     (r'(?:can|could|might) help(?: me)? (?:with|on)|can advise me on', HELP),
@@ -43,8 +45,18 @@ def citation(item):
 
 def recorded(profile):
     for c in profile.get('claims', []):
-        yield dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
-                   claim=c['id'], citation=c['source'], created=c['created'])
+        if c['source']=='import:durham-default':
+            continue
+        entry = dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
+                     claim=c['id'], citation=c['source'], created=c['created'])
+        position = c.get('position')
+        if position and position.get('inferred'):
+            # The original title remains editable. The institution link is a read-only projection.
+            yield dict(entry, kind=position['kind'], value=position['name'], position=position,
+                       created=position['day'] or entry['created'], derived=True)
+        elif position:
+            entry.update(position=position, kind=position['kind'])
+        yield entry
     for kind, entries in profile['relationship'].items():
         yield from entries
     for event in reversed(profile['history']):
@@ -144,6 +156,8 @@ def parse(question):
             kinds = fields
             text = text[prefix.end():]
             break
+    if kinds == ('role',):
+        text = affiliations.role_key(text)
     groups = []
     for alternative in re.split(r'\s+or\s+', text, flags=re.I):
         words = re.findall(r'[\w+#]+', alternative.casefold())
@@ -182,9 +196,17 @@ def find(db, question, *, scope=None):
         if actionable and person['status']:
             continue
         candidates = []
-        for item in person['entries']:
+        entries = person['entries']
+        if CURRENT_WORK.match(question.strip()):
+            entries = affiliations.latest_checks(entries)
+        for item in entries:
             if item['kind'] in kinds:
-                tokens = set(re.findall(r'[\w+#]+', item['value'].casefold()))
+                value = item['value']
+                if item['kind']=='role':
+                    value = affiliations.role_key(value)
+                elif 'position' in item:
+                    value += ' '+item['position']['name']
+                tokens = set(re.findall(r'[\w+#]+', value.casefold()))
                 candidates.append((item, tokens))
         terms = set().union(*(words for _, words in candidates))
         satisfied = [group for group in groups if group <= terms]

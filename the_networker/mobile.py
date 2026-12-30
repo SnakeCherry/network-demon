@@ -10,6 +10,10 @@ from datetime import datetime, timezone
 from . import image_input, lookup, store
 
 
+def position_fields(entry):
+    return {'position': entry['position']} if entry.get('position') else {}
+
+
 def snapshot(db, *, topics=()):
     people = []
     profiles = store.network_profiles(db)
@@ -41,7 +45,7 @@ def snapshot(db, *, topics=()):
                 weight=w,label=LEVELS[w-1],date=stamp[:10],ref='Confirmed by you'))
     for person in profiles.values():
         entries = [dict(kind=e['kind'], value=e['value'], date=e['created'][:10],
-                        ref=lookup.citation(e)) for e in lookup.evidence(person)
+                        ref=lookup.citation(e), **position_fields(e)) for e in lookup.evidence(person)
                    if not e.get('citation','').startswith(('chat:linkedin:','export:')) and e['kind'] not in ('email', 'phone', 'website', 'contact_note', 'detail', 'memory', 'location', 'email_context', 'email_topic')]
         entries.extend(links.get(person['id'],[]))
         for entry in entries:

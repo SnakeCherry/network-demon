@@ -60,7 +60,7 @@ def change(db,key,item):
         else:
             entries=list(lookup.evidence(store.profile(db,key)))
             fact=next((e for e in entries if e['kind']==kind and e['value']==old and lookup.citation(e)==ref),None)
-            if not fact:
+            if not fact or fact.get('position',{}).get('inferred'):
                 raise ValueError(STALE)
             if new and any(e['kind']==kind and e['value']==new for e in entries):
                 raise ValueError('That detail is already saved.')
@@ -74,8 +74,8 @@ def change(db,key,item):
                         db.execute('UPDATE shared_events SET value=?,version=version+1 WHERE id=?',(new,event))
                     else:
                         db.execute('DELETE FROM shared_events WHERE id=?',(event,))
-                elif new and source.startswith('workcheck:'):
-                    # Keep the pairing with the other field of this dated workplace check.
+                elif new and source.startswith(('workcheck:', 'position:', 'export:position:')):
+                    # Keep this field attached to the same position.
                     db.execute('UPDATE claims SET value=?,quote=?,decided=CURRENT_TIMESTAMP WHERE id=?',
                                (new,'Corrected by you · '+new,fact['claim']))
                 else:

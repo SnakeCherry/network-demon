@@ -188,8 +188,6 @@ def apply_facts(db,target,facts,counts):
             VALUES(?,?,?,?,?,?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
             (target,kind,value,summary,source,stamp,state,day,state))
         counts[state if inserted.rowcount else 'repeated'] += 1
-    from . import workplace
-    workplace.durham_default(db,target)
 
 
 def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):

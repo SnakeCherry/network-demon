@@ -40,6 +40,7 @@ PERSON = [
     (r"how do I know (.+)", ('met', 'relationship', 'email_context', 'email_topic')),
     (r"what (?:does|do) (.+?) speciali[sz]e in", ('specialism', 'role', 'work')),
     (r"where did (.+?) study|where was (.+?) educated", ('education',)),
+    (r"where (?:does|do) (.+?) (?:currently work|work now)", ('employer',)),
     (r"where (?:does|do|did) (.+?) work|where has (.+?) worked", ('employer', 'former', 'affiliation')),
     (r"what (?:did we|did I|have we|have I) (?:discuss(?:ed)?|talk(?:ed)? about) with (.+)", ('discussion','email_context','email_topic')),
     (r"what (?:did I email|have I emailed) (.+) about", ('email_context','email_topic')),
@@ -155,6 +156,9 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
         if kinds == lookup.HELP and person['status']:
             return person['status'] + '. No outreach suggestion.', None
         if kinds:
+            if kinds == ('employer',):
+                from .affiliations import latest_checks
+                person['entries'] = latest_checks(person['entries'])
             person['entries'] = [item for item in person['entries'] if item['kind'] in kinds]
             if not person['entries']:
                 return f"No matching detail recorded for {person['name']}.", person['id']

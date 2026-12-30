@@ -76,7 +76,18 @@ def spreadsheet(text, source):
             if kind:
                 facts.extend((kind,v) for v in value.split(' ::: '))
         try:
-            yield rows.line_num, record(name,facts), None
+            item = record(name,facts)
+            if not linkedin:
+                # Preserve numbered pairs. Never infer that the first title belongs
+                # to the first company after record() has sorted/deduplicated them.
+                item['positions'] = []
+                for key,org in values.items():
+                    if not re.fullmatch(r'organization (?:\d+ - )?name',key):
+                        continue
+                    title = values.get(key[:-4]+'title','')
+                    if org.strip() and title.strip() and ' ::: ' not in org+title:
+                        item['positions'].append([clean(org),clean(title)])
+            yield rows.line_num, item, None
         except ValueError as exc:
             yield rows.line_num, None, str(exc)
 

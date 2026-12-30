@@ -54,7 +54,7 @@ def snapshot(db, cutoff=None):
         else:
             source = row['source']
             if source=='import:durham-default':
-                source = 'Inferred default (unverified)'
+                continue  # A retired automatic default never verified employment.
             add(a,row['predicate'],b,row['observed_at'],source,[row['evidence_id']])
 
     links = {i:(eid,r['contact']) for (i,),(eid,r) in records['contact_imports'].items()

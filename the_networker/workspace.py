@@ -204,7 +204,7 @@ def action(server,item,*,planned=None):
             answer=lookup.render(cards)
         rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
                    entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
-                                 ref=lookup.citation(e),label=lookup.LABELS[e['kind']]) for e in p['entries']])
+                                 ref=lookup.citation(e),label=lookup.LABELS[e['kind']],**mobile.position_fields(e)) for e in p['entries']])
               for p in cards]
         if server.desktop and len(rows)==1:
             from . import ingest

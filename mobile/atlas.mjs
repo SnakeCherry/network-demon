@@ -9,15 +9,15 @@ export function groupPeople(people,lens){
     let labels=[]
     if(lens==='Overview'){
       labels=[has('met','relationship','connection')?'Personal links':
-        has('exchange','discussion')?'Conversations':has('employer','role','former','specialism','work')?'Work':
+        has('exchange','discussion')?'Conversations':has('employer','affiliation','former','work')?'Work':
         has('education')?'Education':has('connected_on')?'LinkedIn only':'No context yet']
     }else if(lens==='People'){
       labels=values('met','relationship','likes')
       if(has('connection'))labels.push('Named links')
     }else if(lens==='Work'){
-      labels=values('employer','former','role','specialism','work','affiliation')
+      labels=p.entries.filter(e=>['employer','former','affiliation'].includes(e.kind)).map(e=>e.position?.name||e.value)
     }else if(lens==='Education'){
-      labels=values('education')
+      labels=p.entries.filter(e=>e.kind==='education').map(e=>e.position?.name||e.value)
     }else if(lens==='Conversations'){
       labels=values('discussion')
       if(!labels.length&&has('exchange'))labels=['No topic yet']
@@ -52,7 +52,7 @@ export function atlas(people,show,open){
   const results=make(root,'div','','contexts')
   const hints={
     Overview:'Each person appears once, grouped by what you know about them.',
-    Work:'Employers, roles and areas of expertise, including past work. Open a profile to check dates.',
+    Work:'Organisations with work evidence, including past positions. Open a profile to check dates.',
     Education:'Shared schools and colleges. A shared school alone doesn’t establish a friendship.',
     Conversations:'Topics you’ve discussed. A mention alone doesn’t establish expertise or a preference.',
     People:'Shared experiences, interests and named connections.',

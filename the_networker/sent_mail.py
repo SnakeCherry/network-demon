@@ -35,7 +35,7 @@ def signature(message):
     for signer,title in zip(lines,lines[1:]):
         if len(title)>105 or not re.fullmatch(r"[\w &,.'’/()-]+",title):
             continue
-        if re.search(r'\b(?:professor|president|chair|lecturer|officer|director|administrator|manager|fellow|coordinator|secretary|treasurer|head of)\b',title,re.I):
+        if re.search(r'\b(?:prof(?:essor)?|president|chair|lecturer|officer|director|administrator|manager|fellow|coordinator|secretary|treasurer|head of)\b',title,re.I):
             roles.setdefault(normalized(signer),title)
     return roles
 

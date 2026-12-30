@@ -18,6 +18,14 @@ def load(path=DEFAULT):
             not values or not all(isinstance(v,str) and 0<len(v.strip())<=240 for v in values)
             for tag,values in tags.items()):
         raise ValueError('Education tags require lists of institution names')
+    institutions = data.get('institutions', {})
+    if not isinstance(institutions,dict) or any(
+            not name.strip() or not isinstance(spec,dict) or
+            any(not isinstance(spec.get(field,[]),list) or
+                any(not isinstance(s,str) or not s.strip() for s in spec[field])
+                for field in ('aliases','domains') if field in spec)
+            for name,spec in institutions.items()):
+        raise ValueError('Expected institution names with domain and alias lists')
     return data
 
 

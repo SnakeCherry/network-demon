@@ -2,7 +2,7 @@
 from collections import defaultdict
 from datetime import date
 import re
-from . import store, originals, study_search, lookup, friendships
+from . import store, originals, study_search, lookup, friendships, affiliations
 
 FACTS = {'education':{'education'}, 'employer':{'employer','former','affiliation'},
          'role':{'role'}, 'interest':{'likes'}, 'skill':{'specialism','offer'}}
@@ -53,7 +53,31 @@ def execute(db,plan):
         if not prior or prior['day']<day:
             found[key][condition] = dict(day=day,text=text,ref=ref,original=bool(label),attribution=label)
 
+    # A title at an employer needs a single position witness. Independent
+    # person-level intersections would attach a former title to every company.
+    bound = set()
+    employers = [f for f in plan.filters if f[0]=='employer']
+    titles = [f for f in plan.filters if f[0]=='role']
+    if plan.join=='all' and employers and titles:
+        bound.update(employers+titles)
+        for key,p in people.items():
+            for fact in lookup.evidence(p):
+                pos = fact.get('position')
+                if not pos or fact['kind'] not in FACTS['employer'] or not pos['title']:
+                    continue
+                if not all(excerpt(pos['name'],t) or excerpt(fact['value'],t) for _,t in employers):
+                    continue
+                if not all(excerpt(affiliations.role_key(pos['title']),affiliations.role_key(t)) for _,t in titles):
+                    continue
+                eid = citations.get(('claims',fact['claim']))
+                if eid:
+                    ref = lookup.citation(fact)+f' · E{eid}'
+                    for clause in bound:
+                        value = pos['name'] if clause[0]=='employer' else pos['title']
+                        record(key,clause,fact['created'][:10],LABELS[clause[0]]+' · '+value,ref)
     for condition in plan.filters:
+        if condition in bound:
+            continue
         kind,term = condition
         if kind in ('person','friend'):
             ids = ([int(term[1:])] if term.startswith('#') and term[1:].isdigit() and int(term[1:]) in people
@@ -84,7 +108,10 @@ def execute(db,plan):
                     if kind=='education':
                         if study_search.school(value)!=study_search.school(term):
                             continue
-                    elif not excerpt(value,term):
+                    elif kind=='role':
+                        if not excerpt(affiliations.role_key(value),affiliations.role_key(term)):
+                            continue
+                    elif not excerpt(value,term) and not excerpt(fact.get('position',{}).get('name',''),term):
                         continue
                     source = ('claims',fact['claim']) if fact.get('claim') else ('notes',fact['note'])
                     eid = citations.get(source)

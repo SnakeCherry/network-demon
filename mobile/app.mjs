@@ -214,6 +214,11 @@ function detailEditor(person,entry,refresh){
   const value=create('div',entry.value)
   const meta=create('small',[label,source,...(entry.sources||[]),entry.date].filter(Boolean).join(' · '))
   info.append(meta,value)
+  if(entry.position?.inferred){
+    info.append(create('small','Inferred from the '+(entry.position.basis==='directory'?'directory label':'signature')+' and the matching address. Edit the role or email to correct the source.'))
+    row.append(info)
+    return row
+  }
   const buttons=create('div','','factActions')
   const edit=create('button','Edit','bare')
   const remove=create('button','Delete','bare danger')
@@ -551,6 +556,8 @@ $('#search').onsubmit=async e=>{
 }
 function profiles(data,keepChat=false) {
   if(!keepChat)clearChat()
+  // Older offline copies can still contain the discontinued employer default.
+  for(const person of data?.people||[])person.entries=person.entries.filter(e=>!e.ref?.includes('import:durham-default'))
   snapshot=data
   const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
   $('#stamp').textContent=$('#summary').textContent=label

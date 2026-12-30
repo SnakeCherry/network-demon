@@ -42,7 +42,7 @@ class Index:
         self.facts = defaultdict(lambda: defaultdict(set))
         for key, person in store.network_profiles(db).items():
             facts = [(e['kind'], e['value']) for e in lookup.evidence(person)
-                     if e['kind'] in ('email','website','phone','role','employer','former','affiliation','connected_on')]
+                     if not e.get('position',{}).get('inferred') and e['kind'] in ('email','website','phone','role','employer','former','affiliation','connected_on')]
             self.add(key, person['name'], facts)
 
     def add(self, key, name, facts):
@@ -185,8 +185,6 @@ def attach(db, index, row, item, key):
     if row['source']=='sent-mail':
         from . import sent_mail
         sent_mail.record(db,key,item['mail'].values())
-    from . import workplace
-    workplace.durham_default(db,key)
     propose_notes(db,key,source,item.get('notes',[]))
     index.add(key, store.contact(db,key)['name'],accepted)
     db.execute("UPDATE contact_imports SET state='attached',contact=? WHERE id=?", (key,row['id']))
@@ -265,7 +263,7 @@ def run(db, files, apply=False, details=False, rules=None):
             counts['reconciled'] = len(linked)
         result = graph.build(db)
         companies = Counter()
-        pairs = {(e['source'],e['target']) for e in result['edges'] if e['target'].startswith('company:')}
+        pairs = {(e['source'],e['target']) for e in result['edges'] if e['kind'] in ('employer','former','affiliation')}
         companies.update(org for _,org in pairs)
         report = dict(applied=apply, counts=dict(+counts), details=issues,
                       people=len(index.keys), companies=len(companies),
