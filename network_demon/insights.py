@@ -154,19 +154,20 @@ def detail(db,key,item):
     if not isinstance(value,str) or not value.strip() or len(value)>240:
         raise ValueError('Enter a detail up to 240 characters.')
     value=value.strip()
+    current=bool(re.match(r'(?:studies|is (?:currently )?studying) at ',value,re.I))
     kind='role' if re.match(r'(runs|leads|heads)\s+.',value,re.I) else 'detail'
     for pattern,label in [(r'(?:likes|loves|enjoys|is interested in)','likes'),
-                          (r'(?:studies|studied) at','education'),(r'works at','employer'),
+                          (r'(?:studies|studied|is (?:currently )?studying) at','education'),(r'works at','employer'),
                           (r'we met at','met'),(r'we discussed','discussion'),
                           (r'is an?','role')]:
         match=re.fullmatch(pattern+r'\s+(.+)',value,re.I)
         if match:
             kind,value=label,match[1].strip().removesuffix('.')
             break
-    return remember(db,key,dict(person=item.get('person'),kind=kind,value=value),quick=True)
+    return remember(db,key,dict(person=item.get('person'),kind=kind,value=value),quick=True,current=current)
 
 
-def remember(db,key,item,*,quick=False):
+def remember(db,key,item,*,quick=False,current=False):
     """One approved observation from the profile. Never creates an outreach task."""
     from . import identity,enrichment
     kind=item.get('kind')
@@ -190,7 +191,7 @@ def remember(db,key,item,*,quick=False):
             value=matches[0]['name']
         change=db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
           VALUES(?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
-          (key,kind,value,value,'profile detail '+day.isoformat(),enrichment.revision(db,key),day.isoformat()))
+          (key,kind,value,value,('current-study:' if current else 'profile detail ')+day.isoformat(),enrichment.revision(db,key),day.isoformat()))
         if change.rowcount:
             if kind in ("education","met"):
                 from . import workplace

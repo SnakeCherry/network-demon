@@ -168,12 +168,14 @@ function renderNetwork(frame,result){
     for(const group of result.groups){
       if(category!==group.category){
         category=group.category
-        frame.append(create('h3',category))
+        if(category)frame.append(create('h3',category))
       }
       const section=create('details','','networkHit')
       section.append(create('summary',group.title+' · '+group.members.length+' people'))
+      if(group.category==='')section.open=group===result.groups[0]&&group.title.startsWith('Student evidence')
       for(const member of group.members){
         open(section,member)
+        if(member.text)section.append(create('small',member.text))
         source(section,member)
       }
       frame.append(section)
@@ -271,17 +273,18 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
   q=q.replace(/^do i know (?:someone|anybody) (at|who) /i,'Do I know anyone $1 ')
     .replace(/^(?:do i know anyone|who do i know) who (?:can|could) help (?:me )?with /i,'Who can help with ')
   if(!q)return
-  if(!snapshot) return notify('Import a profile file in Files first.')
+  if(!snapshot)return notify('Import a profile file in Files first.')
   let result
-  if(bridge&&(!(bridge.desktop()&&/^(?:who (?:did i|have i) |how do i know |what (?:did|have) (?:we|i) (?:discuss|talk|email))/i.test(q))&&memory(snapshot.people,q,session.focus)||(/^(which|who) (of |among )?(them|those|these) /i.test(q)&&session.ids.length))){
-    result=session.answer(snapshot.people,q)
-    bridge.reset()
-  }else if(bridge){
+  if(bridge&&snapshot){
     $('#search button').disabled=true
     try {
       if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
       const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
       result=await bridge.ask(named)
+      if(result&&!result.network&&!result.rows.length&&/^(No matching|Which person)/.test(result.message||'')){
+        const local=memory(snapshot.people,q,session.focus)
+        if(local?.rows.length)result=local
+      }
       // Retry only an empty keyword search for an explicit profile request.
       // Keep ambiguity, restrictions and missing-field responses intact.
       if(result && !result.rows.length && result.message==='No matching evidence in accepted notes.' &&
@@ -441,7 +444,7 @@ $('#search').onsubmit=e=>{
       text.match(new RegExp('^I and (.+?) '+action+'\\b','i')) ||
       text.match(new RegExp('^I '+action+' .+? with (.+?)[.!]?$','i'))
     const together=new RegExp('^we '+action+'\\b','i').test(text)
-    const match=shared||together&&[text,'we']||text.match(/^(.+?)(?::\s*|\s+(?=(?:runs|leads|heads|likes|loves|enjoys|works at|studies at|is a|is an|is interested in)\s))(.+)$/i)
+    const match=shared||together&&[text,'we']||text.match(/^(.+?)(?::\s*|\s+(?=(?:runs|leads|heads|likes|loves|enjoys|works at|studies at|is (?:currently )?studying at|is a|is an|is interested in)\s))(.+)$/i)
     if(match){
       const who=match[1].toLowerCase()
       const hits=snapshot.people.filter(p=>/^(he|she|they|we)$/.test(who)?p.id===session.focus:

@@ -747,9 +747,11 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     q=q.replace(/#(\d+)\b/g,'$1')
     try{
       const result=await post({action:'ask',session,question:q})
-      if(result.trace.route==='network search')return {...result,network:true,message:result.answer}
+      const method=result.trace.planner==='unavailable'?'Local model unavailable · using saved evidence':
+        result.trace.rewritten?'Local model · matched to saved evidence':result.trace.models.includes('MiniLM')?'Possible matches based on related wording.':''
+      if(result.trace.route==='network search')return {...result,network:true,method,message:result.answer}
       return {rows:result.rows||[],subject:result.subject,
-        method:result.trace.models.length?'Possible matches based on related wording.':'',message:result.rows?.length?'':result.answer}
+        method,message:result.rows?.length?'':result.answer}
     }catch(e){
       if(e instanceof TypeError){online=false;state('Offline · using saved profiles',true);return null}
       return {rows:[],message:e.message}
