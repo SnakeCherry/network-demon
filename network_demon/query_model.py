@@ -34,7 +34,7 @@ class Planner:
                 worker,self.worker=self.worker,None
                 worker.__exit__(None,None,None)
 
-    def plan(self,text):
+    def predict(self,prompt,data,schema,limit):
         with self.lock:
             if self.timer:
                 self.timer.cancel()
@@ -43,14 +43,7 @@ class Planner:
                     worker=intake.worker(deep_chat.MODEL)
                     self.address=worker.__enter__()
                     self.worker=worker
-                if query_plan.compound(text):
-                    result=recaps.predict(self.address,query_plan.PROMPT,text,query_plan.SCHEMA,350)
-                    return 'compound',query_plan.validate(text,result)
-                result=recaps.predict(self.address,PROMPT,text,SCHEMA,100)
-                route,term=result['route'],result['term'].strip()
-                if route not in ROUTES or not term or len(term)>180 or term.casefold() not in text.casefold():
-                    return 'direct',''
-                return route,term
+                return recaps.predict(self.address,prompt,data,schema,limit)
             except (OSError,ValueError,KeyError,AttributeError,TypeError,http.client.HTTPException,subprocess.SubprocessError):
                 return None
             finally:
@@ -58,6 +51,21 @@ class Planner:
                     self.timer=threading.Timer(90,self.close)
                     self.timer.daemon=True
                     self.timer.start()
+
+
+    def plan(self,text):
+        if query_plan.compound(text):
+            result=self.predict(query_plan.PROMPT,text,query_plan.SCHEMA,350)
+            if result is None:
+                return None
+            return 'compound',query_plan.validate(text,result)
+        result=self.predict(PROMPT,text,SCHEMA,100)
+        if not isinstance(result,dict) or not isinstance(result.get('term'),str):
+            return None
+        route,term=result.get('route'),result['term'].strip()
+        if route not in ROUTES or not term or len(term)>180 or term.casefold() not in text.casefold():
+            return 'direct',''
+        return route,term
 
 
 def rewrite(text,plan):
