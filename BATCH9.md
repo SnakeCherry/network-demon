@@ -47,7 +47,7 @@ Use the Mac for longer paths, transcription, OCR and model-based interpretation.
 
 Save a note, stop a recording or select a file in Capture. Each item is
 independent. Wait for confirmation and check Files. Recordings stop at three
-minutes. Maximum 15 MB per file. Use JPEG, PNG or supported audio such as WebM,
+minutes. Audio is limited to 15 MB per file. Photos have no configured size limit. Use JPEG, PNG, HEIC or supported audio such as WebM,
 Ogg, M4A or WAV. Export all or individual items, then transfer the JSON privately.
 
     uv run --locked python -m network_demon mobile-import ~/Downloads/nd-123.json
