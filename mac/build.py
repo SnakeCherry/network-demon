@@ -17,6 +17,9 @@ resources.mkdir(parents=True,exist_ok=True)
 for package in ('network_demon','mobile'):
     shutil.copytree(ROOT/package,resources/package,dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+models=ROOT/'runs/face-models'
+if models.is_dir():
+    shutil.copytree(models,resources/'face-models',dirs_exist_ok=True)
 python=ROOT/'.venv/bin/python'
 server=shutil.which('llama-server') or next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),'llama-server')
 runtime=dict(path=os.environ['PATH'],server=str(server),rules=str(ROOT/'contact-rules.local.json'),
