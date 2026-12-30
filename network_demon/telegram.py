@@ -7,7 +7,7 @@ import re
 import time
 from contextlib import closing
 
-from . import store
+from . import image_input, store
 
 LIMIT = 20_000_000
 WEEK = 7*86400
@@ -132,7 +132,7 @@ def receive(db, bot, owner, event, now=None):
         if not raw or len(raw) != media.get('file_size', len(raw)):
             raise Unavailable('Incomplete media download')
         valid = (raw.startswith(b'OggS') and b'OpusHead' in raw[:128] if kind == 'voice'
-                 else raw.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n')))
+                 else image_input.supported(raw))
         if len(raw) <= LIMIT and valid:
             digest = hashlib.sha256(raw).hexdigest()
             state = 'queued'
