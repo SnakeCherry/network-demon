@@ -49,7 +49,7 @@ The core product helps you remember **who people are, how you know them, what th
 | Work | Outcome |
 |---|---|
 | [Foundation and Batches 1–4](FEEDBACK.md) | Built the contact ledger and local review workflow, added image evidence and reminders, tested unintended drafts and fixed errors found in independent notes. |
-| [Batches 5–6](README.md#build-a-profile-over-time) | Shifted the focus to evolving profiles, identity resolution, corrections, conversation and evidence-backed graph exploration. |
+| [Batches 5–6](GUIDE.md#build-a-profile-over-time) | Shifted the focus to evolving profiles, identity resolution, corrections, conversation and evidence-backed graph exploration. |
 | [Batch 7](BATCH7.md) | Added time-aware affiliation ranking, introduction paths, related expertise search and staged local processing. |
 | [Batch 8](BATCH8.md) | Added replay-safe Telegram intake, linked media, field-level enrichment and optional public identity lookup. |
 | [Batch 9](BATCH9.md) | Added an installable mobile web app, local outbox, offline profile copy and repeat-safe imports. |
