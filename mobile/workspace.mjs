@@ -1,4 +1,4 @@
-import {newProfile} from './new-profile.mjs'
+import {newProfile} from './newprofile.mjs'
 export const connectedApp=/^\/nd-[\w-]+\/$/.test(location.pathname)
 const $=s=>document.querySelector(s)
 function add(parent,tag,text=''){
@@ -441,6 +441,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
       resumeVoice()
       phoneBox.hidden=!info.desktop
       $('#networkExamples').hidden=!info.desktop||!info.profiles.people.length
+      $('#source option[value="sent-mail"]').hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
       $('#source option[value="linkedin-context"]').hidden=!info.desktop
       $('#source option[value="whatsapp-batch"]').hidden=!info.desktop
@@ -495,12 +496,17 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     const batch=$('#source').value==='whatsapp-batch'
     $('#batchContext').hidden=!batch
     $('#modelOption').hidden=!batch
+    const mail=$('#source').value==='sent-mail'
+    $('#mailHelp').hidden=!mail
+    $('#mailFolder').value=''
+    $('#importFile').accept=mail?'':'.vcf,.csv,.zip,.json'
     $('#importFile').multiple=batch
     $('#importFile').value=''
     $('#preview').textContent=batch?'Stage for review':$('#source').value==='outbox'?'Import outbox':'Preview import'
     $('#report').replaceChildren()
   }
-  $('#importFile').onchange=()=>$('#report').replaceChildren()
+  $('#importFile').onchange=()=>{$('#mailFolder').value='';$('#report').replaceChildren()}
+  $('#mailFolder').onchange=()=>{$('#importFile').value='';$('#report').replaceChildren()}
   function recapReport(counts){
     return [counts.archive_failed&&"Original ZIP unavailable. Reimport to retry message search.",counts.memories&&counts.memories+' conversation summaries saved.',
       counts.recap_existing&&counts.recap_existing+' existing recaps preserved.',
@@ -510,7 +516,13 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     ].filter(Boolean).join(' ')
   }
   $('#preview').onclick=async()=>{
-    const file=$('#importFile').files[0],source=$('#source').value,report=$('#report')
+    const source=$('#source').value,report=$('#report')
+    let file=$('#importFile').files[0]
+    if(source==='sent-mail'&&$('#mailFolder').files.length){
+      const boxes=[...$('#mailFolder').files].filter(f=>f.name==='mbox'||/\.mbox$/i.test(f.name))
+      if(boxes.length!==1||/\.partial/i.test(boxes[0].webkitRelativePath))return notify('Choose one finished Sent Items export folder.')
+      file=boxes[0]
+    }
     if(!file)return notify('Choose an export first.')
     report.textContent='Reading file…'
     try{
@@ -578,8 +590,13 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         if(!confirm('Import the previewed contacts into this Mac workspace?'))return
         e.target.disabled=true
         try{
-          await upload(file,source,data.confirmation)
-          report.textContent='Imported. Use Review for unresolved records.'
+          if(source==='sent-mail')report.textContent='Importing and checking email summaries with local Mistral. Keep this window open. Large batches can take several minutes.'
+          const saved=await upload(file,source,data.confirmation)
+          if(source==='sent-mail'){
+            const c=saved.counts
+            report.textContent=(c.create||0)+' new contacts · '+(c.match||0)+' linked · '+(c.updated||0)+' updated · '+c.summarised_messages+(c.summarised_messages===1?' message':' messages')+' summarised. Unresolved identities stay in Review.'+
+              (c.analysis_failed?' '+c.analysis_failed+' could not be analysed. Check local Mistral and import this file again to retry.':'')
+          }else report.textContent='Imported. Use Review for unresolved records.'
           await sync()
         }catch(err){report.textContent=err.message}
       })

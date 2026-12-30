@@ -1,4 +1,4 @@
-import {newProfile} from './new-profile.mjs'
+import {newProfile} from './newprofile.mjs'
 const $=s=>document.querySelector(s)
 let data, page='pending', busy=false
 function add(parent,tag,text='',cls=''){

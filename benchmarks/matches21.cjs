@@ -107,6 +107,21 @@ async function run(){
     await page.click('nav [data-page=files]')
     await page.locator('#deletedList').getByText(/Reception/).waitFor()
     await page.click('nav [data-page=ask]')
+    if(process.env.ND_TEST_MAIL){
+      await page.click('nav [data-page=files]')
+      await page.selectOption('#source','sent-mail')
+      const mail=Buffer.from(['From me@example.org Mon Dec  7 10:00:00 2026','From: me@example.org',
+        'To: Jo Hall <jo.hall@example.org>','Date: Mon, 7 Dec 2026 10:00:00 +0000','Message-ID: <robotics@example.org>',
+        'Subject: Advice','','You are my academic adviser. Could we meet to discuss choosing between a degree and an integrated masters in robotics?',''].join('\n'))
+      await page.setInputFiles('#importFile',{name:'mbox',mimeType:'application/octet-stream',buffer:mail})
+      await page.click('#preview')
+      page.once('dialog',d=>d.accept())
+      await page.getByText('Apply import',{exact:true}).click()
+      await page.locator('#report').filter({hasText:'1 message summarised'}).waitFor({timeout:120000})
+      await page.click('nav [data-page=ask]')
+      await ask('Tell me about Jo Hall')
+      await page.locator('#chat article').last().getByText(/Email summary .*robotics/).waitFor()
+    }
     await ask('Jo Hall runs Example Society')
     await page.locator('#chat article').last().getByText(/runs Example Society/).first().waitFor()
     const field=page.locator('#chat article').last().getByLabel('Add a detail about Jo Hall')

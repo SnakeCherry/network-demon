@@ -105,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.reply(b'',status=404)
         route = self.path[len(self.server.prefix):]
-        if route=='new-profile.mjs':
+        if route=='newprofile.mjs':
             return self.reply((Path(__file__).resolve().parents[1]/'mobile'/route).read_bytes(),'text/javascript')
         if route in ('','review.js'):
             file = Path(__file__).with_name('review.js' if route else 'review.html')

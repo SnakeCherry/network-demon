@@ -57,7 +57,7 @@
 <article><h2>Import to Mac</h2>
 <label>Source<select id="source"><option value="apple">Apple Contacts · vCard</option>
 <option value="samsung">Samsung Contacts · vCard</option><option value="linkedin">LinkedIn · ZIP or CSV</option>
-<option value="linkedin-context" hidden>LinkedIn · invitations and chat topics</option><option value="whatsapp-batch" hidden>WhatsApp · multiple ZIPs for review</option><option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
+<option value="sent-mail" hidden>Sent Mail · MBOX</option><option value="linkedin-context" hidden>LinkedIn · invitations and chat topics</option><option value="whatsapp-batch" hidden>WhatsApp · multiple ZIPs for review</option><option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
 <label hidden id="modelOption">Local analysis<select id="chatModel">
 <option value="recap" selected>Automatic summaries · Mistral 12B</option>
 <option value="off">Quick scan · skip summaries</option>
@@ -65,6 +65,8 @@
 <option value="mistral">Summaries + Mistral profile suggestions</option>
 </select>Summaries appear on linked Mac profiles. Suggested facts still need review. Longer chats may take several minutes.</label>
 <input hidden id="batchContext" maxlength="120" aria-label="Shared context" placeholder="How you know these people (optional)">
+<div id="mailHelp" hidden><p>Select a sent-mail MBOX file below, or choose the folder containing a single Apple Mail export. Only import messages you sent. New emails are summarised locally after you apply the import.</p>
+<label>Apple Mail export folder<input id="mailFolder" type="file" webkitdirectory></label></div>
 <input type="file" id="importFile" aria-label="Choose contact file" accept=".vcf,.csv,.zip,.json">
 <button id="preview">Preview import</button><div id="report"></div></article>
 </div><h1>On this device</h1>
