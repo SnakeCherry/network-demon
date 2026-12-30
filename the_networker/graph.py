@@ -1,7 +1,7 @@
 """Build a local graph on demand, so edits, withdrawals and merges take effect immediately."""
 from collections import defaultdict, deque
 
-from . import lookup, store, temporal
+from . import lookup, store, temporal, affiliations
 
 
 def normal(text):
@@ -18,9 +18,15 @@ def build(db):
         nodes[key] = dict(label=row['name'], kind='person',
                           status='blocked' if row['blocked'] else
                           'held' if row['held'] else '')
+    aliases,_ = affiliations.vocabulary()
+    entries = {key: list(lookup.evidence(p)) for key,p in profiles.items()}
+    def canonical(label):
+        return aliases.get(normal(label),label)
+    schools = {normal(canonical(e['value'])) for row in entries.values() for e in row
+               if e['kind'] in ('education','institution') or
+               (e['kind'] in ('employer','former','affiliation') and affiliations.SCHOOL.search(e['value']))}
     for key in list(nodes):
-        person = profiles[int(key)]
-        for item in lookup.evidence(person):
+        for item in entries[int(key)]:
             kind, label = item['kind'], item['value']
             ref = dict(source=key, kind=kind, note=item['note'], date=item['created'][:10],
                        quote=item['quote'], corrected=item.get('corrected', False))
@@ -30,8 +36,13 @@ def build(db):
                                                 else ('notes',item['note']))
             if item.get('periods'):
                 ref['periods'] = item['periods']
-            if kind in ('employer', 'former', 'affiliation', 'education', 'met', 'likes', 'specialism'):
-                category = 'company' if kind in ('employer', 'former', 'affiliation') else kind
+            if item.get('position'):
+                ref['position'] = item['position']
+            if kind in ('employer', 'former', 'affiliation', 'education','institution','met', 'likes', 'specialism'):
+                category = kind
+                if kind in ('employer','former','affiliation','education','institution'):
+                    label = canonical(label)
+                    category = 'education' if normal(label) in schools else 'company'
                 target = category + ':' + normal(label)
                 nodes.setdefault(target, dict(label=label, kind=category))
             elif kind=='memory':
@@ -67,6 +78,10 @@ def resolve(graph, text):
     else:
         found = [key for key, node in nodes.items()
                  if node['kind'] in ('person', 'company', 'education') and normal(node['label']) == name]
+    if not found:
+        aliases,_ = affiliations.vocabulary()
+        if name in aliases and name != normal(aliases[name]):
+            return resolve(graph,aliases[name])
     if len(found) != 1:
         if found:
             raise ValueError('Ambiguous name. Use a specific ID from ' + ', '.join(found))
@@ -186,7 +201,7 @@ def rank(graph, routes, mode='count'):
         raise ValueError("Choose count or rarity")
     people = defaultdict(set)
     for edge in graph['edges']:
-        if edge['kind'] in ('employer', 'former', 'affiliation', 'education', 'met'):
+        if edge['kind'] in ('employer', 'former', 'affiliation', 'education','institution', 'met'):
             people[edge['target']].add(edge['source'])
     supports = defaultdict(set)
     for route in routes:

@@ -263,7 +263,7 @@ def run(db, files, apply=False, details=False, rules=None):
             counts['reconciled'] = len(linked)
         result = graph.build(db)
         companies = Counter()
-        pairs = {(e['source'],e['target']) for e in result['edges'] if e['target'].startswith('company:')}
+        pairs = {(e['source'],e['target']) for e in result['edges'] if e['kind'] in ('employer','former','affiliation')}
         companies.update(org for _,org in pairs)
         report = dict(applied=apply, counts=dict(+counts), details=issues,
                       people=len(index.keys), companies=len(companies),
