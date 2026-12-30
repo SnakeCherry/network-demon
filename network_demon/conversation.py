@@ -50,7 +50,7 @@ PERSON = [
 
 class AmbiguousPerson(ValueError):
     def __init__(self,people,question,span):
-        super().__init__('Which person? ' + ', '.join(f"{p['name']} (#{p['id']})" for p in people))
+        super().__init__('Which person? ' + ', '.join(p['name'] for p in people))
         self.questions={p['id']:question[:span[0]]+str(p['id'])+question[span[1]:] for p in people}
 
 

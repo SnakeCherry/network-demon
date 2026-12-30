@@ -127,7 +127,7 @@ def _search(db, request):
         if not ids:
             ids = [i for i,name in names.items() if set(term.split())<=set(name.casefold().split())]
         if len(ids)>1:
-            return result('Which person did you mean? '+', '.join(names[i]+' #'+str(i) for i in ids))
+            return result('Which person did you mean? '+', '.join(names[i] for i in ids))
         if not ids:
             return result('No visible contact matched that name at the requested time.')
     else:
