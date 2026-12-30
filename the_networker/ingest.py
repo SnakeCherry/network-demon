@@ -117,6 +117,10 @@ def preview(server,path,filename):
     with path.open('rb') as stream:
         digest=hashlib.file_digest(stream,'sha256').hexdigest()
     results=analyse(server.planner,groups)
+    return review(server,filename,digest,results,list(dict.fromkeys(label for label,_ in groups)))
+
+
+def review(server,filename,digest,results,sources):
     with server.lock:
         db=server.db
         proposals={}
@@ -142,7 +146,7 @@ def preview(server,path,filename):
         drafts[token]=(time.monotonic(),filename,digest,results)
         while len(drafts)>12:
             drafts.popitem(last=False)
-        return dict(token=token,findings=results,sources=list(dict.fromkeys(label for label,_ in groups)))
+        return dict(token=token,findings=results,sources=sources)
 
 
 def save(server,item):
