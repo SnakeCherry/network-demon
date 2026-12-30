@@ -144,6 +144,8 @@ async function run(){
     await note.getByRole('button',{name:'Delete',exact:true}).click()
     await note.waitFor({state:'detached'})
     await profile.locator('.result').filter({hasText:'Example Society'}).waitFor()
+    await profile.getByRole('button',{name:'View timeline'}).click()
+    await page.locator('#chat article').last().locator('.networkHit small').filter({hasText:/E[0-9]+/}).first().waitFor()
     await ask('Tell me about Morgan')
     await page.locator('#chat article').last().getByLabel('Add a detail about Morgan',{exact:true}).waitFor()
     await ask('Morgan and I played tennis together at school')
