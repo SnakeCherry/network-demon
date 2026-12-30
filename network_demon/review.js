@@ -1,6 +1,6 @@
-import {newProfile} from './newprofile.mjs'
+import {newProfile,contactLabels} from './newprofile.mjs'
 const $=s=>document.querySelector(s)
-let data, page='pending', busy=false
+let labels, data, page='pending', busy=false
 function add(parent,tag,text='',cls=''){
   const element=document.createElement(tag)
   element.className=cls
@@ -9,7 +9,7 @@ function add(parent,tag,text='',cls=''){
   return element
 }
 function describe(box,p){
-  add(box,'h2',p.name+' · #'+p.id)
+  add(box,'h2',p.name)
   for(const hash of p.photos||[]){
     const img=add(box,'img')
     img.loading='lazy'
@@ -63,24 +63,24 @@ function identity(box,row){
       if(c.signals.includes('different phone'))add(card,'p','This profile has a different saved number.')
     }else add(card,'b',c.score+'/100 · '+c.signals.join(', '))
     for(const [k,v] of Object.entries(c.fields))add(card,'div',k+' · '+v.join(', '))
-    button(card,'Link to #'+c.id,{id:row.id,action:'link',contact:c.id},
-      'Attach '+row.name+' to '+c.name+' (#'+c.id+')? Review differing values in Facts.',true)
+    button(card,'Link to '+c.name,{id:row.id,action:'link',contact:c.id},
+      'Attach '+row.name+' to '+c.name+'? Review differing values in Facts.',true)
   }
   const alt=add(right,'input')
   alt.setAttribute('list','choices')
-  alt.placeholder='Find another contact by name or #ID'
+  alt.placeholder='Find another contact by name'
   alt.setAttribute('aria-label','Other existing contact')
   const other=add(right,'div')
   alt.oninput=()=>{
     other.replaceChildren()
-    const c=data.contacts.find(p=>p.name+' #'+p.id===alt.value || '#'+p.id===alt.value)
-    if(c)button(other,'Link to #'+c.id,{id:row.id,action:'link',contact:c.id},'Confirm '+row.name+' belongs to '+c.name+' #'+c.id+'?')
+    const c=data.contacts.find(p=>labels.get(p.id)===alt.value || '#'+p.id===alt.value)
+    if(c)button(other,'Link to '+c.name,{id:row.id,action:'link',contact:c.id},'Confirm '+row.name+' belongs to '+c.name+'?')
   }
   const actions=add(left,'nav')
   add(actions,'button','Create separate profile').onclick=()=>newProfile(row,data.version,async key=>{
     await load()
     if(window.parent!==window)window.parent.postMessage('saved',location.origin)
-    $('#status').textContent='Profile #'+key+' saved · '+$('#status').textContent
+    $('#status').textContent='Profile saved · '+$('#status').textContent
   })
   button(actions,'Skip',{id:row.id,action:'skip'},'Skip this record on future imports too?')
 }
@@ -120,14 +120,14 @@ function profile(box,row){
       add(details,'small','Shared evidence alone cannot establish acquaintance.')
     }
     for(const c of p.connections){
-      add(details,'p',c.name+' #'+c.id)
+      add(details,'p',c.name)
       for(const s of c.shared)add(details,'small',s.group+' · '+s.value+
         (s.timing?' · dates '+s.timing:'')+' · '+s.sources.join(', '))
     }
   }
 }
 function checks(box,row){
-  add(box,'h2',row.name+' · #'+row.id)
+  add(box,'h2',row.name)
   const labels={gap:'Missing detail',age:'Check freshness',check:'Check history',conflict:'Conflicting evidence'}
   for(const s of row.suggestions){
     const card=add(box,'article','',s.reason)
@@ -176,7 +176,7 @@ function chatOverview(main,rows){
         if(input.checked)request.pairs.push([row.id,person.id])
         apply.disabled=!request.pairs.length
       }
-      add(label,'span',row.name+' → '+person.name+' (#'+person.id+')')
+      add(label,'span',row.name+' → '+person.name)
     }
     button(box,'Link selected names',request,()=> 'Link these '+request.pairs.length+' chats to the selected profiles?',true)
     const apply=box.lastElementChild
@@ -201,7 +201,7 @@ function render(){
   main.replaceChildren()
   const q=$('#filter').value.trim().toLowerCase()
   for(const tab of document.querySelectorAll('body>nav button'))tab.setAttribute('aria-pressed',tab.id===page)
-  let rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' #'+c.id+' '+(r.source||'')).toLowerCase().includes(q)))
+  let rows=data[page].filter(r=>[r,...(r.candidates||[])].some(c=>(c.name+' '+(r.source||'')).toLowerCase().includes(q)))
   if(page==='pending'){
     chatOverview(main,rows)
     rows=rows.filter(r=>!r.unmatched_phone)
@@ -217,7 +217,7 @@ function render(){
       else if(page==='insights')checks(box,r)
       else if(page==='contacts'){describe(box,r);profile(box,r)}
       else {
-        add(box,'small',r.sources.length+' source(s) · Contact #'+r.contact)
+        add(box,'small',r.sources.length+' source(s)')
         for(const ref of r.sources)add(box,'small',ref.source+' · '+ref.quote)
         add(box,'h2',r.name)
         add(box,'p',chatLabel(r.kind,r.value))
@@ -239,8 +239,9 @@ async function load(){
   data=await (await fetch('data')).json()
   $('#trial').hidden=!data.trial
   $('#insights').textContent='Profile checks ('+data.insights.length+')'
+  labels=contactLabels(data.contacts)
   $('#choices').replaceChildren()
-  for(const p of data.contacts)add($('#choices'),'option',p.name+' #'+p.id)
+  for(const p of data.contacts)add($('#choices'),'option',labels.get(p.id))
   render()
 }
 for(const tab of document.querySelectorAll('body>nav button'))tab.onclick=()=>{

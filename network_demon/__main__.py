@@ -69,7 +69,7 @@ def main():
     identity.add_argument("--person", help="Exact name of one existing contact")
     note.add_argument("--staged", action="store_true", help="Use short-lived local workers")
     note.add_argument("--image", action="append", default=[], type=Path)
-    note.add_argument("--projector", type=Path, help="Qwen vision projector for attached PNG/JPEG")
+    note.add_argument("--projector", type=Path, help="Qwen vision projector for attached PNG/JPEG/HEIC")
     note.add_argument("--offline", action="store_true", help="Capture without inference")
     for cmd in ("interpret", "reject", "profile", "brief", "done"):
         commands.add_parser(cmd).add_argument("id", type=int)

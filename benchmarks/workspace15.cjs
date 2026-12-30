@@ -3,7 +3,7 @@ const {spawn}=require('node:child_process')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const dir=fs.mkdtempSync('runs/workspace15-')
-const server=spawn('python3',['-m','network_demon.workspace','--port','0','--db',dir+'/test.db'],{stdio:['ignore','pipe','inherit']})
+const server=spawn('uv',['run','--locked','python','-m','network_demon.workspace','--port','0','--db',dir+'/test.db'],{stdio:['ignore','pipe','inherit']})
 async function run(){
   const url=await new Promise((resolve,reject)=>{
     server.stdout.once('data',buf=>resolve(buf.toString().trim()))

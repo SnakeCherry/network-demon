@@ -8,7 +8,7 @@ approval happen on the Mac. Nothing sends outreach. No background sync runs.
 
 From the repository root, serve only the static mobile directory.
 
-    python3 -m http.server 8765 --bind 127.0.0.1 --directory mobile
+    uv run --locked python -m http.server 8765 --bind 127.0.0.1 --directory mobile
 
 For a Mac preview open http://127.0.0.1:8765/ in a browser. For a phone, use a
 dedicated trusted HTTPS origin. One option if both devices are on your private
@@ -27,7 +27,7 @@ cache the shell. Keep profile and transfer files outside the served directory.
 
 ## Move approved facts to the phone
 
-    python3 -m network_demon mobile-export ~/Downloads/nd-profiles-1.json
+    uv run --locked python -m network_demon mobile-export ~/Downloads/nd-profiles-1.json
 
 Choose a new filename for each export. Transfer privately, then select Files
 and load the JSON. Replacing profiles clears conversation context and retains
@@ -50,11 +50,11 @@ independent. Wait for confirmation and check Files. Recordings stop at three
 minutes. Maximum 15 MB per file. Use JPEG, PNG or supported audio such as WebM,
 Ogg, M4A or WAV. Export all or individual items, then transfer the JSON privately.
 
-    python3 -m network_demon mobile-import ~/Downloads/nd-123.json
-    python3 -m network_demon inbox
-    python3 -m network_demon process-inbox
-    python3 -m network_demon queue
-    python3 -m network_demon images
+    uv run --locked python -m network_demon mobile-import ~/Downloads/nd-123.json
+    uv run --locked python -m network_demon inbox
+    uv run --locked python -m network_demon process-inbox
+    uv run --locked python -m network_demon queue
+    uv run --locked python -m network_demon images
 
 Replace the example filename with the download. Only import files you trust.
 Processing follows [Batch 8](BATCH8.md) and drains the shared inbox, including
@@ -76,7 +76,7 @@ answers clear the subject.
 Run from the repository root. The browser check uses isolated Brave on macOS
 or a Chromium executable selected with BROWSER_PATH. The driver is test-only.
 
-    python3 -m unittest
+    uv run --locked python -m unittest
     node benchmarks/mobile9.mjs
     npm install --prefix runs/mobile-test --ignore-scripts playwright-core
     node benchmarks/phone9.cjs

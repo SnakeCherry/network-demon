@@ -1,13 +1,14 @@
 """Local YuNet detection and SFace matching. A proposed identity is never an edge."""
 import base64
 import hashlib
+from importlib.util import find_spec
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 import secrets
 import threading
 import time
-from . import store,identity
+from . import image_input,store,identity
 
 WEIGHTS={
  'face_detection_yunet_2023mar':'8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4',
@@ -15,6 +16,10 @@ WEIGHTS={
 ROOT=Path(__file__).resolve().parents[1]
 MODELS=ROOT/'face-models' if (ROOT/'face-models').is_dir() else ROOT/'runs'/'face-models'
 LOCK=threading.Lock()
+
+
+def available():
+    return find_spec('cv2') is not None and all((MODELS/(stem+'.onnx')).is_file() for stem in WEIGHTS)
 
 
 @lru_cache(maxsize=1)
@@ -32,8 +37,9 @@ def load():
 def extract(raw,reference=False):
     import cv2
     import numpy as np
+    raw=image_input.readable(raw)
     if not raw.startswith((b'\xff\xd8\xff',b'\x89PNG\r\n\x1a\n')):
-        raise ValueError('Choose a JPEG or PNG photo.')
+        raise ValueError('Choose a JPEG, PNG or HEIC photo.')
     img=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
     if img is None:
         raise ValueError('Could not read the image.')
@@ -113,7 +119,7 @@ def inspect(server,raw):
                     gallery.append((key,result[0][0]))
             suggestions=[suggest(vec,gallery) for vec,_ in faces]
         except cv2.error:
-            raise ValueError('Could not analyse this image. Try a smaller JPEG or PNG.')
+            raise ValueError('Could not analyse this image. Try a smaller JPEG, PNG or HEIC.')
     token=secrets.token_hex(16)
     with server.lock:
         drafts=server.photo_drafts

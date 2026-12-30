@@ -56,3 +56,19 @@ export function newProfile(row,version,onSaved){
   name.focus()
   name.select()
 }
+
+export function contactLabels(people){
+  const counts=new Map(), labels=new Map(), used=new Set()
+  for(const p of people)counts.set(p.name,(counts.get(p.name)||0)+1)
+  for(const p of people){
+    const clue=counts.get(p.name)>1 && (p.clues?.[0]||p.entries?.find(e=>['employer','education','email','phone'].includes(e.kind))?.value)
+    const base=clue?p.name+' · '+clue:p.name
+    let label=base, i=1
+    if((!clue&&counts.get(p.name)>1)||used.has(label)||(label!==p.name&&counts.has(label))){
+      do {label=base+' · Profile '+i++} while(used.has(label)||counts.has(label))
+    }
+    labels.set(p.id,label)
+    used.add(label)
+  }
+  return labels
+}

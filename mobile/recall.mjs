@@ -121,7 +121,7 @@ export function answer(people, question, previous=null, original=question) {
     const exact = people.filter(p=>same(p.name,name) || '#'+p.id===name)
     return exact.length ? exact : people.filter(p=>normalize(p.name).split(' ')[0]===name)
   }
-  const clarify = list => empty(list.length ? 'Which person? Try '+list.map(p=>p.name+' #'+p.id).join(', ') : 'Which person? Use a name or #ID.')
+  const clarify = list => empty(list.length ? 'Which person? Try '+list.map(p=>p.name).join(', ') : 'Which person? Use a full name.')
   const q = normalize(question).replace(/^and /,'')
   if (!q) return empty('Ask a question or search for a name.')
   const pair = q.match(/^how (?:do|did) (.+?) and (.+) know each other$|^how are (.+?) and (.+) (?:linked|connected)$/)

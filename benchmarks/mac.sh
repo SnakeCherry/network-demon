@@ -14,10 +14,10 @@ for path in "$server" "$gemma" "$qwen" "$large" "${large/00001-of/00002-of}"; do
         exit 1
     fi
 done
-python3 -m unittest
+uv run --locked python -m unittest
 case "${1:-all}" in
-    all) python3 -m benchmarks.metal "$server" "$gemma" "$qwen" --suite legacy ;;
+    all) uv run --locked python -m benchmarks.metal "$server" "$gemma" "$qwen" --suite legacy ;;
     --structured-only) ;;
     *) echo "Usage: bash benchmarks/mac.sh [--structured-only]" >&2; exit 2 ;;
 esac
-python3 -m benchmarks.metal "$server" "$gemma" "$qwen" "$large" --suite structured
+uv run --locked python -m benchmarks.metal "$server" "$gemma" "$qwen" "$large" --suite structured

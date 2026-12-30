@@ -1,4 +1,4 @@
-"""Frozen fictional profile benchmark. Run python3 -m benchmarks.quality20 [--baseline].
+"""Frozen fictional profile benchmark. Run uv run --locked python -m benchmarks.quality20 [--baseline].
 
 Only the other person's claims are scored. Each turn is (days since start,
 speaker, text). Each expected fact is (kind, value, allowed evidence lines).

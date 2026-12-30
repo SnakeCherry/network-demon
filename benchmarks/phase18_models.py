@@ -1,6 +1,6 @@
 """Compare local profile extractors on fictional, independent chat messages.
 
-Run python3 -m benchmarks.phase18_models [gemma qwen mistral].
+Run uv run --locked python -m benchmarks.phase18_models [gemma qwen mistral].
 No archive access, downloads or external inference. Models run sequentially.
 Metrics score exact (line, kind, phrase) after case and whitespace folding.
 """

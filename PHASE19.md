@@ -33,9 +33,9 @@ The rules scan the full supported timestamped text of each export. The optional 
 Run from mvp. The episode benchmark requires installed Gemma weights and llama-server.
 
 ```sh
-python3 -m benchmarks.phase19
-python3 -m benchmarks.episodes19
-python3 -m unittest
+uv run --locked python -m benchmarks.phase19
+uv run --locked python -m benchmarks.episodes19
+uv run --locked python -m unittest
 node benchmarks/memory19.mjs
 node benchmarks/memory17.mjs
 node benchmarks/phone9.cjs

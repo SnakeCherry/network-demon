@@ -26,9 +26,9 @@ Gemma had the fewest extra model claims and took 6.59 seconds of inference acros
 Run from mvp with installed local weights and llama-server.
 
 ```sh
-python3 -m benchmarks.phase18_models --suite both gemma qwen mistral
-python3 -m benchmarks.activities18
-python3 -m unittest
+uv run --locked python -m benchmarks.phase18_models --suite both gemma qwen mistral
+uv run --locked python -m benchmarks.activities18
+uv run --locked python -m unittest
 node benchmarks/review11.cjs
 node benchmarks/memory17.mjs
 node benchmarks/phone9.cjs

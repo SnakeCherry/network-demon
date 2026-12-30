@@ -7,7 +7,7 @@ import re
 import time
 from datetime import datetime, timezone
 
-from . import lookup, store
+from . import image_input, lookup, store
 
 
 def snapshot(db, *, topics=()):
@@ -85,7 +85,7 @@ def decode(item):
         return key, sent, kind, data, None
     if kind in ('voice','image'):
         raw = base64.b64decode(data, validate=True)
-        valid = (raw.startswith((b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff')) if kind == 'image'
+        valid = (image_input.supported(raw) if kind == 'image'
                  else raw.startswith((b'OggS', b'\x1aE\xdf\xa3', b'RIFF', b'ID3', b'\xff\xfb'))
                  or raw[4:8] == b'ftyp')
         if valid and len(raw) <= 15_000_000:

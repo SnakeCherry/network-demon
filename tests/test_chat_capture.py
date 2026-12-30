@@ -121,7 +121,7 @@ class ChatCapture(TestCase):
         self.host.sessions=OrderedDict()
         query=workspace.action(self.host,dict(action='ask',session='a',question='What does Asher like?'))
         self.assertEqual({r['question'] for r in query['choices']},{'What does 1 like','What does 4 like'})
-        self.host.planner.predict.side_effect=[dict(tool='update',term=''),dict(action='other'),
+        self.host.planner.predict.side_effect=[dict(tool='update',term=''),dict(action='other'),dict(personal=False),
             dict(intent='add',changes=[change('likes',['Asher'],'chess')])]*2
         item=dict(session='a',text='Asher likes chess')
         choices=chat_route.route(self.host,item)
@@ -129,3 +129,23 @@ class ChatCapture(TestCase):
         item['choices']={'asher':dict(id=4,name='Asher West')}
         draft=chat_route.route(self.host,item)
         self.assertEqual(draft['changes'][0]['people'],['Asher West'])
+
+    def test_account_activity_and_fandom_are_not_relationships(self):
+        from network_demon import chat_route
+        text='May has a video account @may42 and posts sci-fi edits. She loves sci-fi.'
+        self.host.planner.predict.side_effect=[dict(tool='update',term=''),dict(action='other'),
+            dict(personal=True,person='May',facts=[dict(kind='detail',value='video account @may42'),
+                dict(kind='detail',value='posts sci-fi edits'),dict(kind='likes',value='sci-fi')])]
+        draft=chat_route.route(self.host,dict(session='s',text=text))
+        self.assertEqual([row['people'] for row in draft['changes']],[['May West']]*3)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM claims').fetchone()[0],0)
+        self.save(draft,0,1,2)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM claims WHERE contact=3 AND kind IN ('detail','likes')").fetchone()[0],3)
+        for table in ('friendships','shared_events'):
+            self.assertEqual(self.db.execute('SELECT count(*) FROM '+table).fetchone()[0],0)
+
+    def test_account_handle_must_be_present(self):
+        self.host.planner.predict.return_value=dict(personal=True,person='May',
+            facts=[dict(kind='detail',value='Instagram @wrong')])
+        with self.assertRaises(ValueError):
+            chat_capture.profile_facts(self.host.planner,'May has an Instagram account @may42')

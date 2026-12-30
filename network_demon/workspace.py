@@ -274,6 +274,7 @@ class Handler(import_review.Handler):
                 return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
+                         faces=self.server.desktop and photo_faces.available(),
                          trial=self.server.trial,desktop=self.server.desktop)).encode())
             return super().do_GET()
 

@@ -66,7 +66,8 @@ def route(server,item):
     if tool=='update':
         if server.desktop:
             try:
-                return chat_capture.interpret(server,item)
+                personal=chat_capture.profile_facts(server.planner,text)
+                return chat_capture.interpret(server,item,personal=personal)
             except chat_capture.Ambiguous as error:
                 with server.lock:
                     return dict(ambiguous=error.term,choices=[candidate(server.db,key) for key in error.ids])
