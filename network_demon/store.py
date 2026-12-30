@@ -19,6 +19,22 @@ def connect(path, *, uri=False, check_same_thread=True):
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, blocked INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS shared_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, value TEXT NOT NULL, quote TEXT NOT NULL,
+            speaker INTEGER NOT NULL, version INTEGER DEFAULT 1, created TEXT DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS photo_events(
+            event INTEGER PRIMARY KEY REFERENCES shared_events ON DELETE CASCADE,digest TEXT UNIQUE NOT NULL);
+        CREATE TABLE IF NOT EXISTS face_samples(
+            event INTEGER REFERENCES photo_events ON DELETE CASCADE,contact INTEGER REFERENCES contacts,
+            vector BLOB NOT NULL,PRIMARY KEY(event,contact));
+        CREATE TABLE IF NOT EXISTS event_members(
+            event INTEGER REFERENCES shared_events ON DELETE CASCADE,
+            contact INTEGER REFERENCES contacts, PRIMARY KEY(event,contact));
+        CREATE INDEX IF NOT EXISTS member_events ON event_members(contact);
+        CREATE VIEW IF NOT EXISTS event_details AS
+            SELECT -e.id AS id,m.contact,'memory' AS kind,e.value,e.quote,e.created,
+                   'shared event '||e.id||' v'||e.version AS source
+            FROM shared_events e JOIN event_members m ON e.id=m.event;
         CREATE TABLE IF NOT EXISTS friendships(
             a INTEGER NOT NULL REFERENCES contacts,b INTEGER NOT NULL REFERENCES contacts,
             weight INTEGER NOT NULL CHECK(weight IN (1,2,3)),updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -358,7 +374,11 @@ def network_profiles(db, *, include_edges=False):
         people = {}
         for row in db.execute("""SELECT a.id AS person,a.name,a.blocked,c.* FROM active_contacts a
                                  LEFT JOIN claims c ON c.contact=a.id AND c.state='accepted'
-                                 ORDER BY a.id,c.id"""):
+                                 UNION ALL
+                                 SELECT a.id,a.name,a.blocked,e.id,e.contact,e.kind,e.value,e.quote,e.source,
+                                        '', 'accepted',e.created,NULL
+                                 FROM event_details e JOIN active_contacts a ON a.id=e.contact
+                                 ORDER BY 1,4"""):
             person = people.setdefault(row['person'], dict(id=row['person'], name=row['name'],
                                        blocked=row['blocked'], history=[], claims=[]))
             if row['id'] is not None:
@@ -408,6 +428,7 @@ def profile(db, key):
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
     claims = [dict(r) for r in db.execute(
         "SELECT * FROM claims WHERE state='accepted' AND contact=? ORDER BY id", (key,))]
+    claims.extend(dict(r) for r in db.execute("SELECT * FROM event_details WHERE contact=?",(key,)))
     return dict(person, history=history, images=evidence, claims=claims,
                 relationship=relationships.timeline(history))
 
