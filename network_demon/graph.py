@@ -11,7 +11,7 @@ def normal(text):
 def build(db):
     nodes, edges, unresolved = {}, [], []
     names = defaultdict(list)
-    profiles = store.network_profiles(db)
+    profiles,citations,links = store.network_profiles(db,include_edges=True)
     for row in profiles.values():
         key = str(row['id'])
         names[normal(row['name'])].append(key)
@@ -26,6 +26,8 @@ def build(db):
                        quote=item['quote'], corrected=item.get('corrected', False))
             if item.get('claim'):
                 ref.update(claim=item['claim'], citation=item['citation'])
+            ref['evidence_id'] = citations.get(('claims',item['claim']) if item.get('claim')
+                                                else ('notes',item['note']))
             if item.get('periods'):
                 ref['periods'] = item['periods']
             if kind in ('employer', 'former', 'affiliation', 'education', 'met', 'likes', 'specialism'):
@@ -44,9 +46,11 @@ def build(db):
                 continue
             edges.append(dict(ref, target=target))
     from .friendships import LEVELS
-    for a,b,w,stamp in db.execute('SELECT * FROM active_friendships'):
+    for a,b,w,stamp,eid in links:
+        if a not in profiles or b not in profiles:
+            continue
         edges.append(dict(source=str(a),target=str(b),kind='connection',weight=w,
-                          quote=LEVELS[w-1],date=stamp[:10],note=0,corrected=False))
+                          evidence_id=eid,quote=LEVELS[w-1],date=stamp[:10],note=0,corrected=False))
     return dict(nodes=nodes, edges=edges, unresolved=unresolved)
 
 

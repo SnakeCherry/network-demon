@@ -12,3 +12,10 @@ Treat the database and backups as sensitive. Edits and deletions retire versions
 - [Zep](https://arxiv.org/abs/2501.13956) separates event validity from system history. A baseline starts at migration. Never infer a historical database snapshot from message dates. Use version IDs to distinguish writes within the same millisecond.
 - [Temporal QA research](https://aclanthology.org/2021.acl-long.520/) motivates evaluating simple date filters, ordering, overlapping intervals and multi-hop reasoning separately. Before expanding model access, measure citation correctness and abstention on ambiguous and contradicted evidence. Use a validated read-only plan and enforce visibility before retrieval.
 - Benchmark local query latency and write contention before moving to a server database. Keep source IDs stable and rebuild any future search or vector index from permitted evidence.
+
+## Desktop questions
+
+- “Show timeline for Jo Hall” shows accepted claims, reviewed details, direct links, WhatsApp summaries and linked sent email subjects. Expand more results for older entries. E numbers identify local evidence_versions rows.
+- “What did I know about Jo Hall as of 2026-12-31?” replays recorded versions through the UTC day. Currently hidden contacts remain hidden. This can show superseded facts. The timeline is an observation history, not a current-state assertion.
+- “Who did I email in 2026-12?” uses message dates. “Who were friends with each other as of 2026-12-31?” uses recorded direct friendships.
+- The internal temporal_edges view includes retired claims and friendships. Use temporal_graph.search for visibility-filtered answers. Reviewed periods preserve the stated year or month precision. Original message search remains separate.

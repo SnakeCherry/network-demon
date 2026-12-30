@@ -71,5 +71,10 @@ def migrate(db):
                 install(db,table)
             audit(db)
             db.execute('INSERT INTO evidence_schema VALUES(1)')
-        elif version != 1:
+            version = 1
+        if version == 1:
+            from . import temporal_graph
+            db.execute(temporal_graph.SCHEMA)
+            db.execute("INSERT INTO evidence_schema VALUES(2)")
+        elif version != 2:
             raise ValueError('Unsupported evidence schema')

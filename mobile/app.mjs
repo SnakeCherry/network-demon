@@ -385,7 +385,9 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
         remove.onclick=()=>bridge.deleteContact(person,frame,remove)
         frame.append(form)
         if(person.entries.length)frame.append(panel)
-        frame.append(edit,remove)
+        const timeline=create('button','View timeline','bare')
+        timeline.onclick=()=>ask('Show timeline for #'+person.id)
+        frame.append(edit,timeline,remove)
         bridge.recap(recap,person,(item,day)=>detailEditor(person,{
           kind:'recap',label:'WhatsApp summary',ref:String(item.id),date:day,
           source:'Chat '+item.archive+' · Line '+item.line,value:item.summary

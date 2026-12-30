@@ -11,6 +11,15 @@ def intent(question):
         return 'follow',''
     if re.fullmatch(r'(?:(?:what|which) (?:common )?(?:interests|hobbies|topics) do (?:multiple contacts|my contacts|people in my network|my friends|people) (?:share|have in common)|(?:show|list)(?: me)? (?:shared|common) (?:interests|topics|hobbies)(?: across my contacts)?|what (?:interests|topics) are shared (?:by|across) (?:my |multiple )?contacts)',q):
         return 'shared',''
+    timeline=re.fullmatch(r"(?:(?:show (?:me )?)?(?:the )?timeline (?:for|of)|what did i know about) #?(.+?)(?: as of (\d{4}-\d{2}-\d{2}))?",q)
+    if timeline:
+        return 'timeline',*timeline.groups()
+    links=re.fullmatch(r"who were friends with each other as of (\d{4}-\d{2}-\d{2})",q)
+    if links:
+        return 'links','',links[1]
+    sent=re.fullmatch(r"who did i email in (\d{4}(?:-(?:0[1-9]|1[0-2]))?)",q)
+    if sent:
+        return 'emailed',sent[1],None
     follow=re.fullmatch(r'(?:who should i follow[ -]?up with|(?:show|list)(?: me)? follow[ -]?ups) (?:about|for|on) (.+)',q)
     if follow:
         return 'follow',follow[1]
@@ -101,6 +110,9 @@ def original_hits(db,people,mode,topic,found):
 
 
 def search(db, request):
+    if request[0] in ('timeline','emailed','links'):
+        from . import temporal_graph
+        return temporal_graph.search(db,request)
     mode,topic=request
     people=store.network_profiles(db)
     found=defaultdict(list)

@@ -351,7 +351,7 @@ def _encounter(row, person, corrections):
     return item
 
 
-def network_profiles(db):
+def network_profiles(db, *, include_edges=False):
     """Read a consistent projection without fetching images or running per-person SQL."""
     db.execute("SAVEPOINT network_snapshot")
     try:
@@ -376,12 +376,24 @@ def network_profiles(db):
             event = _encounter(row, person, changes.get(row["id"], []))
             event.pop("contact")
             person["history"].append(event)
+        if include_edges:
+            citations, links = {}, []
+            for origin,key,eid,target,weight,stamp in db.execute("""
+                    SELECT origin,json_extract(locator,'$[0]'),id,NULL,NULL,NULL
+                    FROM current_evidence WHERE origin IN ('claims','notes')
+                    UNION ALL
+                    SELECT 'friendships',person,evidence_id,target,weight,observed_at
+                    FROM temporal_edges WHERE retired_at IS NULL AND weight IS NOT NULL"""):
+                if origin == 'friendships':
+                    links.append((key,target,weight,stamp,eid))
+                else:
+                    citations[origin,key] = eid
     finally:
         db.execute("RELEASE network_snapshot")
     for key, person in people.items():
         person["held"] = None in holds or key in holds
         person["relationship"] = relationships.timeline(person["history"])
-    return people
+    return (people,citations,links) if include_edges else people
 
 
 def profile(db, key):
