@@ -170,6 +170,11 @@ def save(server,item):
     return dict(event=event,count=len(chosen))
 
 
+def connection_strength(count):
+    # Each distinct photo adds less evidence. Stay below a confirmed acquaintance (1).
+    return count / (count + 1)
+
+
 def pairs(db,focus=None):
     return [dict(left=a,right=b,count=n) for a,b,n in db.execute("""
         SELECT a.contact,b.contact,count(*) FROM photo_events p
