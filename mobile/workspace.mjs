@@ -63,14 +63,14 @@ export function draw(people,ask,focus,pairEditor){
         const group=groups[e.kind],value=keys.get(group+normal(e.value))
         if(group && value)reasons.add(group+' · '+value)
       }
-      if(direct||photo||($('#showContexts').checked&&reasons.size))links.push({other,direct,weight:pair?.weight||0,
-        reasons:[...(direct?[pair?.label||personal?.value||'Named connection']:['Shared context only']),...reasons]})
+      if(direct||photo||($('#showContexts').checked&&reasons.size))links.push({other,direct,weight:pair?.weight||(personal?(personal.value==='Friend'?2:3):photo?.strength||0),
+        reasons:[...(direct?[pair?.label||personal?.value||'Named connection']:[photo?'Likely connection':'Shared context only']),...reasons]})
     }
     links.sort((a,b)=>b.weight-a.weight||Number(b.direct)-Number(a.direct)||b.reasons.length-a.reasons.length)
     $('#showContexts').onchange=()=>render(p)
     portrait(add(root,'h2',p.name),p)
     pairEditor?.(root,p)
-    add(root,'p',links.length?'Thicker lines show closer relationships. Dashed lines show shared context only.':'No direct links recorded yet.')
+    add(root,'p',links.length?'Thicker lines show closer relationships. Dashed lines show inferred connections or shared context.':'No direct links recorded yet.')
     if(!links.length){
       button(root,'Open profile',()=>{ $('nav [data-page=ask]').click();ask('Tell me about #'+p.id) })
       return
