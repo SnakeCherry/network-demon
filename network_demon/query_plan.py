@@ -99,6 +99,14 @@ def validate(text, result):
                              (r'\b(?:worked|works) at\b',{'employer'})]:
         if re.search(pattern,q) and not kinds & expected:
             return None
+    if re.search(r'\b(?:emailed me|sent me (?:an )?email|email(?:s)? from)\b',q) and 'email' in kinds:
+        return None
+    if 'reply' in kinds and not re.search(r'\b(?:repl\w+|received|from|emailed me)\b',q):
+        return None
+    if re.search(r'\b(?:interested|likes?)\b',q) and 'interest' not in kinds:
+        return None
+    if re.search(r'\b(?:role|leads|runs)\b',q) and 'role' not in kinds:
+        return None
     if len(filters)<2 and re.search(r'\b(?:and|or|also|both)\b',q):
         return None
     if re.search(r'\b(?:close friends|currently works?|currently employed|still works?)\b',q):

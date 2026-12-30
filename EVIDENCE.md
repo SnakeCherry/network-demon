@@ -19,3 +19,13 @@ Treat the database and backups as sensitive. Edits and deletions retire versions
 - “What did I know about Jo Hall as of 2026-12-31?” replays recorded versions through the UTC day. Currently hidden contacts remain hidden. This can show superseded facts. The timeline is an observation history, not a current-state assertion.
 - “Who did I email in 2026-12?” uses message dates. “Who were friends with each other as of 2026-12-31?” uses recorded direct friendships.
 - The internal temporal_edges view includes retired claims and friendships. Use temporal_graph.search for visibility-filtered answers. Reviewed periods preserve the stated year or month precision. Original message search remains separate.
+
+## Compound questions on the desktop
+
+Try “Who studied at Elm and discussed robotics on WhatsApp and by email?” or “Which friends of Jo Hall did I email about robotics in October 2026?”
+
+Mistral sees the question and returns up to six filters. Read-only code evaluates a single intersection or union by active contact ID, with an optional calendar period for messages. Check the displayed interpretation before acting. Expand “More from” for the remaining citations. Each filter shows one matching example per person, prioritising recent evidence. A mention is evidence of wording, not agreement or endorsement.
+
+WhatsApp excerpts use the linked archive digest and line number. Email excerpts come from stored normalised sent text or subjects, with separately attributed quoted replies when available. Reply dates cannot be established from the enclosing sent message. The application cannot certify complete inbox coverage. Profile and confirmed link references point to local records. Evidence retrieval cannot independently verify the truth of an imported claim.
+
+Use explicit names and literal topics. Mixed AND/OR expressions, exclusions, and relative date ranges are unsupported in this path. Ask narrower questions if a filter cannot be verified. Private original searches require the desktop.

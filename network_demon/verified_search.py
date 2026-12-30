@@ -10,6 +10,12 @@ CHAT = {'incoming','outgoing','whatsapp','message'}
 MAIL = {'email','reply','message'}
 
 
+LABELS = dict(person='contact',friend='friend of',education='studied at',student='recent student evidence at',
+              employer='employer on record',role='role',interest='interest',skill='expertise',
+              whatsapp='WhatsApp',incoming='incoming WhatsApp',outgoing='outgoing WhatsApp',
+              email='sent email',reply='quoted email reply',message='WhatsApp or email')
+
+
 def answer(rows, text):
     return dict(answer=text,rows=rows,groups=[],subject=rows[0]['id'] if len(rows)==1 else None,
                 trace=dict(route='network search',models=[],ids=[r['id'] for r in rows]))
@@ -131,9 +137,10 @@ def execute(db,plan):
         if hits and (plan.join=='any' or len(hits)==len(plan.filters)):
             p = people[key]
             rows.append(dict(id=key,name=p['name'],restricted=bool(p['blocked'] or p['held']),hits=hits))
-    criteria = (' AND ' if plan.join=='all' else ' OR ').join(
-        kind+(' “'+term+'”' if term else '') for kind,term in plan.filters)
-    text = f'{len(rows)} matching contacts. {criteria}.'
+    criteria = (' and ' if plan.join=='all' else ' or ').join(
+        LABELS[kind]+(' “'+term+'”' if term else '') for kind,term in plan.filters)
+    count = len(rows)
+    text = (f"{count} contact{'s' if count!=1 else ''} matched " if count else 'No linked evidence matched ')+criteria+'.'
     if plan.period:
         text += ' Message dates in '+plan.period+'.'
     if missing:
