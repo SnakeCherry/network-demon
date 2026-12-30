@@ -440,13 +440,28 @@ A reference comes from a single detected face in an attached contact import or a
 Ask to change a first name or surname. Chat shows the proposed full name before saving.
 For a compound surname or a different name order, check the editable full name.
 
-Ask what you discussed with someone on LinkedIn. The archive importer keeps topic labels
-and dates. For a more detailed recap, paste a two-person LinkedIn thread into Mac Chat
-with the copied “Options for the message from” speaker labels. The owner name must be
-configured. Add a separate confirmation before the paste, for example
-`My note: We spoke by phone. | ` followed by the messages.
-Edit the proposed recap, select it and choose **Save selected**. The saved profile
-contains the approved recap. The original thread stays out of the saved claim.
+### Paste a conversation into Mac Chat
+
+Copy a conversation from a messaging app, email or website. Paste the text into
+Chat and press Enter. Shift+Enter adds a line. Include greetings, signatures and
+speaker names when available. No particular platform or timestamp style is
+required. The local model uses these clues and your configured owner name to
+suggest who wrote each message.
+
+Open **Check who said what** to compare the proposed speakers with **Original
+paste**. Use **You** for yourself and a saved contact name for each other
+speaker. Check quoted replies, forwarded messages and missing headers carefully.
+If the model cannot verify the wording, review the original lines. Correct names
+or message text, remove unwanted messages, then choose **Prepare recap**.
+
+Check each proposed recap, resolve any name matches, tick the items you want
+and choose **Save selected**. Only the approved recap and source references
+go into the profile. Raw messages remain visible in the current Chat review
+until saved, discarded or cleared. A confident prediction can still be wrong.
+
+Paste up to 6,000 characters after link removal and up to 12 other participants
+per exchange. Split longer threads by topic or drop a supported export instead.
+The LinkedIn archive importer still retains topic labels and dates.
 
 The [Networker Recall skill](../mobile/skills/networker-recall/SKILL.md) guides local
 summaries and prepares the profile text. Expand **Sources and dates** for timing.

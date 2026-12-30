@@ -71,7 +71,8 @@ def route(server,item):
                               ref=lookup.citation(e),label=lookup.LABELS[e['kind']])
                          for e in lookup.evidence(store.profile(server.db,key))
                          if e['kind'] in ('discussion','exchange') and
-                         e.get('citation','').startswith(('chat:linkedin:','import:linkedin:context'))]
+                         (e.get('citation','').startswith(('chat:linkedin:','import:linkedin:context')) or
+                          e.get('citation','').startswith('export:') and e.get('quote','').startswith('Pasted chat · LinkedIn ·'))]
                 if not entries:
                     return dict(message='I don’t have LinkedIn messages for '+person['name']+'.',identities=[person])
                 return dict(rows=[dict(id=key,name=person['name'],entries=entries)],subject=key,identities=[person])

@@ -348,9 +348,19 @@ class Handler(import_review.Handler):
                 item=json.loads(self.rfile.read(size))
                 if not isinstance(item,dict):
                     raise ValueError('Invalid action')
-                if size>16384 and item.get('action') not in ('interpret','save-export'):
+                if size>16384 and item.get('action') not in ('interpret','save-export','attribute-paste','recap-paste'):
                     raise ValueError('Invalid request size.')
-                if item.get('action')=='interpret' and hasattr(self.server,'planner'):
+                if item.get('action') in ('attribute-paste','recap-paste'):
+                    if not self.server.desktop:
+                        return self.reply(b'',status=403)
+                    from . import pasted_chat
+                    if item['action']=='attribute-paste':
+                        if not isinstance(item.get('text'),str):
+                            raise ValueError('Paste a conversation.')
+                        result=pasted_chat.attribute(self.server.planner,item['text'])
+                    else:
+                        result=pasted_chat.recap(self.server,item.get('turns'),item.get('linkedin') is True)
+                elif item.get('action')=='interpret' and hasattr(self.server,'planner'):
                     from . import chat_route
                     result=chat_route.route(self.server,item)
                 elif item.get('action')=='ask' and hasattr(self.server,'planner'):
