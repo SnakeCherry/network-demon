@@ -1,0 +1,131 @@
+from collections import OrderedDict
+from threading import RLock
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import Mock
+
+from network_demon import chat_capture, graph, lookup, profile_details, store, workspace
+
+
+def change(kind,people,value,inferred=False):
+    return dict(kind=kind,people=people,value=value,inferred=inferred)
+
+
+class ChatCapture(TestCase):
+    def setUp(self):
+        self.db=store.connect(':memory:')
+        self.addCleanup(self.db.close)
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Asher Hall'),('Erik Lee'),('May West')")
+        self.host=SimpleNamespace(db=self.db,desktop=True,planner=Mock(),captures=OrderedDict(),lock=RLock())
+
+    def propose(self,text,*rows,intent='add'):
+        result=dict(intent=intent,changes=list(rows))
+        self.host.planner.predict.side_effect=None
+        self.host.planner.predict.return_value=result
+        if intent=='correct':
+            edit=dict(operation='remove',people=['Erik'],value='') if 'Erik' in text else dict(
+                operation='revise',people=[],value=rows[0]['value'])
+            self.host.planner.predict.side_effect=[result,edit]
+        return chat_capture.interpret(self.host,dict(text=text,session='s'))
+
+    def save(self,draft,*indices):
+        return workspace.action(self.host,dict(action='save-capture',session='s',
+                                token=draft['token'],selected=list(indices)))
+
+    def test_group_and_correction(self):
+        group=['Me','Asher','Erik']
+        first=self.propose('Asher knows Erik, and we used to all cook together in 1st year',
+            change('link',group[1:],'Acquaintances'),change('memory',group,'We used to cook in 1st year'),
+            change('relationship',['Asher'],'Friend',True))
+        self.assertFalse(self.db.execute('SELECT * FROM shared_events').fetchall())
+        self.save(first,0,1)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM claims').fetchone()[0],0)
+        self.assertEqual(self.db.execute('SELECT weight FROM friendships').fetchone()[0],1)
+        with self.assertRaises(ValueError):
+            self.save(first,1)
+        self.save(self.propose('We went to Spain too',change('memory',group,'We went to Spain')),0)
+        self.assertIn('Erik Lee',self.host.planner.predict.call_args.args[1]['previous']['people'])
+        edit=self.propose('Actually Erik wasn’t there',change('memory',group[:2],'We went to Spain'),intent='correct')
+        self.assertIn('Erik Lee',edit['changes'][0]['before']['people'])
+        self.save(edit,0)
+        self.assertEqual([p['id'] for p in lookup.find(self.db,'Spain')],[1])
+        self.host.sessions=OrderedDict()
+        result=workspace.action(self.host,dict(action='ask',session='s',question='Who did I cook with in first year?'))
+        self.assertEqual([p['id'] for p in result['rows']],[1,2])
+        self.assertFalse(lookup.find(self.db,'Who did I cook with in second year?'))
+        self.assertEqual(len([n for n in graph.build(self.db)['nodes'] if n.startswith('memory:')]),2)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM shared_events').fetchone()[0],2)
+
+    def test_shared_edit_and_stale_correction(self):
+        self.save(self.propose('May and Erik sailed',change('memory',['May','Erik'],'They sailed')),0)
+        draft=self.propose('Correction, they skated',change('memory',['May','Erik'],'They skated'),intent='correct')
+        event=lookup.describe(self.db,2)['entries'][0]
+        profile_details.change(self.db,2,dict(person='Erik Lee',kind='memory',ref=lookup.citation(event),
+                               old='They sailed',replacement='They walked'))
+        self.assertEqual(lookup.describe(self.db,3)['entries'][0]['value'],'They walked')
+        with self.assertRaises(ValueError):
+            self.save(draft,0)
+
+    def test_untrusted_or_ambiguous_names_and_atomic_save(self):
+        with self.assertRaises(ValueError):
+            self.propose('Asher likes chess',change('likes',['May'],'chess'))
+        draft=self.propose('Asher likes chess and May moved to Cardiff',
+                           change('likes',['Asher'],'chess'),change('location',['May'],'Cardiff'))
+        with self.db:
+            self.db.execute("UPDATE contacts SET name='May Brown' WHERE id=3")
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Asher Smith')")
+        with self.assertRaises(ValueError):
+            self.save(draft,0,1)
+        with self.assertRaises(ValueError):
+            self.propose('Asher likes chess',change('likes',['Asher'],'chess'))
+        self.assertFalse(self.db.execute('SELECT * FROM claims').fetchall())
+
+    def test_update_and_search(self):
+        for place in ['Paris','Bristol']:
+            draft=self.propose('Erik moved to '+place,change('location',['Erik'],place))
+            self.save(draft,0)
+        self.assertEqual(draft['changes'][0]['before']['value'],'Paris')
+        self.assertEqual([e['value'] for e in lookup.describe(self.db,2)['entries']],['Bristol'])
+        self.assertEqual(self.propose('Where is Erik?',intent='search'),dict(search=True))
+        self.host.planner.predict.return_value=None
+        self.assertTrue(chat_capture.interpret(self.host,dict(text='May likes jazz',session='s'))['unavailable'])
+
+    def test_rename_in_chat_without_previous_fact(self):
+        from network_demon import chat_route
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Leo'),('Leo Bell')")
+            self.db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state)
+                VALUES(4,'phone','+447700900543','phone','manual','','accepted')""")
+            self.db.execute('INSERT INTO friendships(a,b,weight) VALUES(1,4,2)')
+        self.host.planner.predict.side_effect=[dict(tool='update',term=''),
+                                               dict(action='rename',current='Leo',replacement='Leo Orr')]
+        result=chat_route.route(self.host,dict(text="Update Leo's name to Leo Orr",session='s'))
+        self.assertEqual(len(result['rename']),2)
+        target=next(p for p in result['rename'] if p['name']=='Leo')
+        self.assertIn('0543',str(target['clues']))
+        self.assertNotIn('+447700',str(target['clues']))
+        self.assertIn('Asher Hall',str(target['clues']))
+        self.assertEqual(store.contact(self.db,4)['name'],'Leo')
+        request=dict(action='rename-contact',id=target['id'],expected=target['name'],newName=target['replacement'])
+        workspace.action(self.host,request)
+        self.assertEqual(store.contact(self.db,4)['name'],'Leo Orr')
+        self.assertEqual(store.contact(self.db,5)['name'],'Leo Bell')
+        with self.assertRaises(ValueError):
+            workspace.action(self.host,request)
+
+    def test_disambiguate_detail_and_question(self):
+        from network_demon import chat_route
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Asher West')")
+        self.host.sessions=OrderedDict()
+        query=workspace.action(self.host,dict(action='ask',session='a',question='What does Asher like?'))
+        self.assertEqual({r['question'] for r in query['choices']},{'What does 1 like','What does 4 like'})
+        self.host.planner.predict.side_effect=[dict(tool='update',term=''),dict(action='other'),
+            dict(intent='add',changes=[change('likes',['Asher'],'chess')])]*2
+        item=dict(session='a',text='Asher likes chess')
+        choices=chat_route.route(self.host,item)
+        self.assertEqual(len(choices['choices']),2)
+        item['choices']={'asher':dict(id=4,name='Asher West')}
+        draft=chat_route.route(self.host,item)
+        self.assertEqual(draft['changes'][0]['people'],['Asher West'])
