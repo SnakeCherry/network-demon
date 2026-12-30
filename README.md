@@ -645,3 +645,17 @@ original timestamp for relative dates. If the original is unsupported
 or unavailable, resend and review it. Only after checking for opt-outs
 use `dismiss-inbox 4 --confirm-no-opt-out` on the unusable original.
 Dismissing an item cannot resume an existing paused draft.
+
+### Local photo matching in Mac Chat
+
+Install the optional runtime before building the Mac app.
+
+```sh
+uv pip install --python .venv/bin/python -r requirements-faces.txt
+python3 mac/install_faces.py
+python3 mac/build.py
+```
+
+The installer verifies OpenCV Zoo YuNet and SFace ONNX files and their licenses. The build copies them into the app. Recognition runs offline. Attach JPEG or PNG photos in Chat, check the suggested names and leave unknown faces blank. Choose the document option for business cards. Only use photos you have permission to process.
+
+A reference comes from a single detected face in an attached contact import or an explicitly remembered face. Only confirmed tags contribute to shared photo counts. The local database retains the photo digest, participant links and optional SFace vectors. The face review does not retain the uploaded original. Deleting that shared memory removes its tags and optional vectors for everyone. Imported contact photos remain in their original records. Matching uses a conservative cosine score and a separation check, not a probability or guarantee of identity. A photo is evidence of appearing together, never automatic friendship or kinship.
