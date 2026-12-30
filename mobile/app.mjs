@@ -358,7 +358,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
   const frame=create('article','')
-  const title=original.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
+  const title=/Options for the message from /i.test(original)?'LinkedIn conversation':original.replace(/#(\d+)/g,(token,id)=>snapshot.people.find(p=>p.id===Number(id))?.name||token)
   if(!voiceFrame)frame.append(create('h2',title))
   if(result.method&&!/^(Local field match|Unique initials|Related wording)/.test(result.method))frame.append(create('small',result.method))
   if(result.message){
@@ -387,7 +387,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     const saved=snapshot.people.find(p=>p.id===person.id)
     portrait(card,saved)
     const identity=identified.get(person.id)
-    if(identity?.clues?.length)card.append(create('small',identity.clues.join(' · ')))
+    if(result.rows.length>1&&identity?.clues?.length)card.append(create('small',identity.clues.join(' · ')))
     const paragraphs=describe({...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
       saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)})
     for(const text of paragraphs)card.append(create('span',text))
@@ -406,7 +406,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
         if(e.kind==='website'&&/^https:\/\//i.test(e.value)){link.href=e.value;link.target='_blank';link.rel='noopener noreferrer'}
         frame.append(link)
       }
-      const source=e.ref==='Confirmed by you'?e.ref:e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
+      const source=e.ref.includes('chat:linkedin:')?'LinkedIn recap':e.ref==='Confirmed by you'?e.ref:e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
       sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
     }
     const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()

@@ -29,7 +29,12 @@ export function identityLine(parent,person){
   line.className='identityLine'
   add(line,'strong',person.name)
   portrait(line,person)
-  if(person.clues?.length)add(line,'small',person.clues.join(' · '))
+  if(person.clues?.length){
+    const contact=person.clues.filter(v=>v.includes('…@')||v.startsWith('••••'))
+    const context=person.clues.filter(v=>!contact.includes(v))
+    if(context.length)add(line,'small',context.slice(0,3).join(' · '))
+    if(contact.length)add(line,'small',contact.join(' · '))
+  }
   return line
 }
 function normal(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
@@ -760,13 +765,21 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         identityLine(card,person)
         if(!person.clues.length)add(card,'small','No other identifying details saved.')
         if(person.duplicate)add(card,'small','Another contact already has this name. The profiles will stay separate.')
-        const label=draft.rename?'Rename to '+person.replacement:draft.read?'Show details':'Use this contact'
+        let name
+        if(draft.rename){
+          name=add(card,'input')
+          name.setAttribute('aria-label','New full name')
+          name.value=person.replacement
+          name.maxLength=160
+        }
+        const label=draft.rename?'Save name':draft.read?'Show details':'Use this contact'
         button(card,label,async()=>{
           for(const b of box.querySelectorAll('button'))b.disabled=true
           try{
             if(draft.rename){
-              await post({action:'rename-contact',id:person.id,expected:person.name,newName:person.replacement})
-              box.replaceChildren('Renamed '+person.name+' to '+person.replacement+'.')
+              const newName=name.value.trim()
+              await post({action:'rename-contact',id:person.id,expected:person.name,newName})
+              box.replaceChildren('Renamed '+person.name+' to '+newName+'.')
               await sync(true)
               await ask('Tell me about #'+person.id)
             }else if(draft.read){
@@ -789,7 +802,8 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
   }
   function captureReview(draft){
     const current=session
-    return {rows:[],message:'Review before saving',render:box=>{
+    return {rows:[],message:draft.linkedin?'Check your LinkedIn recap':'Review before saving',render:box=>{
+      let recap
       const levels={}
       const checks=draft.changes.map((change,index)=>{
         const line=add(box,'label')
@@ -800,7 +814,15 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         const info=add(line,'span')
         add(info,'strong',change.label+(change.inferred?' · Suggested':''))
         if(change.before)add(info,'small','Previously · '+change.before.people.join(', ')+' — '+change.before.value)
-        if(change.levels){
+        if(draft.linkedin){
+          recap=add(info,'textarea')
+          recap.setAttribute('aria-label','LinkedIn recap')
+          recap.maxLength=1000
+          recap.rows=5
+          recap.value=change.value
+          recap.oninput=()=>{input.checked=true}
+          add(info,'small','Edit the summary if needed. Only the selected recap will be saved.')
+        }else if(change.levels){
           add(info,'div',change.people.join(', '))
           const select=add(info,'select')
           select.setAttribute('aria-label','Relationship level')
@@ -817,7 +839,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         if(!selected.length){error.textContent='Select at least one change.';return}
         for(const control of box.querySelectorAll('button,input,select'))control.disabled=true
         try{
-          await post({action:'save-capture',session:current,token:draft.token,selected,levels})
+          await post({action:'save-capture',session:current,token:draft.token,selected,levels,recap:recap?.value.replace(/\s+/g,' ').trim()})
           box.replaceChildren('Saved '+selected.length+(selected.length===1?' change.':' changes.'))
           await sync(true)
         }catch(e){
@@ -856,6 +878,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         const draft=await post(request)
         if(draft.rename||draft.choices)return identityReview(draft,request)
         identities=draft.identities||[]
+        if(draft.rows)return draft
         if(draft.token)return {...captureReview(draft),identities}
         if(draft.tool==='review'||draft.tool==='unmatched')return await chatReview(draft.tool==='unmatched')
         if(draft.tool)return draft
