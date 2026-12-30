@@ -68,6 +68,12 @@ def connect(path, *, uri=False, check_same_thread=True):
             value TEXT NOT NULL, quote TEXT NOT NULL, source TEXT NOT NULL, stamp TEXT NOT NULL,
             state TEXT DEFAULT 'pending', created TEXT DEFAULT CURRENT_TIMESTAMP, decided TEXT,
             UNIQUE(contact,kind,value,source));
+        CREATE TRIGGER IF NOT EXISTS clear_claim_sources AFTER DELETE ON claims BEGIN
+            DELETE FROM export_sources WHERE ref=CAST(OLD.id AS TEXT);
+        END;
+        CREATE TRIGGER IF NOT EXISTS clear_event_sources AFTER DELETE ON shared_events BEGIN
+            DELETE FROM export_sources WHERE ref=CAST(-OLD.id AS TEXT);
+        END;
         CREATE TABLE IF NOT EXISTS merges(
             old INTEGER PRIMARY KEY REFERENCES contacts, kept INTEGER REFERENCES contacts,
             created TEXT DEFAULT CURRENT_TIMESTAMP);
