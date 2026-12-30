@@ -1,4 +1,5 @@
 """Build a local Finder launcher using this Mac's offline runtime."""
+import argparse
 import os
 from pathlib import Path
 import plistlib
@@ -8,7 +9,14 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-out=ROOT/'runs'/'Network Demon.app'
+if not (Path(sys.prefix)/'pyvenv.cfg').is_file() or sys.version_info[:2] != (3,13):
+    raise SystemExit('Build with uv run --locked python mac/build.py')
+parser=argparse.ArgumentParser()
+parser.add_argument('--faces',action='store_true')
+faces=parser.parse_args().faces
+if faces:
+    import cv2
+out=ROOT/'runs'/('faces' if faces else '')/'Network Demon.app'
 contents=out/'Contents'
 resources=contents/'Resources'
 binary=contents/'MacOS'/'NetworkDemon'
@@ -18,12 +26,13 @@ for package in ('network_demon','mobile'):
     shutil.copytree(ROOT/package,resources/package,dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
 models=ROOT/'runs/face-models'
-if models.is_dir():
+if faces:
     shutil.copytree(models,resources/'face-models',dirs_exist_ok=True)
-python=ROOT/'.venv/bin/python'
+elif (resources/'face-models').is_dir():
+    shutil.rmtree(resources/'face-models')
 server=shutil.which('llama-server') or next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),'llama-server')
 runtime=dict(path=os.environ['PATH'],server=str(server),rules=str(ROOT/'contact-rules.local.json'),
-             python=str(python if python.exists() else sys.executable))
+             python=sys.executable)
 (resources/'Runtime.plist').write_bytes(plistlib.dumps(runtime))
 info=dict(CFBundleName='Network Demon',CFBundleExecutable=binary.name,
           CFBundleIdentifier='local.networkdemon.workspace',CFBundleShortVersionString='3.9',
