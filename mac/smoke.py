@@ -14,14 +14,14 @@ import uuid
 
 bundle=Path(sys.argv[1]).resolve()
 resources=bundle/'Contents/Resources'
-launcher=bundle/'Contents/MacOS/NetworkDemon'
+launcher=bundle/'Contents/MacOS/TheNetworker'
 runtime=plistlib.loads((resources/'Runtime.plist').read_bytes())
 env=dict(os.environ,PATH=runtime['path'],ND_QR=str(launcher),ND_SERVER=runtime['server'])
 qr=subprocess.run([launcher,'--qr'],input=b'https://example.invalid/',capture_output=True,check=True)
 assert qr.stdout.startswith(b'\x89PNG')
 with tempfile.TemporaryDirectory() as folder:
     db=Path(folder)/'test.sqlite3'
-    server=subprocess.Popen([runtime['python'],'-B','-E','-s','-m','network_demon.workspace',
+    server=subprocess.Popen([runtime['python'],'-B','-E','-s','-m','the_networker.workspace',
                             '--db',str(db),'--port','0'],env=env,cwd=resources,stdout=subprocess.PIPE)
     try:
         base=server.stdout.readline().decode().strip()
