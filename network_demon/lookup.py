@@ -4,7 +4,7 @@ import re
 from . import store
 
 LABELS = {
-    'detail':'Profile note', 'email_context':'Connection from sent mail', 'email_topic':'Sent email',
+    'memory':'Shared memory', 'location':'Location', 'detail':'Profile note', 'email_context':'Connection from sent mail', 'email_topic':'Sent email',
     'contact_note': 'Imported note',
     'invitation': 'LinkedIn invitation', 'exchange': 'Exchanged messages',
     'connected_on': 'Connected on LinkedIn',
@@ -20,6 +20,7 @@ LABELS = {
 }
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former', 'affiliation')
 QUESTIONS = [
+    (r'shared memories about', ('memory',)),
     (r"runs|leads|heads", ("role",)),
     (r'(?:can|could|might) help(?: me)? (?:with|on)|can advise me on', HELP),
     (r'studied at|attended', ('education',)),
@@ -31,6 +32,8 @@ QUESTIONS = [
 
 
 def citation(item):
+    if item.get('kind')=='memory':
+        return item['citation']
     if item.get('weight'):
         return 'Confirmed by you'
     if item.get('claim'):
@@ -151,10 +154,20 @@ def parse(question):
     return kinds, groups
 
 
+ORDINALS=dict(first='1st',second='2nd',third='3rd',fourth='4th',fifth='5th')
+FILLER=set('who what where when did do does have i we me my with at on to in together a the of for during'.split())
+
+
+def event_terms(text):
+    return {ORDINALS.get(w,w) for w in re.findall(r'\w+',text.casefold()) if w not in FILLER}
+
+
 def find(db, question, *, scope=None):
     kinds, groups = parse(question)
     actionable = kinds in (HELP, ('introduction',))
     results = []
+    events = []
+    requested=event_terms(question) if kinds==tuple(LABELS) else set()
     profiles = store.network_profiles(db)
     if kinds == ('introduction',):
         target = re.split(r'introduce me to ', question.rstrip('?'), flags=re.I)[-1].strip()
@@ -176,12 +189,16 @@ def find(db, question, *, scope=None):
         terms = set().union(*(words for _, words in candidates))
         satisfied = [group for group in groups if group <= terms]
         if not satisfied:
+            if requested:
+                hits=[item for item,_ in candidates if item['kind']=='memory' and requested <= event_terms(item['value'])]
+                if hits:
+                    events.append(dict(person,entries=hits))
             continue
         wanted = set.union(*satisfied)
         hits = [item for item, words in candidates if words & wanted]
         hits.sort(key=lambda item: (kinds.index(item['kind']), -item['note']))
         results.append(dict(person, entries=hits))
-    return sorted(results, key=lambda p: (kinds.index(p['entries'][0]['kind']),
+    return sorted(results or events, key=lambda p: (kinds.index(p['entries'][0]['kind']),
                                          -p['entries'][0]['note'], p['id']))
 
 
