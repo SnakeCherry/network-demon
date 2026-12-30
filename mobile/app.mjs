@@ -294,7 +294,10 @@ async function ask(q,voiceFrame=null) {
         field.maxLength=240
         form.append(field,create('button','Save'))
         form.onsubmit=e=>{e.preventDefault();saveDetail(person,field.value,field)}
-        frame.append(form,edit)
+        const remove=create('button','Delete contact','bare danger')
+        remove.type='button'
+        remove.onclick=()=>bridge.deleteContact(person,frame,remove)
+        frame.append(form,edit,remove)
       }
       bridge.recap(recap,person)
       const matches=create('div','','inlineReview')
