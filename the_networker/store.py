@@ -49,6 +49,7 @@ def connect(path, *, uri=False, check_same_thread=True):
             a INTEGER NOT NULL REFERENCES contacts,b INTEGER NOT NULL REFERENCES contacts,
             kind TEXT NOT NULL,label TEXT NOT NULL,
             updated TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now')),
+            quote TEXT, original_claim INTEGER,
             PRIMARY KEY(a,b,kind),CHECK(a<b),
             CHECK((kind='dating' AND label IN ('Dating','No longer dating'))
                OR (kind='friendship' AND label='No longer friends')));

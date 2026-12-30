@@ -11,13 +11,15 @@ CLEAR_ENDED = 'Clear friendship history marker'
 
 def current(db, focus=None):
     pairs = {}
-    for a,b,kind,label,updated in db.execute("""
+    for a,b,kind,label,updated,quote,original in db.execute("""
             SELECT s.* FROM pair_status s JOIN active_contacts x ON s.a=x.id
             JOIN active_contacts y ON s.b=y.id WHERE ? IS NULL OR s.a=? OR s.b=?
             ORDER BY s.a,s.b,s.kind""",(focus,focus,focus)):
         row=pairs.setdefault((a,b),dict(left=a,right=b))
         row[kind]=label
         row[kind+'Date']=updated[:10]
+        if quote:
+            row[kind+'Quote']=quote
     return pairs
 
 
@@ -30,7 +32,7 @@ def revision(db,ids):
         ORDER BY id""",(a,b,a,b,a,b)))
 
 
-def apply(db,a,b,label):
+def apply(db,a,b,label,*,quote=None,original=None):
     """The caller validates IDs and owns the transaction. No scoring code calls this."""
     from .friendships import LEVELS
     if label in (CLEAR_DATING,CLEAR_ENDED):
@@ -39,9 +41,10 @@ def apply(db,a,b,label):
     elif label in STATES:
         if label==ENDED:
             db.execute('DELETE FROM friendships WHERE a=? AND b=?',(a,b))
-        db.execute("""INSERT INTO pair_status(a,b,kind,label) VALUES(?,?,?,?)
-            ON CONFLICT(a,b,kind) DO UPDATE SET label=excluded.label,updated=excluded.updated
-            WHERE pair_status.label<>excluded.label""",(a,b,STATES[label],label))
+        db.execute("""INSERT INTO pair_status(a,b,kind,label,quote,original_claim) VALUES(?,?,?,?,?,?)
+            ON CONFLICT(a,b,kind) DO UPDATE SET label=excluded.label,updated=excluded.updated,
+            quote=excluded.quote,original_claim=excluded.original_claim
+            WHERE pair_status.label<>excluded.label""",(a,b,STATES[label],label,quote,original))
     elif label=='Remove link':
         db.execute('DELETE FROM friendships WHERE a=? AND b=?',(a,b))
     elif label in LEVELS:
@@ -55,16 +58,17 @@ def apply(db,a,b,label):
 
 
 def merge(db,keep,duplicate):
-    for a,b,kind,label,updated in db.execute(
+    for a,b,kind,label,updated,quote,original in db.execute(
             'SELECT * FROM pair_status WHERE a=? OR b=?',(duplicate,duplicate)).fetchall():
         other=b if a==duplicate else a
         if other==keep:
             continue
-        db.execute("""INSERT INTO pair_status VALUES (?,?,?,?,?)
-            ON CONFLICT(a,b,kind) DO UPDATE SET label=excluded.label,updated=excluded.updated
+        db.execute("""INSERT INTO pair_status VALUES (?,?,?,?,?,?,?)
+            ON CONFLICT(a,b,kind) DO UPDATE SET label=excluded.label,updated=excluded.updated,
+            quote=excluded.quote,original_claim=excluded.original_claim
             WHERE excluded.updated>pair_status.updated OR
             (excluded.updated=pair_status.updated AND excluded.label='No longer dating')""",
-            (*sorted((keep,other)),kind,label,updated))
+            (*sorted((keep,other)),kind,label,updated,quote,original))
     db.execute('DELETE FROM pair_status WHERE a=? OR b=?',(duplicate,duplicate))
     # A merge is not an explicit decision to restart a friendship.
     db.execute("""DELETE FROM friendships WHERE (a=? OR b=?) AND EXISTS (

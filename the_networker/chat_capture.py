@@ -106,6 +106,20 @@ def participants(db,event):
     return {r[0] for r in db.execute('SELECT contact FROM event_members WHERE event=?',(event,))}
 
 
+def legacy_detail(db,text,ids):
+    """Offer to supersede a single old Chat detail only when the same statement is reviewed."""
+    found=[]
+    for key,person,value in db.execute("""SELECT id,contact,value FROM claims
+            WHERE contact IN (?,?) AND state='accepted' AND kind='detail'
+            AND source LIKE 'chat %' AND quote=? COLLATE NOCASE""",(*ids,text)):
+        other=ids[0] if ids[1]==person else ids[1]
+        target=store.contact(db,other)['name']
+        if (chat_people.matches(db,target)==[other] and value.casefold() in text.casefold()
+                and re.search(r'(?<!\w)'+re.escape(target)+r'(?!\w)',value,re.I)):
+            found.append(dict(key=key,value=value))
+    return found[0] if len(found)==1 else None
+
+
 def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
     correcting=result.get('intent')=='correct'
     changes=result.get('changes')
@@ -179,6 +193,8 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
         if kind=='link':
             row['revision']=social.revision(db,row['ids'])
             row['inferred'] |= bool(before or value in social.STATES)
+            if value in social.STATES and len(changes)==1:
+                row['legacy']=legacy_detail(db,text,row['ids'])
         if row not in rows:
             rows.append(row)
     return rows
@@ -231,6 +247,7 @@ def interpret(server,item,*,personal=None,linkedin=False):
         identities=[candidate(db,k) for k in sorted({k for row in rows for k in row['ids']})]
         return dict(token=token,linkedin=linkedin,identities=identities,changes=[dict(label=lookup.LABELS.get(r['kind'],'Relationship'),
             people=labels(r),value=r['value'],inferred=r['inferred'],
+            **(dict(replaces=r['legacy']['value']) if r.get('legacy') else {}),
             levels=social.options(r['value']) if r['kind']=='link' else None,
             before=dict(people=labels(r['before']),value=r['before']['value']) if r['before'] else None) for r in rows])
 
@@ -248,6 +265,7 @@ def save(server,item):
         raise ValueError('Choose a relationship level.')
     db=server.db
     saved=[]
+    links=[]
     batch='position:'+secrets.token_hex(12)
     with db:
         db.execute('BEGIN IMMEDIATE')
@@ -292,7 +310,14 @@ def save(server,item):
                 value=levels.get(str(index),value)
                 if value not in social.options(row['value']):
                     raise ValueError('Choose a relationship level.')
-                social.apply(db,*ids,value)
+                original=None
+                if row.get('legacy') and value==row['value']:
+                    if legacy_detail(db,draft['text'],ids)!=row['legacy']:
+                        raise ValueError('The original detail changed. Review the relationship again.')
+                    original=row['legacy']['key']
+                    db.execute("UPDATE claims SET state='revoked',decided=CURRENT_TIMESTAMP WHERE id=?",(original,))
+                social.apply(db,*ids,value,quote=draft['text'] if value==row['value'] else None,original=original)
+                links.append(dict(left=ids[0],right=ids[1],label=value))
             else:
                 if before and not db.execute("""UPDATE claims SET state='revoked',decided=CURRENT_TIMESTAMP
                     WHERE id=? AND contact=? AND kind=? AND value=? AND state='accepted'""",
@@ -311,7 +336,7 @@ def save(server,item):
     previous=memories[0] if len(memories)==1 else saved[0] if len(saved)==1 else None
     keys=previous['ids'] if previous else sorted({k for i in selected for k in draft['rows'][i]['ids']})
     server.captures[session]=dict(context={k:draft['names'][k] for k in keys},previous=previous)
-    return dict(saved=True)
+    return dict(saved=True,links=links) if links else dict(saved=True)
 
 
 PROFILE_SCHEMA=dict(type='object',additionalProperties=False,required=['personal','person','facts'],
