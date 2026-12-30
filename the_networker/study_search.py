@@ -11,13 +11,8 @@ def school(name):
 
 
 def records(db,profiles,today):
-    active={}
     for key,p in profiles.items():
-        evidence=list(lookup.evidence(p))
-        sources={e['citation'] for e in evidence if e['kind']=='role' and e['value'].casefold()=='student' and e.get('citation')}
-        addresses={e['value'].casefold() for e in evidence if e['kind']=='email'}
-        active[key]=(sources,addresses)
-        for e in evidence:
+        for e in lookup.evidence(p):
             if e['kind']!='education':
                 continue
             span=next(iter(e.get('periods',[])),None)
@@ -29,25 +24,12 @@ def records(db,profiles,today):
                 if current:
                     day=today.isoformat()
             reason='Study period includes today' if current and span else 'Recorded as studying' if current else 'Education on file'
+            if e.get('position',{}).get('basis')=='directory':
+                current=True
+                reason='Student label on an institutional address'
             if span:
                 reason+=' · '+span['start']+' to '+span['end']
             yield key,e['value'],day,reason,lookup.citation(e).split(' · ')[0],current
-    # Use the latest label on the specific university address. A default employer
-    # or an address by itself says nothing about whether someone is a student.
-    for row in db.execute("""SELECT i.contact,i.id,json_extract(i.data,'$.facts[0][1]') AS address,
-          m.key AS digest,json_extract(m.value,'$.day') AS day
-          FROM contact_imports i,json_each(i.data,'$.mail') m,json_each(m.value,'$.roles') role
-          WHERE i.source='sent-mail' AND i.state='attached'
-          AND json_extract(role.value,'$[0]')='directory' AND json_extract(role.value,'$[1]')='Student'"""):
-        key=row['contact']
-        if key not in active or not row['address'] or not row['address'].lower().endswith('@durham.ac.uk'):
-            continue
-        sources,addresses=active[key]
-        if row['address'].lower() not in addresses:
-            continue
-        if 'import:sent-mail:directory:'+row['digest'] in sources:
-            yield key,'Durham University',row['day'],'Student label on a Durham address','Sent mail · record '+str(row['id']),True
-
 
 def search(db,org,today=None):
     today=today or date.today()

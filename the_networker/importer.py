@@ -42,7 +42,7 @@ class Index:
         self.facts = defaultdict(lambda: defaultdict(set))
         for key, person in store.network_profiles(db).items():
             facts = [(e['kind'], e['value']) for e in lookup.evidence(person)
-                     if e['kind'] in ('email','website','phone','role','employer','former','affiliation','connected_on')]
+                     if not e.get('position',{}).get('inferred') and e['kind'] in ('email','website','phone','role','employer','former','affiliation','connected_on')]
             self.add(key, person['name'], facts)
 
     def add(self, key, name, facts):

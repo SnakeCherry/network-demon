@@ -6,7 +6,7 @@ import sqlite3
 from datetime import date
 
 from .pipeline import interpret
-from . import relationships, identity, temporal
+from . import relationships, identity, temporal, affiliations
 from .outreach import direct_request
 
 
@@ -414,6 +414,7 @@ def network_profiles(db, *, include_edges=False):
             event = _encounter(row, person, changes.get(row["id"], []))
             event.pop("contact")
             person["history"].append(event)
+        affiliations.attach(db,people)
         if include_edges:
             citations, links = {}, []
             for origin,key,eid,target,weight,stamp in db.execute("""
@@ -447,8 +448,10 @@ def profile(db, key):
     claims = [dict(r) for r in db.execute(
         "SELECT * FROM claims WHERE state='accepted' AND contact=? ORDER BY id", (key,))]
     claims.extend(dict(r) for r in db.execute("SELECT * FROM event_details WHERE contact=?",(key,)))
-    return dict(person, history=history, images=evidence, claims=claims,
-                relationship=relationships.timeline(history))
+    result = dict(person, history=history, images=evidence, claims=claims,
+                  relationship=relationships.timeline(history))
+    affiliations.attach(db,{key: result},key)
+    return result
 
 
 def due(db, today=None):

@@ -1,14 +1,14 @@
 """Read-only local lookup. Match evidence across encounters, never across identities."""
 import re
 
-from . import store
+from . import store, affiliations
 
 LABELS = {
     'memory':'Shared memory', 'location':'Location', 'detail':'Profile note', 'email_context':'Connection from sent mail', 'email_topic':'Sent email',
     'contact_note': 'Imported note',
     'invitation': 'LinkedIn invitation', 'exchange': 'Exchanged messages',
     'connected_on': 'Connected on LinkedIn',
-    'affiliation': 'Reported employer (undated)', 'email': 'Email', 'phone': 'Phone', 'website': 'Website',
+    'institution': 'Institution (role unknown)', 'affiliation': 'Reported affiliation', 'email': 'Email', 'phone': 'Phone', 'website': 'Website',
     'relationship': 'How you know them', 'met': 'Met', 'specialism': 'Specialises in',
     'connection': 'Named connection', 'work': 'Work', 'role': 'Role', 'employer': 'Employer at the time',
     'education': 'Studied at', 'former': 'Past employer', 'offer': 'Offered help', 'introduction': 'Offered introduction',
@@ -45,8 +45,16 @@ def recorded(profile):
     for c in profile.get('claims', []):
         if c['source']=='import:durham-default':
             continue
-        yield dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
-                   claim=c['id'], citation=c['source'], created=c['created'])
+        entry = dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
+                     claim=c['id'], citation=c['source'], created=c['created'])
+        position = c.get('position')
+        if position and position.get('inferred'):
+            # The original title remains editable. The institution link is a read-only projection.
+            yield dict(entry, kind=position['kind'], value=position['name'], position=position,
+                       created=position['day'] or entry['created'], derived=True)
+        elif position:
+            entry.update(position=position, kind=position['kind'])
+        yield entry
     for kind, entries in profile['relationship'].items():
         yield from entries
     for event in reversed(profile['history']):

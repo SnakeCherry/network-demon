@@ -101,7 +101,7 @@ def existing(db,ids,kind,value):
         return None,[]
     previous=[]
     for row in lookup.evidence(store.profile(db,ids[0])):
-        if row['kind']!=kind:
+        if row['kind']!=kind or row.get('position',{}).get('inferred'):
             continue
         if normal(row['value'])==normal(value):
             return reference(row),[]
