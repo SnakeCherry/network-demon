@@ -1,10 +1,10 @@
-# Network-Demon voice notes and contact search
+# The Networker voice notes and contact search
 
-After meeting someone, leave a voice note with their name and what you remember. Network-Demon helps you reconnect and later find people in your existing network by their work and interests.
+After meeting someone, leave a voice note with their name and what you remember. The Networker helps you reconnect and later find people in your existing network by their work and interests.
 
 ## In scope
 
-- Run Network-Demon on your everyday MacBook. Receive notes and attachments through Telegram. Keep the database and task queue on the MacBook. Resume work and collect pending Telegram updates automatically once awake and connected.
+- Run The Networker on your everyday MacBook. Receive notes and attachments through Telegram. Keep the database and task queue on the MacBook. Resume work and collect pending Telegram updates automatically once awake and connected.
 - Accept a spoken recap on its own, with optional LinkedIn screenshots, profile links or business card photos.
 - Transcribe the note and capture who you met, where, what you discussed and any promises.
 - Find the likely LinkedIn profile and examples of their work. Ask for help with ambiguous matches.
@@ -16,7 +16,7 @@ After meeting someone, leave a voice note with their name and what you remember.
 
 ## Architecture decision
 
-Network-Demon runs the workflow on the MacBook. The application owns the queue, contact records, identity checks, approvals, scheduling and recovery. It calls OpenClaw specialist subagents for individual tasks and validates their results before changing any records. Subagents cannot merge contacts or send outreach.
+The Networker runs the workflow on the MacBook. The application owns the queue, contact records, identity checks, approvals, scheduling and recovery. It calls OpenClaw specialist subagents for individual tasks and validates their results before changing any records. Subagents cannot merge contacts or send outreach.
 
 ## Local processing and model costs
 
