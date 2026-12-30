@@ -578,7 +578,7 @@ $('#load').onchange=async e=>{
 }
 function download(items) {
   const blob=new Blob([JSON.stringify({format:'nd-outbox-1',items})],{type:'application/json'})
-  if(blob.size-items.reduce((n,item)=>n+(item.kind==='image'?item.data.length:0),0)>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
+  if(blob.size-items.reduce((n,item)=>n+(item.kind==='text'?0:item.data.length),0)>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
   const url=URL.createObjectURL(blob)
   const link=Object.assign(document.createElement('a'),{href:url,download:'nd-'+Date.now()+'.json'})
   link.click()
@@ -595,7 +595,7 @@ async function refresh() {
       const cursor=request.result
       if(!cursor) return
       const {id,kind,sent,data}=cursor.value
-      if(kind!=='image')size+=data.length
+      if(kind==='text')size+=data.length
       items.push({id,kind,sent,data:kind==='text'?data:''})
       cursor.continue()
     }
@@ -639,7 +639,6 @@ async function capture(kind,data) {
 }
 async function media(kind,file) {
   if(!file.size)throw Error('Choose a nonempty file.')
-  if(kind!=='image'&&file.size>15000000)throw Error('Use a recording under 15 MB.')
   const bytes=new Uint8Array(await file.arrayBuffer())
   const head=String.fromCharCode(...bytes.slice(0,12))
   if(!(kind==='image' ? /^(\x89PNG\r\n\x1a\n|\xff\xd8\xff|[\s\S]{4}ftyp(?:heic|heix|hevc|hevx|mif1|msf1))/.test(head) :
@@ -865,7 +864,7 @@ async function resumeVoice(){
   }finally{voiceBusy=false}
 }
 async function voiceMessage(blob){
-  if(!blob.size||blob.size>15000000)throw Error('Use a recording under 15 MB.')
+  if(!blob.size)throw Error('The recording is empty.')
   if(!connectedApp)return media('voice',blob)
   const item={id:crypto.randomUUID(),sent:Date.now(),blob}
   await transaction('voices',s=>s.add(item),true)
@@ -885,7 +884,6 @@ async function record(){
     const r=recorder=new MediaRecorder(stream)
     r.ondataavailable=e=>parts.push(e.data)
     r.onstop=async()=>{
-      clearTimeout(limit)
       clearInterval(ticker)
       stream.getTracks().forEach(t=>t.stop())
       talk.classList.remove('recording')
@@ -896,13 +894,12 @@ async function record(){
       try{await voiceMessage(blob)}
       catch(err){notify('Recording not saved. '+err.message)}
     }
-    r.start()
+    r.start(1000)
     const began=Date.now()
     const ticker=setInterval(()=>{
       const seconds=Math.floor((Date.now()-began)/1000)
       talk.querySelector('span').textContent='Stop '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
     },1000)
-    const limit=setTimeout(()=>{if(r.state==='recording')r.stop()},180000)
     talk.classList.add('recording')
     talk.querySelector('span').textContent='Stop 0:00'
     talk.querySelector('span').hidden=false
