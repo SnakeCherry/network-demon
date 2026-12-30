@@ -126,7 +126,7 @@ def stage(db, results):
 def profile(db, contact):
     items=[]
     seen=set()
-    for row in db.execute("""SELECT receipt AS archive,day,line,summary,coalesce(question,'') AS question
+    for row in db.execute("""SELECT id,receipt AS archive,day,line,summary,coalesce(question,'') AS question
             FROM contact_memories WHERE contact=? ORDER BY day DESC,line DESC,receipt DESC""",(contact,)):
         key=row['day'],row['summary'].casefold()
         if key not in seen:

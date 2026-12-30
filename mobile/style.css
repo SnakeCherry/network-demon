@@ -157,3 +157,13 @@ dialog.newProfile::backdrop{background:#12393266}
 .newProfile small:empty{display:none}
 
 #chat button.danger{color:#9a382c}
+
+.factPanel>summary{padding:.9rem 0;cursor:pointer}
+.factRow{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .75rem;padding:.75rem 0;border-top:1px solid #d7dfd8}
+.factInfo{flex:1 1 17rem;min-width:0;overflow-wrap:anywhere}
+.factInfo small{display:block;color:#526a62;margin-bottom:.25rem}
+.factInfo textarea{min-height:7rem}
+.factActions{display:flex;flex-wrap:wrap;align-items:center}
+.factActions button{min-height:44px;padding:.5rem .7rem}
+.factError{color:#922f25;flex-basis:100%}
+.factError:empty{display:none}
