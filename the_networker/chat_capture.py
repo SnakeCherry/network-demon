@@ -102,7 +102,7 @@ def participants(db,event):
     return {r[0] for r in db.execute('SELECT contact FROM event_members WHERE event=?',(event,))}
 
 
-def prepare(db,text,result,context,previous,choices=None):
+def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
     correcting=result.get('intent')=='correct'
     changes=result.get('changes')
     if result.get('intent') not in ('add','correct') or not isinstance(changes,list) or not 1<=len(changes)<=16:
@@ -114,7 +114,7 @@ def prepare(db,text,result,context,previous,choices=None):
         if not isinstance(change,dict):
             raise ValueError('Couldn’t read this entry.')
         kind,value,names=(change.get(k) for k in ('kind','value','people'))
-        if (kind not in KINDS or not isinstance(value,str) or not value.isprintable()
+        if (kind not in (('discussion',) if linkedin else KINDS) or not isinstance(value,str) or not value.isprintable()
                 or not 1<=len(value.strip())<=1000 or not isinstance(names,list) or not 1<=len(names)<=20):
             raise ValueError('Check the names and details and try again.')
         ids={resolve(db,n,text,context,choices) for n in names}
@@ -165,7 +165,7 @@ def prepare(db,text,result,context,previous,choices=None):
     return rows
 
 
-def interpret(server,item,*,personal=None):
+def interpret(server,item,*,personal=None,linkedin=False):
     session,text=item.get('session'),item.get('text')
     if not isinstance(session,str) or not 1<=len(session)<=80 or not isinstance(text,str) or not 1<=len(text)<=2000:
         raise ValueError('Check the message.')
@@ -196,13 +196,13 @@ def interpret(server,item,*,personal=None):
     if result.get('intent')=='correct' and previous and previous['kind']=='memory':
         result=revise(server.planner,data,previous)
     with server.lock:
-        rows=prepare(db,text,result,context,previous,item.get('choices'))
+        rows=prepare(db,text,result,context,previous,item.get('choices'),linkedin=linkedin)
         if not rows:
             return dict(message='These details are already saved. Existing links were kept.')
         keys={key for row in rows for key in row['ids']} | set(context)
         names={k:store.contact(db,k)['name'] for k in keys}
         token=secrets.token_hex(16)
-        server.captures[session]=dict(token=token,text=text,rows=rows,names=names,context=context,previous=previous)
+        server.captures[session]=dict(token=token,text=text,linkedin=linkedin,rows=rows,names=names,context=context,previous=previous)
         server.captures.move_to_end(session)
         if len(server.captures)>12:
             server.captures.popitem(last=False)
@@ -210,7 +210,7 @@ def interpret(server,item,*,personal=None):
             return (['You'] if row.get('speaker') else [])+[names[k] for k in row['ids']]
         from .chat_route import candidate
         identities=[candidate(db,k) for k in sorted({k for row in rows for k in row['ids']})]
-        return dict(token=token,identities=identities,changes=[dict(label=lookup.LABELS.get(r['kind'],'Relationship'),
+        return dict(token=token,linkedin=linkedin,identities=identities,changes=[dict(label=lookup.LABELS.get(r['kind'],'Relationship'),
             people=labels(r),value=r['value'],inferred=r['inferred'],
             levels=friendships.LEVELS if r['kind']=='link' else None,
             before=dict(people=labels(r['before']),value=r['before']['value']) if r['before'] else None) for r in rows])
@@ -237,6 +237,11 @@ def save(server,item):
         for index in sorted(set(selected)):
             row=draft['rows'][index]
             kind,ids,value,before=(row[k] for k in ('kind','ids','value','before'))
+            if draft.get('linkedin') and 'recap' in item:
+                value=item['recap']
+                if not isinstance(value,str) or not 1<=len(value.strip())<=1000 or not value.isprintable():
+                    raise ValueError('Check the recap before saving.')
+                value=value.strip()
             key=ids[0]
             touched=set(ids)
             if kind=='memory':
@@ -268,7 +273,7 @@ def save(server,item):
                     raise ValueError('This fact changed. Review it again.')
                 ref=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                     VALUES(?,?,?,?,?,?,'accepted',CURRENT_TIMESTAMP)""",
-                    (key,kind,value,draft['text'],'chat '+secrets.token_hex(6),enrichment.revision(db,key))).lastrowid
+                    (key,kind,value,draft['text'],('chat:linkedin:' if draft.get('linkedin') else 'chat ')+secrets.token_hex(6),enrichment.revision(db,key))).lastrowid
                 saved.append(dict(kind=kind,ids=ids,value=value,ref=ref))
             for k in touched:
                 identity.invalidate(db,(k,k))
