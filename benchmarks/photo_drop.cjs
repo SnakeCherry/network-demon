@@ -1,0 +1,47 @@
+const {chromium}=require('../runs/mobile-test/node_modules/playwright-core')
+const {spawn}=require('node:child_process')
+const fs=require('node:fs')
+const assert=require('node:assert/strict')
+const dir=fs.mkdtempSync('runs/photo-drop-')
+const server=spawn('uv',['run','--locked','python','-m','network_demon.workspace','--port','0','--db',dir+'/test.db'],{stdio:['ignore','pipe','inherit']})
+async function run(){
+  const url=await new Promise((resolve,reject)=>{
+    server.stdout.once('data',buf=>resolve(buf.toString().trim()))
+    server.once('exit',()=>reject(Error('Startup failed')))
+  })
+  const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||'/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'})
+  try{
+    const ctx=await browser.newContext({viewport:{width:1200,height:880}})
+    const page=await ctx.newPage(),errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('dialog',d=>d.accept())
+    page.setDefaultTimeout(6000)
+    await page.goto(url)
+    await page.getByText('Offline ready').waitFor()
+    await page.locator('#connection').filter({hasText:'Connected'}).waitFor()
+    await page.fill('#query','Keep my draft')
+    const transfer=await page.evaluateHandle(bytes=>{
+      const data=new DataTransfer()
+      for(const name of ['first.png','second.PNG'])data.items.add(new File([Uint8Array.from(bytes)],name,{type:'image/png'}))
+      return data
+    },[...fs.readFileSync('mobile/icon.png')])
+    const drag=(event,target='#query')=>page.dispatchEvent(target,event,{dataTransfer:transfer})
+    await drag('dragover')
+    assert(await page.isVisible('#photoDrop'))
+    await drag('dragleave')
+    assert(await page.isHidden('#photoDrop'))
+    await drag('dragenter')
+    await drag('drop')
+    await page.locator('.photoReview button').last().waitFor()
+    assert.equal(await page.locator('.photoReview').count(),2)
+    assert.equal(await page.inputValue('#query'),'Keep my draft')
+    assert(await page.isHidden('#photoDrop'))
+    await transfer.evaluate(data=>data.items.add(new File(['text'],'test.txt',{type:'text/plain'})))
+    await drag('drop','#chat')
+    assert.match(await page.textContent('aside'),/Drop JPEG/)
+    assert.equal(await page.locator('.photoReview').count(),2)
+    assert.deepEqual(errors,[])
+    console.log('Drag feedback, cancellation, multiple photos, draft preservation and invalid input passed.')
+  }finally{await browser.close()}
+}
+run().finally(()=>server.kill())
