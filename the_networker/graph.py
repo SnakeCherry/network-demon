@@ -65,7 +65,8 @@ def build(db):
             continue
         edges.append(dict(source=str(a),target=str(b),kind='connection',weight=w,
                           evidence_id=eid,quote=LEVELS[w-1],date=stamp[:10],note=0,corrected=False))
-    return dict(nodes=nodes, edges=edges, unresolved=unresolved)
+    excluded = {str(k):list(map(str,p['former_ids'])) for k,p in profiles.items() if p.get('former_ids')}
+    return dict(nodes=nodes, edges=edges, unresolved=unresolved, excluded=excluded)
 
 
 def resolve(graph, text):
@@ -165,6 +166,8 @@ def explain(graph, first, second=None, depth=None, order='count'):
         direct = len(route['path']) == 2 and any(
             e['kind'] == 'connection' for e in route['evidence'][0])
         title = 'Recorded relationship' if direct else 'Possible link'
+        if route['path'][-1] in graph.get('excluded',{}).get(start,[]):
+            title = 'Historical context only'
         lines.append(title + ' · ' + ' → '.join(map(label, route['path'])))
         for _, _, state, context in temporal.assess(route):
             text = {'overlap': 'Periods overlap', 'possible': 'Possible overlap at date boundary',
@@ -189,7 +192,7 @@ def export_html(data, path):
     import json
     from pathlib import Path
     template = Path(__file__).with_name('map.html').read_text()
-    payload = json.dumps(data).replace('<', r'\u003c')
+    payload = json.dumps({k:v for k,v in data.items() if k!='excluded'}).replace('<', r'\u003c')
     with path.open('x', encoding='utf-8') as output:
         output.write(template.replace('GRAPH_DATA', payload))
 
@@ -230,6 +233,7 @@ def recommend(data, target, today=None, depth=3):
     end = resolve(data, target)
     nodes = data['nodes']
     eligible = {k for k, v in nodes.items() if v['kind'] == 'person' and not v.get('status')}
+    eligible.difference_update(data.get('excluded',{}).get(end,()))
     if end not in eligible:
         return []
     incoming = defaultdict(list)

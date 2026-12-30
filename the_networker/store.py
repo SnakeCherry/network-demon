@@ -45,6 +45,14 @@ def connect(path, *, uri=False, check_same_thread=True):
             a INTEGER NOT NULL REFERENCES contacts,b INTEGER NOT NULL REFERENCES contacts,
             weight INTEGER NOT NULL CHECK(weight IN (1,2,3)),updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY(a,b),CHECK(a<b));
+        CREATE TABLE IF NOT EXISTS pair_status(
+            a INTEGER NOT NULL REFERENCES contacts,b INTEGER NOT NULL REFERENCES contacts,
+            kind TEXT NOT NULL,label TEXT NOT NULL,
+            updated TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f','now')),
+            quote TEXT, original_claim INTEGER,
+            PRIMARY KEY(a,b,kind),CHECK(a<b),
+            CHECK((kind='dating' AND label IN ('Dating','No longer dating'))
+               OR (kind='friendship' AND label='No longer friends')));
         CREATE TABLE IF NOT EXISTS profile_dismissals(
             contact INTEGER REFERENCES contacts, fingerprint TEXT NOT NULL,
             decided TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(contact,fingerprint));
@@ -405,15 +413,22 @@ def network_profiles(db, *, include_edges=False):
             SELECT contact FROM effective_holds UNION ALL
             SELECT contact FROM notes JOIN tasks ON tasks.note=notes.id
             WHERE kind='draft' AND state='paused' AND contact IS NOT NULL""")}
-        changes = {}
-        for row in db.execute("SELECT * FROM corrections ORDER BY id"):
-            changes.setdefault(row["note"], []).append(dict(row))
-        for row in db.execute("""SELECT id,created,body,data,contact FROM notes
-                JOIN reviews ON note=id WHERE state='accepted' AND contact IN (SELECT id FROM active_contacts) ORDER BY id"""):
-            person = people[row["contact"]]
-            event = _encounter(row, person, changes.get(row["id"], []))
-            event.pop("contact")
-            person["history"].append(event)
+        from itertools import groupby
+        notes = db.execute("""SELECT n.id,n.created,n.body,r.data,n.contact,c.id AS amendment,
+                                  c.kind,c.old,c.new,c.created AS amended FROM notes n JOIN reviews r ON r.note=n.id
+                               LEFT JOIN corrections c ON c.note=n.id
+                               WHERE r.state='accepted' AND n.contact IN (SELECT id FROM active_contacts)
+                               ORDER BY n.id,c.id""")
+        for _,rows in groupby(notes,lambda row: row['id']):
+            batch = list(rows)
+            row = batch[0]
+            person = people[row['contact']]
+            edits = [dict(id=c['amendment'],note=row['id'],created=c['amended'],kind=c['kind'],
+                          old=c['old'],new=c['new']) for c in batch if c['amendment']]
+            note = {k: row[k] for k in ('id','created','body','data')}
+            person['history'].append(_encounter(note,person,edits))
+        from . import social
+        social.suppress(db,people)
         affiliations.attach(db,people)
         if include_edges:
             citations, links = {}, []
@@ -450,6 +465,8 @@ def profile(db, key):
     claims.extend(dict(r) for r in db.execute("SELECT * FROM event_details WHERE contact=?",(key,)))
     result = dict(person, history=history, images=evidence, claims=claims,
                   relationship=relationships.timeline(history))
+    from . import social
+    social.suppress(db,{key:result})
     affiliations.attach(db,{key: result},key)
     return result
 

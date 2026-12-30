@@ -1,25 +1,20 @@
 """User-confirmed, symmetric relationships keyed by stable contact IDs."""
 import json
 import re
-from . import store,contact_files,contact_rules,enrichment
+from . import store,contact_files,contact_rules,enrichment,social
 
 LEVELS=('Acquaintances','Friends','Close friends')
 
 
 def set_link(db,left,right,label):
-    if type(left)!=int or type(right)!=int or left==right or label not in (*LEVELS,'Remove link'):
+    if type(left)!=int or type(right)!=int or left==right or label not in (*LEVELS,'Remove link',*social.STATES,social.CLEAR_DATING,social.CLEAR_ENDED):
         raise ValueError('Choose two different people and a relationship.')
     a,b=sorted((left,right))
     with db:
         db.execute('BEGIN IMMEDIATE')
         for key in (a,b):
             store.contact(db,key)
-        if label=='Remove link':
-            db.execute('DELETE FROM friendships WHERE a=? AND b=?',(a,b))
-        else:
-            db.execute('''INSERT INTO friendships(a,b,weight) VALUES (?,?,?)
-                ON CONFLICT(a,b) DO UPDATE SET weight=excluded.weight,updated=CURRENT_TIMESTAMP''',
-                (a,b,LEVELS.index(label)+1))
+        social.apply(db,a,b,label)
     return dict(id=left)
 
 
@@ -31,6 +26,7 @@ def merge(db,keep,duplicate):
                 ON CONFLICT(a,b) DO UPDATE SET weight=excluded.weight,updated=excluded.updated
                 WHERE excluded.updated>friendships.updated''',(*sorted((keep,other)),w,stamp))
     db.execute('DELETE FROM friendships WHERE a=? OR b=?',(duplicate,duplicate))
+    social.merge(db,keep,duplicate)
 
 
 def add_phone(db,name,number,receipt=None):
@@ -66,7 +62,7 @@ def add_phone(db,name,number,receipt=None):
 QUESTION=re.compile(r"(?:who knows (.+)|who does (.+) know|who (?:are|is) (.+?)(?:'s|’s) (close friends|friends)|who is (close friends|friends) with (.+))",re.I)
 
 
-def query(db,text,*,related=None):
+def query(db,text,*,related=None,private=False):
     """Keep explicit acquaintance questions separate from context exploration."""
     match=QUESTION.fullmatch(text.strip().rstrip('?.!'))
     if not match:
@@ -82,6 +78,8 @@ def query(db,text,*,related=None):
     person=store.contact(db,ids[0])
     data=graph.build(db)
     found={}
+    statuses=social.current(db,ids[0])
+    ended={str(b if a==ids[0] else a) for (a,b),s in statuses.items() if s.get('friendship')==social.ENDED}
     for edge in data['edges']:
         if edge['kind']!='connection' or key not in (edge['source'],edge['target']):
             continue
@@ -93,13 +91,26 @@ def query(db,text,*,related=None):
     if ids[0]==chat_people.primary(db):
         for contact,value in db.execute("""SELECT contact,value FROM claims JOIN active_contacts ON contact=active_contacts.id
                 WHERE kind='relationship' AND state='accepted' AND lower(value) IN ('friend','close friend')"""):
+            if str(contact) in ended:
+                continue
             weight=3 if value.casefold()=='close friend' else 2
             if weight>=minimum and weight>found.get(str(contact),(-1,''))[0]:
                 found[str(contact)]=(weight,value)
     if not minimum:
         from . import photo_faces
+        if private:
+            for (a,b),row in statuses.items():
+                if row.get('dating')==social.DATING:
+                    other=str(b if a==ids[0] else a)
+                    weight,label=found.get(other,(0,''))
+                    found[other]=(max(weight,1),' · '.join(filter(None,(social.DATING,label))))
         for pair in photo_faces.pairs(db,ids[0]):
             other=str(pair['right'] if pair['left']==ids[0] else pair['left'])
+            if other in ended:
+                continue
+            pair_status=statuses.get((pair['left'],pair['right']),{})
+            if pair_status.get('dating')==social.BREAKUP and other not in found:
+                continue
             evidence=photo_faces.evidence(pair)
             weight,label=found.get(other,(0,'Likely connection'))
             found[other]=(weight or photo_faces.strength(pair),label+' · '+evidence)

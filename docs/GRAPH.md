@@ -49,3 +49,29 @@ checks source compatibility before it intersects role and employer matches.
 [Zep (2025)](https://arxiv.org/abs/2501.13956) distinguishes changes to recorded
 knowledge from changes in the world. The local evidence journal and explicit
 date ranges already provide much of this distinction. No remote service is needed.
+
+## What a relationship means
+
+A friendship level and a dating status are two separate decisions about the
+same unordered pair of contact IDs. Either person can be the starting point.
+The local model reads the statement. Chat resolves both names, asks for a choice
+when needed and waits for selection and approval. A relationship review expires
+when its pair changes. If the same statement was previously filed as a single
+profile detail, the review identifies the old note by source text and the other
+person's full name. Accepting its replacement preserves the original in the
+evidence journal. New decisions store when you recorded them. The date of a
+message need not be when the relationship began or ended.
+
+* A couple can also be friends. A breakup leaves their friendship untouched.
+* “No longer friends” removes the active friendship. It also suppresses older
+  suggestions from photos, shared contexts and indirect introductions.
+  “Friends again” is a new decision. Media cannot restore the friendship.
+* Previous shared memories and encounters remain available. Clearing an
+  incorrect history marker allows regular evidence to appear again.
+* Only a desktop session can see the dating and former relationship layer.
+  Portable profile files and the phone's offline copy omit that layer.
+
+The interactive projection keys links by identity, resolves plain names only
+when unique, and refreshes when either the contact information or the private
+layer changes. A save returns both contact IDs so the confirmation can take
+you to the exact pair. Profile names remain the visible identifiers.

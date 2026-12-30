@@ -148,6 +148,9 @@ export function profileSections(person){
     remaining=remaining.filter(e=>!jobs.includes(e))
     add('',[unique(jobs.sort((a,b)=>Number(a.kind==='role')-Number(b.kind==='role')).map(e=>e.value)).join(' · ')])
   }
+  const statuses=take(['pair_status'])
+  add('Relationships',statuses.filter(e=>e.status==='Dating').map(e=>e.value))
+  add('Past relationships',statuses.filter(e=>e.status!=='Dating').map(e=>e.value))
   add('How you know '+person.name.split(' ')[0],prose(take(['relationship','met'])))
   const discussed=take(['discussion','email_context','email_topic','offer','shared_topic','recurring','promise'])
   add('What you’ve discussed',prose(discussed))

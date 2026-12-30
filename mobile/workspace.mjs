@@ -1,4 +1,5 @@
 import {newProfile,contactLabels} from './newprofile.mjs'
+import {projectPairs,pairKey} from './relations.mjs'
 export const connectedApp=/^\/nd-[\w-]+\/$/.test(location.pathname)
 const $=s=>document.querySelector(s)
 function add(parent,tag,text=''){
@@ -38,60 +39,52 @@ export function identityLine(parent,person){
   return line
 }
 function normal(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
-export function draw(people,ask,focus,pairEditor){
+export function draw(people,ask,focus,pairEditor,network={},target){
   const input=$('#centre'), list=$('#matches'), root=$('#diagram')
   const groups={affiliation:'Work',former:'Work',employer:'Work',education:'Education',specialism:'Expertise',discussion:'Discussed',met:'Met',likes:'Interest'}
-  const byName=new Map()
-  for(const p of people){
-    const n=normal(p.name)
-    byName.set(n,byName.has(n)?null:p.id)
-  }
+  const pairs=projectPairs(people,network)
   function render(p){
     root.replaceChildren()
     if(!p)return add(root,'p','Load profiles in Files to start exploring.')
-    const keys=new Map(), names=new Set()
+    root.dataset.focus=p.id
+    const keys=new Map()
     for(const e of p.entries){
       if(groups[e.kind])keys.set(groups[e.kind]+normal(e.value),e.value)
-      if(e.kind==='connection'&&!e.target)names.add(byName.get(normal(e.value)))
     }
     const links=[]
     for(const other of people){
       if(other.id===p.id)continue
       const reasons=new Set()
-      const pair=p.entries.find(e=>e.target===other.id&&e.weight)
-      const photo=p.photos?.find(e=>e.id===other.id)
-      if(photo)reasons.add(photo.evidence||photo.count+(photo.count===1?' shared photo':' shared photos'))
-      const personal=(p.primarySelf?other:other.primarySelf?p:null)?.entries.find(e=>e.kind==='relationship'&&['Friend','Close friend'].includes(e.value))
-      let direct=!!personal||!!pair||names.has(other.id)
+      const pair=pairs.get(pairKey(p.id,other.id))
+      if(pair?.evidence)reasons.add(pair.evidence)
       for(const e of other.entries){
-        if(e.kind==='connection' && !e.target && byName.get(normal(e.value))===p.id)direct=true
         const group=groups[e.kind],value=keys.get(group+normal(e.value))
         if(group && value)reasons.add(group+' · '+value)
       }
-      if(direct||photo||($('#showContexts').checked&&reasons.size))links.push({other,direct,weight:pair?.weight||(personal?(personal.value==='Friend'?2:3):photo?.strength||0),
-        reasons:[...(direct?[pair?.label||personal?.value||'Named connection']:[photo?'Likely connection':'Shared context only']),...reasons]})
+      if(pair||($('#showContexts').checked&&reasons.size))links.push({other,pair,direct:pair?.direct,
+        weight:other.id===target?20:pair?.score||0,reasons:[pair?.title||'Shared context only',...reasons]})
     }
     links.sort((a,b)=>b.weight-a.weight||Number(b.direct)-Number(a.direct)||b.reasons.length-a.reasons.length)
     $('#showContexts').onchange=()=>render(p)
     portrait(add(root,'h2',p.name),p)
     pairEditor?.(root,p)
-    add(root,'p',links.length?'Thicker lines show closer relationships. Dashed lines show inferred connections or shared context.':'No direct links recorded yet.')
+    add(root,'p',links.length?'Rose shows dating. Green shows personal links. Blue dashes show shared media. Grey dots mark past relationships.':'No direct links recorded yet.')
     if(!links.length){
       button(root,'Open profile',()=>{ $('nav [data-page=ask]').click();ask('Tell me about #'+p.id) })
       return
     }
     const canvas=add(root,'canvas'),ctx=canvas.getContext('2d')
     canvas.width=1000;canvas.height=820
-    const nodes=[{x:500,y:410,p},...links.slice(0,8).map(({other,direct,weight},i)=>{
+    const nodes=[{x:500,y:410,p},...links.slice(0,8).map(({other,direct,pair},i)=>{
       const a=i*2*Math.PI/Math.min(links.length,8)-Math.PI/2
-      return {x:500+334*Math.cos(a),y:410+305*Math.sin(a),p:other,direct,weight}
+      return {x:500+334*Math.cos(a),y:410+305*Math.sin(a),p:other,direct,pair}
     })]
     for(const n of nodes.slice(1)){
       ctx.beginPath();ctx.moveTo(500,410);ctx.lineTo(n.x,n.y)
-      ctx.setLineDash(n.direct?[]:[10,10]);ctx.strokeStyle=n.direct?'#256a59':'#a4b8a2';ctx.lineWidth=n.weight?2+n.weight*3:3;ctx.stroke()
+      ctx.setLineDash(n.pair?.dash.map(d=>2*d)||[10,10]);ctx.strokeStyle=n.pair?.color||'#a4b8a2';ctx.lineWidth=(n.pair?.width||1)*2.6;ctx.stroke()
     }
     for(const n of nodes){
-      ctx.fillStyle=n.p===p?'#143e38':n.direct?'#337460':'#dfedda'
+      ctx.fillStyle=n.p===p?'#143e38':n.direct?n.pair.color:'#dfedda'
       ctx.beginPath();ctx.roundRect(n.x-148,n.y-45,296,90,36);ctx.fill()
       ctx.fillStyle=n.p===p||n.direct?'white':'#143e38';ctx.font='bold 32px system-ui';ctx.textAlign='center'
       ctx.fillText(n.p.name,n.x,n.y+10,268)
@@ -126,8 +119,9 @@ export function draw(people,ask,focus,pairEditor){
   render(people.find(p=>p.id===focus)||people[0])
 }
 
-export function workspace({ask,notify,replace,refresh,transaction,profiles,resumeVoice}){
+export function workspace({ask,notify,replace,refresh,transaction,profiles,resumeVoice,showOnGraph}){
   const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
+  let network={}
   let faces=false, online=false, syncing=null, session=crypto.randomUUID(), pending=false
   for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
   $('#forget').closest('article').hidden=true
@@ -300,17 +294,17 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     menu.showModal()
     name.select()
   }
-  function pairEditor(root,p){
+  function pairEditor(root,p,target,updated){
     if(!online||setup.hidden)return
     const box=add(root,'details')
-    add(box,'summary','Pair or edit friends')
+    add(box,'summary','Edit relationship')
     const form=add(box,'form')
     const other=add(form,'input')
     other.placeholder='Find another person'
     other.setAttribute('aria-label','Find another person')
-    other.setAttribute('list','pairOptions')
     const options=add(form,'datalist')
-    options.id='pairOptions'
+    options.id='pair-'+crypto.randomUUID()
+    other.setAttribute('list',options.id)
     const labels=contactLabels(profiles().people)
     const choices=new Map()
     const level=add(form,'select')
@@ -327,11 +321,14 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       const id=choices.get(other.value)
       const link=p.entries.find(e=>e.target===id&&e.weight)
       level.replaceChildren(new Option('How do they know each other?',''))
-      for(const name of ['Acquaintances','Friends','Close friends',...(link?['Remove link']:[])])level.append(new Option(name,name))
-      level.value=link?.label||''
-      status.textContent=link?'Currently recorded as '+link.label.toLowerCase()+'.':''
+      const pair=network.statuses?.find(s=>s.left===Math.min(id,p.id)&&s.right===Math.max(id,p.id))
+      for(const name of ['Acquaintances','Friends','Close friends','Dating','No longer dating','No longer friends',
+        ...(link?['Remove link']:[]),...(pair?.dating?['Clear dating status']:[]),...(pair?.friendship?['Clear friendship history marker']:[])])
+        level.append(new Option(name,name))
+      level.value=link?.label||pair?.friendship||pair?.dating||''
+      status.textContent=[link?.label,pair?.dating,pair?.friendship].filter(Boolean).join(' · ')
     }
-    for(const link of p.entries.filter(e=>e.weight&&e.target)){
+    for(const link of p.entries.filter(e=>!target&&e.weight&&e.target)){
       const edit=button(box,'Edit '+link.value+' · '+link.label,()=>{
         other.value=labels.get(link.target)||''
         change()
@@ -340,6 +337,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       edit.className='bare'
     }
     other.oninput=change
+    if(target){
+      other.value=labels.get(target)||''
+      other.readOnly=true
+    }
     change()
     level.required=true
     form.onsubmit=async e=>{
@@ -348,9 +349,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       if(!right){status.textContent='Select a person from the list.';return}
       action.disabled=true
       try{
+        if(!confirm(p.name+' and '+other.value+' · '+level.value+'?'))return
         await post({action:'pair',left:p.id,right,label:level.value})
         await sync(true)
-        draw(profiles().people,ask,p.id,pairEditor)
+        if(updated)await updated()
         notify(level.value==='Remove link'?'Link removed':'Relationship saved')
       }catch(error){status.textContent=error.message}
       finally{action.disabled=false}
@@ -382,7 +384,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       phoneForm.reset()
       phoneBox.open=false
       $('#phoneError').textContent=''
-      draw(profiles().people,ask,saved.id,pairEditor)
+      draw(profiles().people,ask,saved.id,pairEditor,network)
       notify('Contact saved')
     }catch(error){$('#phoneError').textContent=error.message}
     finally{submit.disabled=false}
@@ -470,7 +472,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         await transaction('items',s=>s.delete(id),true)
       }
       if(ids.length)info=await request('state')
-      const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
+      const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)||
+        JSON.stringify(network)!==JSON.stringify(info.network)
+      // Desktop-only decisions stay out of IndexedDB, exported files and phone snapshots.
+      network=info.network||{}
       const firstDesktop=setup.hidden!==!info.desktop
       setup.hidden=!info.desktop
       bin.hidden=!info.desktop
@@ -827,8 +832,11 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
           add(info,'small','Edit the summary if needed. Only the selected recap will be saved.')
         }else if(change.levels){
           add(info,'div',change.people.join(', '))
+          if(change.replaces)add(info,'small','Replaces the earlier profile note “'+change.replaces+'”.')
           const select=add(info,'select')
-          select.setAttribute('aria-label','Relationship level')
+          select.setAttribute('aria-label','Relationship status')
+          if(change.value==='No longer friends')add(info,'small','Keep shared memories. Stop suggesting this friendship, including from future photos.')
+          if(change.value==='No longer dating')add(info,'small','Any friendship stays on file.')
           for(const level of change.levels)select.add(new Option(level,level))
           select.value=change.value
           select.onchange=()=>{levels[index]=select.value;input.checked=true}
@@ -842,9 +850,18 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         if(!selected.length){error.textContent='Select at least one change.';return}
         for(const control of box.querySelectorAll('button,input,select'))control.disabled=true
         try{
-          await post({action:'save-capture',session:current,token:draft.token,selected,levels,recap:recap?.value.replace(/\s+/g,' ').trim()})
+          const result=await post({action:'save-capture',session:current,token:draft.token,selected,levels,recap:recap?.value.replace(/\s+/g,' ').trim()})
           box.replaceChildren('Saved '+selected.length+(selected.length===1?' change.':' changes.'))
           await sync(true)
+          const shown=new Set()
+          for(const {left,right,label} of result.links||[]){
+            const names=[left,right].map(id=>profiles().people.find(p=>p.id===id)?.name)
+            if(!names.every(Boolean))continue
+            add(box,'p',names.join(' and ')+' · '+label)
+            const key=pairKey(left,right)
+            if(!shown.has(key))button(box,'Show on graph',()=>showOnGraph(left,right))
+            shown.add(key)
+          }
         }catch(e){
           error.textContent=e.message
           for(const control of box.querySelectorAll('button,input,select'))control.disabled=false
@@ -877,7 +894,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     await renderConversation(box,result,profiles().people,post,sync,text)
     return true
   }
-  return {reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+  return {network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
   },async detail(data){

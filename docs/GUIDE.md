@@ -532,3 +532,16 @@ ND_FACE_ENV="$support/uv-faces" ND_RULES="$support/contact-rules.local.json" bas
 
 Keep that environment in place. The installed app uses the separate rules file.
 If you change the original rules, update the copy too.
+
+### Updating relationships in Chat
+
+Try “Jo is dating Sam West”, “Jo and Sam broke up but are still friends” or
+“Sam and I aren’t friends anymore”. Check the two people, select the changes
+you intend, then choose **Save selected**. **Show on graph** goes to that pair.
+“Who is Jo dating?” reads the last confirmed status. To fix an earlier Chat
+entry that appears as a note on one profile, repeat the original sentence.
+Check that the review identifies the old detail before accepting a replacement.
+The relationship editor also lets you correct or clear a status.
+
+Past relationships are separate from the activity you shared. A new picture
+can add to the record without restoring a friendship you marked as ended.

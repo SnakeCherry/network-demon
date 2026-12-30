@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'export.mjs':'text/javascript','skills/networker-recall/scripts/prepare.mjs':'text/javascript','newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
-          'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
+          'atlas.mjs':'text/javascript','relations.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024
@@ -165,7 +165,7 @@ def action(server,item,*,planned=None):
             return result
         from . import friendships
         related=[]
-        direct=friendships.query(db,text,related=related)
+        direct=friendships.query(db,text,related=related,private=server.desktop)
         if direct is not None:
             sessions[session].clear()
             return dict(answer=direct,rows=[],related=related,subject=None,trace=dict(models=[],route='relationships'))
@@ -214,6 +214,14 @@ def action(server,item,*,planned=None):
                 other=store.contact(db,b if a==subject else a)
                 rows[0]['entries'].append(dict(kind='connection',value=other['name']+' ('+friendships.LEVELS[w-1].lower()+')',
                                                date=stamp[:10],ref='Confirmed by you',other=other['id'],level=friendships.LEVELS[w-1],stamp=stamp))
+            if server.desktop:
+                from . import social
+                for (a,b),pair in social.current(db,subject).items():
+                    other=store.contact(db,b if a==subject else a)
+                    for kind in ('dating','friendship'):
+                        if kind in pair:
+                            rows[0]['entries'].append(dict(kind='pair_status',value=pair[kind]+' · '+other['name'],
+                                status=pair[kind],statusTarget=other['id'],date=pair[kind+'Date'],ref='Confirmed by you'))
         result=dict(answer=answer,trace=trace,rows=rows,subject=subject)
         if server.desktop and subject and len(rows)==1:
             from . import chat_route
@@ -278,8 +286,10 @@ class Handler(import_review.Handler):
             if route=='state':
                 db=self.server.db
                 profiles=mobile.snapshot(db)
+                network={}
                 if self.server.desktop:
-                    from . import photo_faces,chat_people
+                    from . import photo_faces,chat_people,social
+                    network['statuses']=list(social.current(db).values())
                     chat_people.decorate(db,profiles['people'])
                     people={p['id']:p for p in profiles['people']}
                     for pair in photo_faces.pairs(db):
@@ -287,7 +297,7 @@ class Handler(import_review.Handler):
                         for key,other in ((a,b),(b,a)):
                             people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count'],evidence=photo_faces.evidence(pair),
                                     strength=photo_faces.strength(pair)))
-                return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
+                return self.reply(json.dumps(dict(profiles=profiles,network=network,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
                          faces=self.server.desktop and photo_faces.available(),
