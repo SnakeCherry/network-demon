@@ -79,3 +79,11 @@ class Verified(TestCase):
             for bad in (items[:-1],items+[dict(kind='sql',term='Elm')],items+[dict(kind='friend',term='Invented')]):
                 self.assertIsNone(query_plan.validate(q,dict(join='all',filters=bad)))
             self.assertIsNone(query_plan.validate(q.replace('and by','but not by'),predict.return_value))
+
+    def test_missing_constraint_and_month(self):
+        result = dict(join='all',filters=[dict(kind='education',term='Elm'),dict(kind='email',term='glider')])
+        q = 'Who studied at Elm and did I email about glider in October 2026?'
+        self.assertEqual(query_plan.validate(q,result).period,'2026-10')
+        self.assertIsNone(query_plan.validate(q.replace('glider','glider and tax'),result))
+        self.assertIsNone(query_plan.validate(q.replace('October 2026','2026-14'),result))
+        self.assertIsNone(query_plan.validate(q,dict(join='all',filters=[None])))

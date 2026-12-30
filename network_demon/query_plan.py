@@ -1,6 +1,7 @@
 """Bounded model output. Only literal query terms can reach retrieval."""
 import re
 from datetime import date
+from calendar import month_name
 from dataclasses import dataclass
 
 KINDS = ('person','friend','education','student','employer','role','interest','skill',
@@ -36,17 +37,21 @@ class Plan:
 
 def compound(text):
     q = text.casefold()
+    if re.fullmatch(r'who did i email in \d{4}(?:-\d\d)?[?.!]?',q):
+        return False
     return bool(re.search(r'\b(?:who|which|show|find|list|anyone|people|contacts|what|how many|did|has|have)\b',q)
                 and (re.search(r'\b(?:and|or|also|both|but|whom|whose|friends? of|how many)\b',q)
                      or len(re.findall(r'\b(?:who|studied|studying|works?|worked|whatsapp|e-?mails?|emailed|messaged|discussed|likes?)\b',q))>=3
                      or re.search(r'\b(?:whatsapp|email\w*|messag\w*)\b.*\b\d{4}\b',q))
-                and not re.match(r'(?:tell me about|show timeline|who (?:attended|studied at|went to) both|who went from|who did i email in \d{4}[-?]?)',q))
+                and not re.match(r'(?:tell me about|show timeline|who (?:attended|studied at|went to) both|who went from)',q))
 
 
 def validate(text, result):
     q = text.casefold()
-    join = result['join']
-    items = result['filters']
+    if not isinstance(result,dict):
+        return None
+    join = result.get('join')
+    items = result.get('filters')
     shared = re.fullmatch(r'who (?:did i|have i) (?:discuss(?:ed)?|talk(?:ed)? about) ([^?]+?) with on (?:both )?whatsapp and (?:by )?email[?.!]?',q)
     if shared and not re.search(r'\b(?:and|or|not|except|without)\b|\d{4}',shared[1]):
         return Plan('all',(('whatsapp',shared[1]),('email',shared[1])))
@@ -60,15 +65,20 @@ def validate(text, result):
     if len(periods)>1:
         return None
     period = next(iter(periods),'')
+    months = [i for i,m in enumerate(month_name) if i and re.search(r'\b'+m.lower()+r'\b',q)]
+    if months:
+        if len(months)!=1 or len(period)!=4:
+            return None
+        period += f'-{months[0]:02}'
     if period:
         try:
             date.fromisoformat(period+{4:'-01-01',7:'-01',10:''}[len(period)])
         except ValueError:
             return None
-        if re.search(r'\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b',q):
-            return None
     filters = []
     for item in items:
+        if not isinstance(item,dict) or not isinstance(item.get('term'),str) or 'kind' not in item:
+            return None
         kind,term = item['kind'],item['term'].casefold().strip(' “"”')
         if kind not in KINDS or len(term)>120 or (not term and kind in KINDS[:8]):
             return None
@@ -96,5 +106,22 @@ def validate(text, result):
     if any(not term for kind,term in filters) and re.search(r'\b(?:about|mention\w*|discuss\w*)\b',q):
         return None
     if period and ('reply' in kinds or not kinds.intersection(KINDS[8:])):
+        return None
+    # A model can silently discard a third criterion, even in schema-valid JSON.
+    # Fail closed when a content word isn't accounted for by the returned filters.
+    grammar = set('''who whom which what anyone did do does are is has have had i my me we us
+        show list find people contacts person many how one of from to at in during with via on
+        a an the and or both also that still currently ever by sent send wrote written mentioned
+        about told said say mention messaged messages message emailed email emails mail e whatsapp
+        discussed discuss talking talked talk conversations conversation chat chats study studies
+        studied studying enrolled student students attended university worked works work for
+        friends friend like likes interested interest role runs leads help can could expertise
+        skilled reply replies replied their they originally across as well'''.split())
+    covered = set(re.findall(r'\w+',' '.join(t for _,t in filters)))
+    covered.update(re.findall(r'\w+',period))
+    covered.update(month_name[i].lower() for i in months)
+    if set(re.findall(r'\w+',q))-grammar-covered:
+        return None
+    if period and re.search(r'(?:studied|worked|attended) (?:at )?[^?]+? in '+period[:4]+r'\b (?:and|who)',q):
         return None
     return Plan(join,tuple(filters),period)
