@@ -1,3 +1,4 @@
+import {prepare} from './skills/networker-recall/scripts/prepare.mjs'
 // Share the wording between offline snapshots and connected answers.
 const join=values=>new Intl.ListFormat('en-GB').format(values)
 const unique=values=>[...new Set(values)]
@@ -10,7 +11,8 @@ export function describe(person){
     .sort((a,b)=>b.date.localeCompare(a.date)||a.kind.localeCompare(b.kind))
   const entries=person.entries.filter(e=>!summaries.includes(e)&&!checks.includes(e)&&!defaults.includes(e)&&!mail.includes(e))
   const values=kind=>unique(entries.filter(e=>e.kind===kind).map(e=>e.value))
-  const paragraphs=[]
+  const {lead,showActivity,showFrequency}=prepare(person.entries)
+  const paragraphs=[...lead]
   for(const e of summaries.slice(0,4))paragraphs.push((e.ref?.includes('sent-mail:auto:')?'Email summary · ':'')+e.value)
   if(summaries.length>4)paragraphs.push('See Sources and dates for '+(summaries.length-4)+' more email summaries.')
   if(defaults.length&&!checks.some(e=>e.kind==='employer'))paragraphs.push('Current employer — Durham University (Durham default)')
@@ -39,12 +41,6 @@ export function describe(person){
   const college=schools.find(v=>/college/i.test(v))
   if(uni&&college&&schools.length===2)paragraphs.push(first+' studied at '+college+', '+uni+'.')
   else if(schools.length)paragraphs.push(first+' studied at '+join(schools)+'.')
-  const date=values('connected_on')[0]
-  if(date)paragraphs.push('You connected on LinkedIn on '+date.replace(/^0/,'')+'.')
-  const invitation=entries.find(e=>e.kind==='invitation')
-  if(invitation)paragraphs.push(invitation.value==='Received'?first+' sent you the invitation.':'You sent the invitation.')
-  const exchange=entries.find(e=>e.kind==='exchange'&&e.value==='LinkedIn')
-  if(exchange)paragraphs.push('You exchanged messages on LinkedIn, most recently on '+new Date(exchange.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+'.')
   const stamp=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
   const timeline=entries.filter(e=>['relationship_event','experience','shared_plan'].includes(e.kind))
     .sort((a,b)=>a.date.localeCompare(b.date))
@@ -60,18 +56,23 @@ export function describe(person){
   for(const e of timeline){
     const event=e.kind==='relationship_event'?'you '+e.value:
       e.kind==='experience'?'you '+(events[e.value]||'shared '+e.value)+' together':'you discussed plans for '+e.value
-    paragraphs.push('Your messages from '+stamp(e.date)+' say '+event+'.')
+    paragraphs.push(event[0].toUpperCase()+event.slice(1)+'.')
   }
   if(values('shared_topic').length)paragraphs.push('You and '+first+' both mentioned '+join(values('shared_topic'))+'.')
   for(const e of entries.filter(e=>e.kind==='recurring')){
+    if(!showFrequency)continue
     paragraphs.push(e.value+' came up '+(e.days?'on '+e.days+' days between '+stamp(e.first)+' and '+stamp(e.date):'more than once')+'.')
   }
-  const chat=entries.find(e=>e.kind==='exchange'&&e.value==='WhatsApp')
+  const chat=showActivity&&entries.find(e=>e.kind==='exchange'&&e.value==='WhatsApp')
   if(chat?.days>1){
     paragraphs.push(first+' messaged you on '+chat.days+' days between '+stamp(chat.first)+' and '+stamp(chat.date)+'.'+
       (chat.mutual?' You both wrote on '+chat.mutual+' of those days.':''))
     if(chat.gap)paragraphs.push('There’s a '+chat.gap+'-day gap in their WhatsApp messages before '+stamp(chat.resumed)+'.')
   }else if(chat)paragraphs.push(first+' last messaged you on WhatsApp on '+new Date(chat.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' in this export.')
+  if(!showFrequency){
+    const more=values('recurring').filter(v=>!values('discussion').includes(v))
+    if(more.length)paragraphs.push(join(more)+' came up several times.')
+  }
   if(values('past_interest').length)paragraphs.push(first+' used to enjoy '+join(values('past_interest'))+'.')
   if(values('dislikes').length)paragraphs.push(first+' doesn’t like '+join(values('dislikes'))+'.')
   const connections=values('relationship').filter(value=>value!=='Friend')
@@ -94,17 +95,6 @@ export function describe(person){
     const items=entries.filter(e=>e.kind===kind)
     const labels=unique(items.map(e=>e.value+(['employer','role','work'].includes(kind)&&e.date&&!/import:(?!whatsapp)/.test(e.ref)?' ('+e.date.slice(0,4)+')':'')))
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
-  }
-  const history=entries.filter(e=>e.kind==='discussion'&&!values('recurring').includes(e.value)).sort((a,b)=>b.date.localeCompare(a.date))
-  const topics=unique(history.map(e=>e.value))
-  if(topics.length){
-    const names=topics.map(t=>/^[A-Z][a-z]+$/.test(t)?t.toLowerCase():t)
-    const latest=history[0].date
-    const when=new Date(latest+'T00:00:00')
-    const recent=Math.min(4,new Set(history.filter(e=>e.date===latest).map(e=>e.value)).size)
-    const lead=Number.isFinite(+when)?'On '+when.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+', you talked about ':'You’ve talked about '
-    paragraphs.push(lead+join(names.slice(0,recent))+'.')
-    if(names.length>recent)paragraphs.push('You’ve also discussed '+join(names.slice(recent))+'.')
   }
   return paragraphs
 }
