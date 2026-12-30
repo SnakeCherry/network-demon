@@ -36,6 +36,8 @@ class StatusTests(TestCase):
         self.assertTrue(proposal['changes'][0]['inferred'])
         self.assertFalse(social.current(self.db))
         self.accept(proposal)
+        self.assertIn('Sam West · Dating',friendships.query(self.db,'Who knows Jo Lake?',private=True))
+        self.assertNotIn('Dating',friendships.query(self.db,'Who knows Jo Lake?'))
         self.assertNotIn('Sam West',friendships.query(self.db,"Who are Jo Lake's friends?"))
         self.assertNotIn('Dating',str(mobile.snapshot(self.db)))
         question=dict(action='ask',question='Tell me about Jo Lake',session='s')
@@ -49,6 +51,35 @@ class StatusTests(TestCase):
         self.assertIn('Sam West',friendships.query(self.db,"Who are Jo Lake’s friends?"))
         self.assertIn('No longer dating',str(temporal_graph.snapshot(self.db)[1][1]))
         self.assertEqual(evidence.audit(self.db)['pair_status'],1)
+
+    def test_review_upgrades_only_the_matched_chat_detail(self):
+        text='Sam is dating Jo Lake'
+        with self.db:
+            self.db.executemany("""INSERT INTO claims(contact,kind,value,quote,source,state,stamp)
+                VALUES (2,'detail',?,?,'chat test','accepted','')""",
+                [('dating Jo Lake',text),('likes chess','Sam likes chess')])
+        draft=self.propose(text,['Sam','Jo Lake'],['Dating'])
+        self.assertEqual(draft['changes'][0]['replaces'],'dating Jo Lake')
+        self.assertEqual(len(draft['identities']),2)
+        response=self.accept(draft)
+        self.assertEqual(response['links'],[dict(left=1,right=2,label='Dating')])
+        self.assertEqual(social.current(self.db)[1,2]['datingQuote'],text)
+        self.assertEqual(self.db.execute('SELECT original_claim FROM pair_status').fetchone()[0],1)
+        self.assertEqual(dict(self.db.execute('SELECT value,state FROM claims')),
+                         {'dating Jo Lake':'revoked','likes chess':'accepted'})
+        self.assertEqual(evidence.audit(self.db)['claims'],2)
+        question=dict(session='s',text='Who is Sam dating?')
+        self.host.planner.predict.side_effect=[dict(tool='relationship',term='Sam'),
+            dict(intent='partners',people=['Me','Sam'],labels=[])]
+        self.assertEqual(chat_route.route(self.host,question)['message'],'Jo Lake · Dating')
+
+    def test_pair_in_update_does_not_become_a_single_profile_fact(self):
+        self.host.planner.predict.side_effect=[dict(tool='update',term=''),
+            dict(action='other',current='',replacement=''),
+            dict(intent='update',people=['Jo','Sam West'],labels=['Dating'])]
+        r=chat_route.route(self.host,dict(session='s',text='Jo and Sam West are an item'))
+        self.assertEqual(r['changes'][0]['people'],['Jo Lake','Sam West'])
+        self.assertFalse(social.current(self.db))
 
     def test_later_media_never_restores_friendship(self):
         self.media('first')
