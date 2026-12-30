@@ -36,11 +36,13 @@ LINKED = re.compile(
     r"(?:linked|connected|related) to|who (?:knows|might know)|who does (.+?) know$) *(.+)?", re.I)
 PERSON = [
     (r"what (?:does|do|did) (.+?) (?:like|enjoy)|what (?:is|was) (.+?) interested in", ('likes',)),
-    (r"how (?:do I know|did I meet) (.+)", ('met', 'relationship')),
+    (r"how did I meet (.+)", ('met', 'relationship')),
+    (r"how do I know (.+)", ('met', 'relationship', 'email_context', 'email_topic')),
     (r"what (?:does|do) (.+?) speciali[sz]e in", ('specialism', 'role', 'work')),
     (r"where did (.+?) study|where was (.+?) educated", ('education',)),
     (r"where (?:does|do|did) (.+?) work|where has (.+?) worked", ('employer', 'former', 'affiliation')),
-    (r"what (?:did we|did I) (?:discuss|talk about) with (.+)", ('discussion',)),
+    (r"what (?:did we|did I|have we|have I) (?:discuss(?:ed)?|talk(?:ed)? about) with (.+)", ('discussion','email_context','email_topic')),
+    (r"what (?:did I email|have I emailed) (.+) about", ('email_context','email_topic')),
     (r"what (?:can|could|might) (.+?) help me with", lookup.HELP),
     (r"(?:tell me about|what do I know about|who is(?! interested in | an expert in )|remind me about) (.+)", ()),
 ]

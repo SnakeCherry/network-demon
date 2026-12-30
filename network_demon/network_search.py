@@ -22,6 +22,7 @@ def intent(question):
             return 'outgoing',speaker[2]
         return 'speaker',speaker.groups()
     patterns=[
+        ('mail',r'(?:who (?:did i email|have i emailed) about|(?:search|find|show)(?: my)? (?:sent mail|emails?)(?: for| about)?) (.+)'),
         ('original',r'(?:search|find|show)(?: me)?(?: all)?(?: my)?(?: original)? whatsapp(?: messages| chats)?(?: for| about| mentioning)? (.+)'),
         ('incoming',r'who (?:mentioned|brought up|messaged me about) (.+)'),
         ('outgoing',r'who did i (?:tell|message|text) about (.+)'),
@@ -111,7 +112,7 @@ def search(db, request):
     found=defaultdict(list)
     labels=defaultdict(dict)
     notice=''
-    if mode not in ('shared','follow'):
+    if mode not in ('shared','follow','mail'):
         notice=original_hits(db,people,mode,topic,found)
         if mode=='speaker':
             topic=topic[1]
@@ -176,6 +177,12 @@ def search(db, request):
                 elif not any(hit['ref']==ref or (mode=='topic' and matches(query,hit['text'])) for hit in found[key]):
                     prefix='Discussed'
                     found[key].append(dict(text=prefix+' · '+value,day=day,ref=ref))
+    if mode in ('topic','mail') and query:
+        for key,p in people.items():
+            for entry in lookup.evidence(p):
+                if entry['kind'] in ('email_context','email_topic') and matches(query,entry['value']):
+                    found[key].append(dict(text=entry['value'],day=entry['created'][:10],
+                                           ref='Sent mail · '+str(entry['claim'])))
     def person(key):
         p=people[key]
         return dict(id=key,name=p['name'],restricted=bool(p['blocked'] or p['held']),entries=[])
@@ -192,6 +199,7 @@ def search(db, request):
     rows.sort(key=lambda r:r['hits'][0]['day'] if r['hits'] else '',reverse=True)
     count=len(rows)
     message={
+        'mail':'Sent email summaries about “'+topic+'”.',
         'original':'Original WhatsApp messages matching “'+topic+'”.',
         'incoming':'People who mentioned “'+topic+'” on WhatsApp.',
         'outgoing':'Your messages about “'+topic+'”.',
@@ -205,6 +213,7 @@ def search(db, request):
         message={'follow':'No suggested follow-ups are available for contacts you can reach out to.',
                  'shared':'No overlapping interests or discussion topics found.',
                  'advice':'No recorded recommendation matched “'+topic+'”.',
+                 'mail':'No linked email summary matched “'+topic+'”.',
                  'topic':'No linked conversation matched “'+topic+'”.'}.get(mode,'No matching original messages found.')
     if notice:
         message=notice if notice.startswith('Which') else message+' '+notice

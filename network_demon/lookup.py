@@ -4,7 +4,7 @@ import re
 from . import store
 
 LABELS = {
-    'detail':'Profile note',
+    'detail':'Profile note', 'email_context':'Connection from sent mail', 'email_topic':'Sent email',
     'contact_note': 'Imported note',
     'invitation': 'LinkedIn invitation', 'exchange': 'Exchanged messages',
     'connected_on': 'Connected on LinkedIn',

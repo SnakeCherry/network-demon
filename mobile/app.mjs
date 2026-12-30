@@ -211,12 +211,13 @@ async function ask(q,voiceFrame=null) {
   if(!q)return
   if(!snapshot) return notify('Import a profile file in Files first.')
   let result
-  if(bridge&&(!(bridge.desktop()&&/^who (?:did i|have i) /i.test(q))&&memory(snapshot.people,q,session.focus)||(/^(which|who) (of |among )?(them|those|these) /i.test(q)&&session.ids.length))){
+  if(bridge&&(!(bridge.desktop()&&/^(?:who (?:did i|have i) |how do i know |what (?:did|have) (?:we|i) (?:discuss|talk|email))/i.test(q))&&memory(snapshot.people,q,session.focus)||(/^(which|who) (of |among )?(them|those|these) /i.test(q)&&session.ids.length))){
     result=session.answer(snapshot.people,q)
     bridge.reset()
   }else if(bridge){
     $('#search button').disabled=true
     try {
+      if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
       const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
       result=await bridge.ask(named)
       // Retry only an empty keyword search for an explicit profile request.

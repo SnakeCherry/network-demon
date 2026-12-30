@@ -133,6 +133,10 @@ def action(server,item):
         trace={}
         cards=[]
         answer,subject=sessions[session].answer(text,trace=trace,related='auto',cards=cards)
+        if not server.desktop and any(e['kind'] in ('email_context','email_topic') for p in cards for e in p['entries']):
+            for p in cards:
+                p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic')]
+            answer=lookup.render(cards)
         rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
                    entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
                                  ref=lookup.citation(e)) for e in p['entries']])

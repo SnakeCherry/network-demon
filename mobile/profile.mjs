@@ -6,9 +6,13 @@ export function describe(person){
   const checks=person.entries.filter(e=>e.ref?.includes('workcheck:'))
   const defaults=person.entries.filter(e=>e.ref?.includes('import:durham-default'))
   const mail=person.entries.filter(e=>e.ref?.includes('import:sent-mail:')&&e.kind==='role')
-  const entries=person.entries.filter(e=>!checks.includes(e)&&!defaults.includes(e)&&!mail.includes(e))
+  const summaries=person.entries.filter(e=>['email_context','email_topic'].includes(e.kind))
+    .sort((a,b)=>a.kind.localeCompare(b.kind)||b.date.localeCompare(a.date))
+  const entries=person.entries.filter(e=>!summaries.includes(e)&&!checks.includes(e)&&!defaults.includes(e)&&!mail.includes(e))
   const values=kind=>unique(entries.filter(e=>e.kind===kind).map(e=>e.value))
   const paragraphs=[]
+  for(const e of summaries.slice(0,4))paragraphs.push(e.value)
+  if(summaries.length>4)paragraphs.push('See Sources and dates for '+(summaries.length-4)+' more email summaries.')
   if(defaults.length&&!checks.some(e=>e.kind==='employer'))paragraphs.push('Current employer — Durham University (Durham default)')
   for(const e of mail){
     const source=e.ref.includes(':signature:')?'Email signature':e.ref.includes(':directory:')?'Recipient label':'Email'

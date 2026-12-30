@@ -97,6 +97,8 @@ def record(db,key,events):
     stamp=enrichment.revision(db,key)
     identity.invalidate(db,(key,key))
     for event in events:
+        if event.get('summary'):
+            save_summary(db,key,event,stamp)
         for origin,value in event['roles']:
             source='import:sent-mail:'+origin+':'+event['digest']
             state='accepted' if origin in ('signature','directory') else 'pending'
@@ -201,3 +203,50 @@ def run(db,path,apply=False):
         if not apply:
             db.rollback()
         return result
+
+
+def save_summary(db,key,event,stamp):
+    """Each reviewed sentence belongs to a particular recipient and message."""
+    kind,value=event['summary']
+    return db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
+        VALUES (?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
+        (key,kind,value,'Sent mail · '+event['day']+' · '+value,
+         'import:sent-mail:summary:'+event['digest'],stamp,event['day'])).rowcount
+
+
+def annotate(db,summaries,apply=False):
+    """Backfill reviewed paraphrases without retaining raw bodies or changing identity links."""
+    counts=Counter()
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        for receipt,items in summaries.items():
+            row=db.execute("SELECT * FROM contact_imports WHERE id=? AND source='sent-mail'",(receipt,)).fetchone()
+            if not row or row['state'] not in ('pending','attached'):
+                raise ValueError('Recheck the mail import before saving.')
+            data=json.loads(row['data'])
+            key=row['contact']
+            if key and not db.execute('SELECT 1 FROM active_contacts WHERE id=?',(key,)).fetchone():
+                raise ValueError('Contact has changed.')
+            changed=False
+            for digest,(kind,value) in items.items():
+                event=data['mail'][digest]
+                if kind not in ('email_context','email_topic') or not 1<=len(value)<=420 or not value.isprintable():
+                    raise ValueError('Check the email summary.')
+                if 'summary' in event:
+                    if event['summary']!=[kind,value]:
+                        raise ValueError('Review the existing summary first.')
+                    continue
+                event['summary']=[kind,value]
+                changed=True
+                if key:
+                    counts[kind]+=save_summary(db,key,event,enrichment.revision(db,key))
+                else:
+                    counts['pending']+=1
+            if changed:
+                db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(data),receipt))
+                if key:
+                    identity.invalidate(db,(key,key))
+                    counts['linked']+=1
+        if not apply:
+            db.rollback()
+    return dict(counts)
