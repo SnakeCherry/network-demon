@@ -6,14 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import store, enrichment
+from . import image_input, store, enrichment
 
 
 def read_image(path):
     raw = path.read_bytes()
     command = (['swift', str(Path(__file__).with_name('read_image.swift'))]
                if sys.platform == 'darwin' else ['tesseract', 'stdin', 'stdout'])
-    result = subprocess.run(command, input=raw, stdout=subprocess.PIPE, check=True, timeout=90)
+    result = subprocess.run(command, input=image_input.readable(raw), stdout=subprocess.PIPE, check=True, timeout=90)
     return result.stdout.decode(), hashlib.sha256(raw).hexdigest()
 
 
