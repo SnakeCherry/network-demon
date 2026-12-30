@@ -23,7 +23,7 @@ WEB = ROOT/'mobile'
 ASSETS = {'newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
-POLICY = ("default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
+POLICY = ("default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
 MAX_UPLOAD = 128*1024*1024
 
@@ -105,6 +105,16 @@ def action(server,item,*,planned=None):
         return [dict(receipt=r['id'],number=number) for r in db.execute(
             "SELECT id,data FROM contact_imports WHERE source='whatsapp' AND state='pending'")
             if (number:=chat_identity.phone(json.loads(r['data'])))]
+    if server.desktop and name=='save-photo':
+        from . import photo_faces
+        return photo_faces.save(server,item)
+    if server.desktop and name=='cancel-photo':
+        if isinstance(item.get('token'),str):
+            server.photo_drafts.pop(item['token'],None)
+        return dict(cancelled=True)
+    if server.desktop and name=='save-capture':
+        from . import chat_capture
+        return chat_capture.save(server,item)
     if name=='ask':
         session=item.get('session')
         text=item.get('question')
@@ -120,7 +130,21 @@ def action(server,item,*,planned=None):
             if not server.desktop:
                 return dict(answer='Open the desktop app to search private originals.',rows=[],subject=None,
                             trace=dict(route='desktop only',models=[]))
-            result=verified_search.search(db,planned[1])
+            plan=planned[1]
+            if plan:
+                from . import chat_people
+                from dataclasses import replace
+                filters=[]
+                for kind,term in plan.filters:
+                    if kind in ('person','friend'):
+                        key,prompt=chat_people.choose(db,term,item.get('choices'))
+                        if prompt:
+                            return dict(**prompt,rows=[],trace=dict(route='identity',models=[]))
+                        if key:
+                            term='#'+str(key)
+                    filters.append((kind,term))
+                plan=replace(plan,filters=tuple(filters))
+            result=verified_search.search(db,plan)
             current=sessions[session]
             current.clear()
             current.ids=result['trace']['ids']
@@ -128,10 +152,11 @@ def action(server,item,*,planned=None):
             current.version=current.revision()
             return result
         from . import friendships
-        direct=friendships.query(db,text)
+        related=[]
+        direct=friendships.query(db,text,related=related)
         if direct is not None:
             sessions[session].clear()
-            return dict(answer=direct,rows=[],subject=None,trace=dict(models=[],route='relationships'))
+            return dict(answer=direct,rows=[],related=related,subject=None,trace=dict(models=[],route='relationships'))
         from . import study_search
         study=study_search.QUESTION.fullmatch(text.strip().rstrip('?.!'))
         if study:
@@ -153,7 +178,14 @@ def action(server,item,*,planned=None):
                 return result
         trace={}
         cards=[]
-        answer,subject=sessions[session].answer(text,trace=trace,related='auto',cards=cards)
+        try:
+            answer,subject=sessions[session].answer(text,trace=trace,related='auto',cards=cards)
+        except conversation.AmbiguousPerson as error:
+            if not server.desktop:
+                raise
+            from . import chat_route
+            return dict(read=True,rows=[],answer=str(error),subject=None,trace=trace,
+                        choices=[dict(chat_route.candidate(db,k),question=q) for k,q in error.questions.items()])
         if not server.desktop and any(e['kind'] in ('email_context','email_topic') for p in cards for e in p['entries']):
             for p in cards:
                 p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic')]
@@ -167,7 +199,11 @@ def action(server,item,*,planned=None):
                 other=store.contact(db,b if a==subject else a)
                 rows[0]['entries'].append(dict(kind='connection',value=other['name']+' ('+friendships.LEVELS[w-1].lower()+')',
                                                date=stamp[:10],ref='Confirmed by you',other=other['id'],level=friendships.LEVELS[w-1],stamp=stamp))
-        return dict(answer=answer,trace=trace,rows=rows,subject=subject)
+        result=dict(answer=answer,trace=trace,rows=rows,subject=subject)
+        if server.desktop and subject and len(rows)==1:
+            from . import chat_route
+            result['identities']=[chat_route.candidate(db,subject)]
+        return result
     if name=='process':
         return dict(results=inbox.drain(db))
     key=item.get('id')
@@ -227,6 +263,14 @@ class Handler(import_review.Handler):
             if route=='state':
                 db=self.server.db
                 profiles=mobile.snapshot(db)
+                if self.server.desktop:
+                    from . import photo_faces,chat_people
+                    chat_people.decorate(db,profiles['people'])
+                    people={p['id']:p for p in profiles['people']}
+                    for pair in photo_faces.pairs(db):
+                        a,b=pair['left'],pair['right']
+                        for key,other in ((a,b),(b,a)):
+                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count']))
                 return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
@@ -239,6 +283,15 @@ class Handler(import_review.Handler):
         route=self.path[len(self.server.prefix):]
         recap=False
         try:
+            if route=='upload' and self.headers.get('X-Source')=='photo-faces':
+                if not self.server.desktop or self.headers.get('Content-Type')!='application/octet-stream':
+                    return self.reply(b'',status=403)
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=15000000:
+                    raise ValueError('Choose a photo up to 15 MB.')
+                from . import photo_faces
+                result=photo_faces.inspect(self.server,self.rfile.read(size))
+                return self.reply(json.dumps(result).encode())
             if route=='upload' and self.headers.get('X-Source')=='sent-mail':
                 if not self.server.desktop or self.headers.get('Content-Type')!='application/octet-stream':
                     return self.reply(b'',status=403)
@@ -265,7 +318,10 @@ class Handler(import_review.Handler):
                 item=json.loads(self.rfile.read(size))
                 if not isinstance(item,dict):
                     raise ValueError('Invalid action')
-                if item.get('action')=='ask' and hasattr(self.server,'planner'):
+                if item.get('action')=='interpret' and hasattr(self.server,'planner'):
+                    from . import chat_route
+                    result=chat_route.route(self.server,item)
+                elif item.get('action')=='ask' and hasattr(self.server,'planner'):
                     from . import query_model
                     question=item.get('question')
                     if not isinstance(question,str) or not 0<len(question)<=2000:
@@ -369,6 +425,8 @@ def serve(db,path,port,trial=False):
         server.phone_prefix=prefix(path,'phone')
         from .query_model import Planner
         server.planner=Planner()
+        server.captures=OrderedDict()
+        server.photo_drafts=OrderedDict()
         server.phone=phone_link.PhoneLink()
         print(server.origin+server.prefix,flush=True)
         try:
