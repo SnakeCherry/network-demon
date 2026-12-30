@@ -34,6 +34,9 @@ def build(db):
                 category = 'company' if kind in ('employer', 'former', 'affiliation') else kind
                 target = category + ':' + normal(label)
                 nodes.setdefault(target, dict(label=label, kind=category))
+            elif kind=='memory':
+                target='memory:'+str(-item['claim'])
+                nodes.setdefault(target,dict(label=label,kind='memory'))
             elif kind in ('connection', 'introduction'):
                 targets = names.get(normal(label), [])
                 if len(targets) != 1:
