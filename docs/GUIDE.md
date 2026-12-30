@@ -500,3 +500,20 @@ file if you need the complete text. Drafts expire after 30 minutes.
 
 Ask Chat about a person to see conversation summaries, shared memories and
 any proposed follow-up. Expand Edit details to check the supporting records.
+
+### Finder runtime outside Documents
+
+If the launcher stalls while opening the checkout's Python environment, build
+with a dedicated uv environment. Run these commands from the project root.
+
+```sh
+support="$HOME/Library/Application Support/The Networker"
+mkdir -p "$support"
+if [ -f contact-rules.local.json ]; then
+  cp -np contact-rules.local.json "$support/contact-rules.local.json"
+fi
+ND_FACE_ENV="$support/uv-faces" ND_RULES="$support/contact-rules.local.json" bash mac/build.sh --faces
+```
+
+Keep that environment in place. The installed app uses the separate rules file.
+If you change the original rules, update the copy too.
