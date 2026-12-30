@@ -69,6 +69,12 @@ def merge(db, keep, duplicate):
 def apply_change(event, change):
     kind, old, new = (change[field] for field in ('kind', 'old', 'new'))
     facts = event['facts']
+    if kind=='introduction' and (facts.get(kind) or {}).get('name')==old:
+        if new:
+            facts[kind]['name']=new
+        else:
+            del facts[kind]
+        return
     if kind == 'education':
         matches = [p for p in event['periods'] if p['kind'] == kind and p['value'] == old]
         if not matches:

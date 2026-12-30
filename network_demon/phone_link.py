@@ -80,6 +80,8 @@ class PhoneLink:
         server.address=address
         server.origin=scheme+'://'+address
         server.desktop=False
+        if hasattr(desktop,'planner'):
+            server.planner=desktop.planner
         server.prefix=desktop.phone_prefix
         server.db,server.lock,server.policy=desktop.db,desktop.lock,desktop.policy
         server.sessions,server.trial=desktop.sessions.copy(),desktop.trial

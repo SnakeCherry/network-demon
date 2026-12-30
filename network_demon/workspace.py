@@ -120,6 +120,15 @@ def action(server,item):
         if direct is not None:
             sessions[session].clear()
             return dict(answer=direct,rows=[],subject=None,trace=dict(models=[],route='relationships'))
+        from . import study_search
+        study=study_search.QUESTION.fullmatch(text.strip().rstrip('?.!'))
+        if study:
+            result=study_search.search(db,study[1])
+            current=sessions[session]
+            current.ids=result['trace']['ids']
+            current.focus=None
+            current.version=current.revision()
+            return result
         if server.desktop:
             from . import network_search
             request=network_search.intent(text)
@@ -139,19 +148,22 @@ def action(server,item):
             answer=lookup.render(cards)
         rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
                    entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
-                                 ref=lookup.citation(e)) for e in p['entries']])
+                                 ref=lookup.citation(e),label=lookup.LABELS[e['kind']]) for e in p['entries']])
               for p in cards]
         if len(rows)==1 and subject and text.lower().startswith(('tell me about ','who is ','what do i know about ')):
             for a,b,w,stamp in db.execute('SELECT * FROM active_friendships WHERE a=? OR b=? ORDER BY weight DESC',(subject,subject)):
                 other=store.contact(db,b if a==subject else a)
                 rows[0]['entries'].append(dict(kind='connection',value=other['name']+' ('+friendships.LEVELS[w-1].lower()+')',
-                                               date=stamp[:10],ref='Confirmed by you'))
+                                               date=stamp[:10],ref='Confirmed by you',other=other['id'],level=friendships.LEVELS[w-1],stamp=stamp))
         return dict(answer=answer,trace=trace,rows=rows,subject=subject)
     if name=='process':
         return dict(results=inbox.drain(db))
     key=item.get('id')
     if type(key) is not int:
         raise ValueError('Select an item')
+    if server.desktop and name=='change-detail':
+        from . import profile_details
+        return profile_details.change(db,key,item)
     if server.desktop and name=='detail':
         return insights.detail(db,key,item)
     if name=='remember':
@@ -234,6 +246,32 @@ class Handler(import_review.Handler):
                     token=self.headers.get('X-Preview')
                     result=sent_mail.run(self.server.db,path,bool(token),confirmation=token,lock=self.server.lock)
                     return self.reply(json.dumps(result).encode())
+            if route=='action' and self.headers.get('Content-Type')=='application/json':
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=16384:
+                    raise ValueError('Invalid request size.')
+                item=json.loads(self.rfile.read(size))
+                if not isinstance(item,dict):
+                    raise ValueError('Invalid action')
+                if item.get('action')=='ask' and hasattr(self.server,'planner'):
+                    from . import query_model
+                    question=item.get('question')
+                    if not isinstance(question,str) or not 0<len(question)<=2000:
+                        raise ValueError('Check the question')
+                    # Model sees the question only. Never hold SQLite while generating.
+                    plan=self.server.planner.plan(question)
+                    item['question']=query_model.rewrite(question,plan)
+                    with self.server.lock:
+                        result=action(self.server,item)
+                    trace=result['trace']
+                    if plan:
+                        trace['models'].append('Mistral Nemo')
+                    trace['planner']=plan[0] if plan else 'unavailable'
+                    trace['rewritten']=item['question']!=question
+                else:
+                    with self.server.lock:
+                        result=action(self.server,item)
+                return self.reply(json.dumps(result).encode())
             with self.server.lock:
                 if route=='decision':
                     return super().do_POST()
@@ -278,11 +316,6 @@ class Handler(import_review.Handler):
                             originals.retain(self.server.db,raw)
                         except OSError:
                             result['archive_failed']=1
-                elif route=='action' and self.headers.get('Content-Type')=='application/json':
-                    item=json.loads(self.rfile.read(size))
-                    if not isinstance(item,dict):
-                        raise ValueError('Invalid action')
-                    result=action(self.server,item)
                 else:
                     return self.reply(b'',status=404)
             if recap:
@@ -318,12 +351,15 @@ def serve(db,path,port,trial=False):
         server.lock=threading.RLock()
         server.prefix=prefix(path,'desktop')
         server.phone_prefix=prefix(path,'phone')
+        from .query_model import Planner
+        server.planner=Planner()
         server.phone=phone_link.PhoneLink()
         print(server.origin+server.prefix,flush=True)
         try:
             server.serve_forever()
         finally:
             server.phone.stop()
+            server.planner.close()
 
 
 def exit_server():

@@ -168,12 +168,14 @@ function renderNetwork(frame,result){
     for(const group of result.groups){
       if(category!==group.category){
         category=group.category
-        frame.append(create('h3',category))
+        if(category)frame.append(create('h3',category))
       }
       const section=create('details','','networkHit')
       section.append(create('summary',group.title+' · '+group.members.length+' people'))
+      if(group.category==='')section.open=group===result.groups[0]&&group.title.startsWith('Student evidence')
       for(const member of group.members){
         open(section,member)
+        if(member.text)section.append(create('small',member.text))
         source(section,member)
       }
       frame.append(section)
@@ -200,7 +202,69 @@ function renderNetwork(frame,result){
   if(result.rows.length>5)frame.append(more)
 }
 
-async function ask(q,voiceFrame=null) {
+function detailEditor(person,entry,refresh){
+  const row=create('div','','factRow')
+  const link=!!entry.other
+  const kind=link?'friendship':entry.kind
+  const old=link?entry.level:entry.value
+  const label=link?'Friendship':entry.label||entry.kind
+  const source=entry.source||entry.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||
+    (entry.ref.includes('correction:')?'Edited by you':entry.ref.startsWith('note ')?'Saved note':'You')
+  const info=create('div','','factInfo')
+  const value=create('div',entry.value)
+  const meta=create('small',[label,source,entry.date].filter(Boolean).join(' · '))
+  info.append(meta,value)
+  const buttons=create('div','','factActions')
+  const edit=create('button','Edit','bare')
+  const remove=create('button','Delete','bare danger')
+  buttons.append(edit,remove)
+  const error=create('small','','factError')
+  error.setAttribute('role','alert')
+  row.append(info,buttons,error)
+  async function save(replacement){
+    if(replacement===null&&!confirm('Delete this '+label.toLowerCase()+' from '+person.name+'’s profile?\n\n'+entry.value+'\n\nOriginal messages and imports will stay unchanged.'))return
+    const controls=row.querySelectorAll('button,input,textarea,select')
+    for(const b of controls)b.disabled=true
+    try{
+      await bridge.changeDetail({id:person.id,person:person.name,kind,ref:link?entry.stamp:entry.ref,other:entry.other,old,replacement})
+      await refresh(row)
+      notify(replacement===null?'Detail deleted':'Detail updated')
+    }catch(e){
+      error.textContent=e.message
+      for(const b of controls)b.disabled=false
+    }
+  }
+  remove.onclick=()=>save(null)
+  edit.onclick=()=>{
+    error.textContent=''
+    const field=create(link?'select':old.length>75?'textarea':'input','')
+    if(link)for(const level of ['Acquaintances','Friends','Close friends'])field.add(new Option(level,level))
+    field.value=old
+    field.maxLength=1000
+    field.setAttribute('aria-label','Edit '+label.toLowerCase())
+    const submit=create('button','Save changes')
+    const cancel=create('button','Cancel','bare')
+    const close=()=>{
+      field.replaceWith(value)
+      buttons.replaceChildren(edit,remove)
+      error.textContent=''
+      edit.focus()
+    }
+    cancel.onclick=close
+    submit.onclick=()=>save(field.value)
+    field.onkeydown=e=>{
+      if(e.key==='Escape')close()
+      if(e.key==='Enter'&&field.tagName==='INPUT'&&!e.isComposing){e.preventDefault();submit.click()}
+    }
+    value.replaceWith(field)
+    buttons.replaceChildren(submit,cancel)
+    field.focus()
+    field.select?.()
+  }
+  return row
+}
+
+async function ask(q,voiceFrame=null,replaceFrame=null) {
   const original=q.trim()
   q=original.replace(/[\u200B\u200E\u200F\u2060\uFEFF]/g,'').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey|hi|okay|ok|um|uh)[, ]+(?=(?:who|what|why|where|how|do|can|could|would|tell|show|remind|find)\b)/i,'')
@@ -209,17 +273,19 @@ async function ask(q,voiceFrame=null) {
   q=q.replace(/^do i know (?:someone|anybody) (at|who) /i,'Do I know anyone $1 ')
     .replace(/^(?:do i know anyone|who do i know) who (?:can|could) help (?:me )?with /i,'Who can help with ')
   if(!q)return
-  if(!snapshot) return notify('Import a profile file in Files first.')
+  if(!snapshot)return notify('Import a profile file in Files first.')
   let result
-  if(bridge&&(!(bridge.desktop()&&/^(?:who (?:did i|have i) |how do i know |what (?:did|have) (?:we|i) (?:discuss|talk|email))/i.test(q))&&memory(snapshot.people,q,session.focus)||(/^(which|who) (of |among )?(them|those|these) /i.test(q)&&session.ids.length))){
-    result=session.answer(snapshot.people,q)
-    bridge.reset()
-  }else if(bridge){
+  if(bridge){
     $('#search button').disabled=true
+    const waiting=setTimeout(()=>{ $('#sendQuestion').textContent='Searching…' },450)
     try {
       if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
       const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
       result=await bridge.ask(named)
+      if(result&&!result.network&&!result.rows.length&&/^(No matching|Which person)/.test(result.message||'')){
+        const local=memory(snapshot.people,q,session.focus)
+        if(local?.rows.length)result=local
+      }
       // Retry only an empty keyword search for an explicit profile request.
       // Keep ambiguity, restrictions and missing-field responses intact.
       if(result && !result.rows.length && result.message==='No matching evidence in accepted notes.' &&
@@ -236,7 +302,7 @@ async function ask(q,voiceFrame=null) {
         session.ids=result.rows.map(p=>p.id)
       }
     }
-    finally {$('#search button').disabled=false}
+    finally {clearTimeout(waiting);$('#sendQuestion').textContent='Send';$('#search button').disabled=false}
   }
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
@@ -269,6 +335,7 @@ async function ask(q,voiceFrame=null) {
     frame.append(recap)
     if(!person.entries.length)frame.append(create('p','You’ve saved this contact. Add a note about how you met.'))
     const sources=create('details','')
+    let editing=false
     sources.append(create('summary','Sources and dates'))
     for(const e of person.entries){
       if(['phone','website','email'].includes(e.kind)){
@@ -284,6 +351,22 @@ async function ask(q,voiceFrame=null) {
     const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
     if(bridge&&full&&result.rows.length===1&&result.subject===person.id){
       if(bridge.desktop()){
+        editing=true
+        const panel=create('details','','factPanel')
+        panel.append(create('summary','Edit details ('+person.entries.length+') · Sources and dates'))
+        const reload=async row=>{
+          const index=[...panel.querySelectorAll('.factRow')].indexOf(row)
+          const updated=await ask('Tell me about #'+person.id,null,frame)
+          if(!updated)return
+          const next=updated.querySelector('.factPanel')
+          if(next&&index>=0){
+            next.open=true
+            const entries=next.querySelectorAll('.factRow')
+            const button=entries[Math.min(index,entries.length-1)]?.querySelector('button')
+            ;(button||next.querySelector('summary')).focus()
+          }
+        }
+        for(const e of person.entries)panel.append(detailEditor(person,e,reload))
         const edit=create('button','Edit contact','bare')
         edit.onclick=()=>bridge.manage(person,frame)
         const form=create('form','','quickDetail')
@@ -292,19 +375,28 @@ async function ask(q,voiceFrame=null) {
         field.setAttribute('aria-label',field.placeholder)
         field.required=true
         field.maxLength=240
-        form.append(field,create('button','Save'))
+        const save=create('button','Save')
+        save.disabled=true
+        field.oninput=()=>{save.disabled=!field.value.trim()}
+        form.append(field,save)
         form.onsubmit=e=>{e.preventDefault();saveDetail(person,field.value,field)}
         const remove=create('button','Delete contact','bare danger')
         remove.type='button'
         remove.onclick=()=>bridge.deleteContact(person,frame,remove)
-        frame.append(form,edit,remove)
+        frame.append(form)
+        if(person.entries.length)frame.append(panel)
+        frame.append(edit,remove)
+        bridge.recap(recap,person,(item,day)=>detailEditor(person,{
+          kind:'recap',label:'WhatsApp summary',ref:String(item.id),date:day,
+          source:'Chat '+item.archive+' · Line '+item.line,value:item.summary
+        },reload))
       }
-      bridge.recap(recap,person)
+      if(!editing)bridge.recap(recap,person)
       const matches=create('div','','inlineReview')
       frame.append(matches,rememberForm(person),workplaceForm(person))
       bridge.profileMatches(matches,person,()=>ask('Tell me about #'+person.id))
     }
-    if(person.entries.length)frame.append(sources)
+    if(!editing&&person.entries.length)frame.append(sources)
   }
 
   if(result.subject) {
@@ -312,6 +404,14 @@ async function ask(q,voiceFrame=null) {
       const person=snapshot.people.find(p=>p.id===result.subject)
       if(person&&/workplace/i.test(result.message))frame.append(rememberForm(person),workplaceForm(person))
     }
+  }
+  if(replaceFrame){
+    if(!result.subject||!result.rows.length)throw Error('Reopen the profile to refresh its details.')
+    const draft=replaceFrame.querySelector('.quickDetail input')?.value
+    const field=frame.querySelector('.quickDetail input')
+    if(field&&draft){field.value=draft;field.oninput()}
+    replaceFrame.replaceWith(frame)
+    return frame
   }
   if(voiceFrame&&!voiceFrame.isConnected)return
   if(voiceFrame)voiceFrame.after(frame)
@@ -327,8 +427,10 @@ async function saveDetail(person,value,field){
   field.disabled=true
   try{
     await bridge.detail({id:person.id,person:person.name,value})
+    const profile=field.closest('.quickDetail')?.closest('article')
     field.value=''
-    await ask('Tell me about #'+person.id)
+    if(profile)field.oninput()
+    await ask('Tell me about #'+person.id,null,profile)
     notify('Saved to '+person.name)
   }catch(error){notify(error.message)}
   finally{field.disabled=false}
@@ -343,7 +445,7 @@ $('#search').onsubmit=e=>{
       text.match(new RegExp('^I and (.+?) '+action+'\\b','i')) ||
       text.match(new RegExp('^I '+action+' .+? with (.+?)[.!]?$','i'))
     const together=new RegExp('^we '+action+'\\b','i').test(text)
-    const match=shared||together&&[text,'we']||text.match(/^(.+?)(?::\s*|\s+(?=(?:runs|leads|heads|likes|loves|enjoys|works at|studies at|is a|is an|is interested in)\s))(.+)$/i)
+    const match=shared||together&&[text,'we']||text.match(/^(.+?)(?::\s*|\s+(?=(?:runs|leads|heads|likes|loves|enjoys|works at|studies at|is (?:currently )?studying at|is a|is an|is interested in)\s))(.+)$/i)
     if(match){
       const who=match[1].toLowerCase()
       const hits=snapshot.people.filter(p=>/^(he|she|they|we)$/.test(who)?p.id===session.focus:

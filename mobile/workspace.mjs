@@ -615,7 +615,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
   setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
-  async function recap(container,person){
+  async function recap(container,person,editor){
     if(!online||setup.hidden)return
     let items
     try{items=await request('recap/'+person.id)}catch{return}
@@ -626,9 +626,9 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     add(more,'summary','Earlier conversations')
     for(const [i,item] of items.entries()){
       const parent=i<7?container:more
-      const entry=add(parent,'p',item.summary)
       const day=new Date(item.day+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
-      add(entry,'small',day+' · Chat '+item.archive+' · Line '+item.line)
+      if(editor)parent.append(editor(item,day))
+      else add(add(parent,'p',item.summary),'small',day+' · Chat '+item.archive+' · Line '+item.line)
     }
     if(items.length>7)container.append(more)
     const questions=items.map(m=>m.question).filter(Boolean).slice(0,2)
@@ -723,7 +723,10 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     }
     return {rows:[],message:summary,render:show}
   }
-  return {manage,deleteContact,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async detail(data){
+  return {manage,deleteContact,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+    await post({...data,action:'change-detail'})
+    await sync()
+  },async detail(data){
     await post({...data,action:'detail'})
     await sync()
   },async remember(data){
@@ -744,9 +747,11 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     q=q.replace(/#(\d+)\b/g,'$1')
     try{
       const result=await post({action:'ask',session,question:q})
-      if(result.trace.route==='network search')return {...result,network:true,message:result.answer}
+      const method=result.trace.planner==='unavailable'?'Local model unavailable · using saved evidence':
+        result.trace.rewritten?'Local model · matched to saved evidence':result.trace.models.includes('MiniLM')?'Possible matches based on related wording.':''
+      if(result.trace.route==='network search')return {...result,network:true,method,message:result.answer}
       return {rows:result.rows||[],subject:result.subject,
-        method:result.trace.models.length?'Possible matches based on related wording.':'',message:result.rows?.length?'':result.answer}
+        method,message:result.rows?.length?'':result.answer}
     }catch(e){
       if(e instanceof TypeError){online=false;state('Offline · using saved profiles',true);return null}
       return {rows:[],message:e.message}
