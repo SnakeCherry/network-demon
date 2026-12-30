@@ -32,7 +32,7 @@ def snapshot(db, cutoff=None):
             ELSE payload END AS payload FROM evidence_versions
             WHERE {where} AND origin IN ('contacts','merges','deleted_contacts',
             'notes','reviews','corrections','contact_imports','mail_messages',
-            'mail_recipients','chat_evidence','chat_memories') ORDER BY id""",args):
+            'mail_recipients','chat_evidence','chat_memories','pair_status') ORDER BY id""",args):
         records[row['origin']][tuple(json.loads(row['locator']))] = (row['id'],json.loads(row['payload']))
     active = {r['id'] for r in db.execute('SELECT id FROM active_contacts')}
     names = {i:p['name'] for (i,),(_,p) in records['contacts'].items()
@@ -56,6 +56,11 @@ def snapshot(db, cutoff=None):
             if source=='import:durham-default':
                 continue  # A retired automatic default never verified employment.
             add(a,row['predicate'],b,row['observed_at'],source,[row['evidence_id']])
+
+    for (a,b,kind),(eid,status) in records['pair_status'].items():
+        if a in names and b in names:
+            for left,right in ((a,b),(b,a)):
+                add(left,status['label'],names[right],status['updated'],'Status recorded by you',[eid],target=right)
 
     links = {i:(eid,r['contact']) for (i,),(eid,r) in records['contact_imports'].items()
              if r['state']=='attached' and r['contact'] in names}

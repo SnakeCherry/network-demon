@@ -85,6 +85,7 @@ def suppress(db,people):
         for key,other,name in ((a,b,second),(b,a,first)):
             if key not in people:
                 continue
+            people[key].setdefault('former_ids',[]).append(other)
             people[key].setdefault('former_connections',[]).append(' '.join(name.casefold().split()))
             if owner==other:
                 people[key]['former_owner_friend']=True

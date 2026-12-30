@@ -414,7 +414,7 @@ def network_profiles(db, *, include_edges=False):
             WHERE kind='draft' AND state='paused' AND contact IS NOT NULL""")}
         from itertools import groupby
         notes = db.execute("""SELECT n.id,n.created,n.body,r.data,n.contact,c.id AS amendment,
-                                  c.kind,c.old,c.new FROM notes n JOIN reviews r ON r.note=n.id
+                                  c.kind,c.old,c.new,c.created AS amended FROM notes n JOIN reviews r ON r.note=n.id
                                LEFT JOIN corrections c ON c.note=n.id
                                WHERE r.state='accepted' AND n.contact IN (SELECT id FROM active_contacts)
                                ORDER BY n.id,c.id""")
@@ -422,7 +422,8 @@ def network_profiles(db, *, include_edges=False):
             batch = list(rows)
             row = batch[0]
             person = people[row['contact']]
-            edits = [dict(kind=c['kind'],old=c['old'],new=c['new']) for c in batch if c['amendment']]
+            edits = [dict(id=c['amendment'],note=row['id'],created=c['amended'],kind=c['kind'],
+                          old=c['old'],new=c['new']) for c in batch if c['amendment']]
             note = {k: row[k] for k in ('id','created','body','data')}
             person['history'].append(_encounter(note,person,edits))
         from . import social

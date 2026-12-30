@@ -102,6 +102,9 @@ def query(db,text,*,related=None):
             other=str(pair['right'] if pair['left']==ids[0] else pair['left'])
             if other in ended:
                 continue
+            pair_status=statuses.get((pair['left'],pair['right']),{})
+            if pair_status.get('dating')==social.BREAKUP and other not in found:
+                continue
             evidence=photo_faces.evidence(pair)
             weight,label=found.get(other,(0,'Likely connection'))
             found[other]=(weight or photo_faces.strength(pair),label+' · '+evidence)
