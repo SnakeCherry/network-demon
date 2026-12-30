@@ -169,6 +169,8 @@ dialog.newProfile::backdrop{background:#12393266}
 .captureChoice{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #baccc2;cursor:pointer}
 .captureChoice input{width:20px;height:20px;flex:none;accent-color:var(--green)}
 .captureChoice small{display:block}
+.captureChoice span:has(textarea){flex:1;min-width:0}
+.captureChoice textarea,.identityChoice input{display:block;width:100%;margin:10px 0;font:inherit;color:inherit;line-height:1.45}
 #attach{flex:none;font-size:1.5rem;line-height:1;padding:6px 10px}
 .faceTag,.photoPair{display:flex;align-items:center;gap:14px;margin:12px 0}
 .faceTag img{width:86px;height:86px;border-radius:14px}

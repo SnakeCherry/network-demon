@@ -1,0 +1,4 @@
+interface:
+  display_name: "Networker Recall"
+  short_description: "Turn saved conversations into clear, grounded contact summaries"
+  default_prompt: "Use $networker-recall to describe what I discussed with this person from the supplied evidence."

@@ -149,3 +149,47 @@ class ChatCapture(TestCase):
             facts=[dict(kind='detail',value='Instagram @wrong')])
         with self.assertRaises(ValueError):
             chat_capture.profile_facts(self.host.planner,'May has an Instagram account @may42')
+
+    def test_name_components_keep_other_parts(self):
+        from the_networker import chat_route
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES('Sam Lee Hall'),('Sam Lake')")
+        for text,action,current,replacement,expected in [
+            ("Sam Lee Hall's first name is Sami",'given','Sam Lee Hall','Sami','Sami Lee Hall'),
+            ("Change his last name to de Silva",'surname','de Silva','de Silva','Sam Lee de Silva'),
+            ("His first name is Sammy and last name is Grey",'rename','Sammy Grey','Sammy Grey','Sammy Grey'),
+            ("Correct his name to Sami",'rename','','Sami','Sami Lee Hall')]:
+            self.host.planner.predict.return_value=dict(action=action,current=current,replacement=replacement)
+            result=chat_route.rename(self.host,dict(text=text,focus=4))
+            self.assertEqual([p['replacement'] for p in result['rename']],[expected])
+        self.assertEqual(store.contact(self.db,4)['name'],'Sam Lee Hall')
+        self.host.planner.predict.return_value=dict(action='given',current='',replacement='Sam')
+        self.assertNotIn('rename',chat_route.rename(self.host,dict(text='His first name is Sam',focus=4)))
+
+    def test_linkedin_review_without_raw_messages(self):
+        from unittest.mock import patch
+        from the_networker import chat_route,chat_people,mobile
+        text=("My note: We met | May West sent the following messages at noon "
+              "Options for the message from May: Let's review your draft. Let's review your draft. "
+              "Options for the message from Jo: I will call you at noon.")
+        self.host.planner.predict.side_effect=[{'lines':[1,2]},{'summary':'May offered to review your draft.'}]
+        with patch.object(chat_people,'owner',return_value=('Jo Lake',{'jo'})):
+            draft=chat_route.route(self.host,dict(text=text,session='s'))
+        self.assertTrue(draft['linkedin'])
+        self.assertTrue(draft['changes'][0]['inferred'])
+        self.assertTrue(draft['changes'][0]['value'].endswith('We met'))
+        self.assertEqual(self.db.execute('SELECT count(*) FROM claims').fetchone()[0],0)
+        recap='May offered to review your draft. You met later.'
+        chat_capture.save(self.host,dict(session='s',token=draft['token'],selected=[0],recap=recap))
+        row=self.db.execute('SELECT contact,kind,value,quote FROM claims').fetchone()
+        self.assertEqual(tuple(row)[:3],(3,'discussion',recap))
+        self.assertNotIn('noon',row['quote'])
+        self.assertNotIn(recap,str(mobile.snapshot(self.db)))
+        self.host.sessions=OrderedDict()
+        result=workspace.action(self.host,dict(action='ask',session='s',question='What did I discuss with May West?'))
+        self.assertIn(recap,str(result['rows']))
+
+        self.host.planner.predict.side_effect=None
+        self.host.planner.predict.return_value=dict(tool='linkedin_recap',term='May West')
+        result=chat_route.route(self.host,dict(text='What did May West and I discuss on LinkedIn?',session='s'))
+        self.assertEqual([e['value'] for e in result['rows'][0]['entries']],[recap])
