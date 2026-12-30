@@ -37,6 +37,22 @@ class PhotoReview(TestCase):
         identity.merge(self.db,3,1)
         self.assertEqual(photo_faces.pairs(self.db),[dict(left=2,right=3,count=1)])
 
+    def test_inferred_connections_follow_confirmed_photos(self):
+        from network_demon import friendships
+        self.save('one')
+        self.tags[1]=dict(id=3,name='Alex')
+        self.save('two')
+        self.save('three')
+        related=[]
+        answer=friendships.query(self.db,'Who knows Sam?',related=related)
+        self.assertEqual(related,[3,2])
+        self.assertIn('Alex · Likely connection · 2 shared photos',answer)
+        self.assertIn('Sam · Likely connection · 1 shared photo',friendships.query(self.db,'Who knows Pat?'))
+        self.assertNotIn('Alex',friendships.query(self.db,"Who are Sam's friends?"))
+        friendships.set_link(self.db,1,2,'Friends')
+        self.assertIn('Pat · Friends · 1 shared photo',friendships.query(self.db,'Who knows Sam?'))
+        self.assertLess(photo_faces.connection_strength(100),1)
+
     def test_reject_stale_duplicate_and_expired(self):
         for bad in [dict(id=1,name='Sam'),dict(id=2,name='Someone else')]:
             self.tags[1]=bad

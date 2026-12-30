@@ -286,7 +286,7 @@ async function chatAction({tool,term},text){
     const people=new Map(snapshot.people.map(p=>[p.id,p]))
     const pairs=snapshot.people.flatMap(p=>(p.photos||[]).filter(e=>focus?p.id===focus:p.id<e.id)
       .map(e=>({left:p,right:people.get(e.id),count:e.count}))).filter(pair=>pair.right).sort((a,b)=>b.count-a.count)
-    return {rows:[],message:pairs.length?'Confirmed appearances together':'No shared photos found. Attach a group photo to identify people.',render:box=>{
+    return {rows:[],message:pairs.length?'Shared photos suggest a closer connection':'No shared photos found. Attach a group photo to identify people.',render:box=>{
       for(const {left,right,count} of pairs){
         const row=create('div','','photoPair')
         for(const person of [left,right]){
@@ -739,7 +739,7 @@ async function attachPhoto(file){
       for(const control of controls)control.disabled=true
       const result=await bridge.savePhoto(draft.token,tags,remember.checked)
       const names=tags.filter(Boolean).map(t=>t.name)
-      panel.replaceChildren(create('p',names.join(', ')+(result.count>1?' appeared together in this photo.':' identified in this photo.')))
+      panel.replaceChildren(create('p',names.join(', ')+(result.count>1?' appeared together. This photo strengthens their connection on the map.':' identified in this photo.')))
       for(const tag of tags.filter(Boolean)){
         const open=create('button',tag.name,'bare')
         open.onclick=()=>ask('Tell me about #'+tag.id)
@@ -751,7 +751,7 @@ async function attachPhoto(file){
       for(const control of controls)control.disabled=false
     }
   }
-  panel.append(choice,create('small','Only confirmed tags and optional face data are saved. A shared photo does not establish friendship.'),error,save,discard,documentButton)
+  panel.append(choice,create('small','Only confirmed tags and optional face data are saved. Shared photos suggest a closer connection. Friendship labels stay as you set them.'),error,save,discard,documentButton)
 }
 $('#attachment').onchange=async e=>{
   const files=Array.from(e.target.files)

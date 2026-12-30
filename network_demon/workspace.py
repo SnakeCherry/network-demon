@@ -270,7 +270,8 @@ class Handler(import_review.Handler):
                     for pair in photo_faces.pairs(db):
                         a,b=pair['left'],pair['right']
                         for key,other in ((a,b),(b,a)):
-                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count']))
+                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count'],
+                                    strength=photo_faces.connection_strength(pair['count'])))
                 return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
