@@ -88,3 +88,21 @@ def suppress(db,people):
             people[key].setdefault('former_connections',[]).append(' '.join(name.casefold().split()))
             if owner==other:
                 people[key]['former_owner_friend']=True
+
+
+def options(label):
+    from .friendships import LEVELS
+    return (DATING,BREAKUP) if label in (DATING,BREAKUP) else (*LEVELS,ENDED)
+
+
+def existing(db,ids,label):
+    from .friendships import LEVELS
+    kind = STATES.get(label,'friendship')
+    row = db.execute('SELECT label FROM pair_status WHERE a=? AND b=? AND kind=?',(*ids,kind)).fetchone()
+    if row:
+        return row[0]
+    if kind=='friendship':
+        row=db.execute('SELECT weight FROM friendships WHERE a=? AND b=?',ids).fetchone()
+        if row:
+            return LEVELS[row[0]-1]
+    return None

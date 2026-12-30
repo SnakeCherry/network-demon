@@ -1,7 +1,7 @@
 """Interpret personal updates offline. Only reviewed, server-held proposals can write."""
 import re
 import secrets
-from . import store, identity, enrichment, lookup, friendships, chat_people
+from . import store, identity, enrichment, lookup, friendships, chat_people, social
 
 KINDS=('memory','relationship','link','location','likes','dislikes','employer','former',
        'education','role','met','specialism','detail','introduction','offer')
@@ -20,7 +20,9 @@ If unclear use clarify. Never answer. Extract separate changes for independent f
 from the message or supplied context. Resolve pronouns from context. Use Me for the speaker.
 memory = shared event with ALL participants including Me if involved. Keep time, frequency and activity
 in a short faithful sentence. Never include unrelated clauses. 'We' means Me and the relevant people.
-link = two other people, value Acquaintances for knows, Friends for friends or Close friends.
+link = two people, including Me if appropriate. Use Acquaintances for knows, Friends or Close friends.
+Explicit romantic partners use Dating. A breakup is No longer dating. Ended friendships use No longer friends.
+Do not infer dating or a relationship change from a photo, video, event or time spent together.
 relationship = one person's relationship to Me, e.g. Friend. For shared social activities suggest Friend
 for each participant with inferred=true unless explicit. Never assume everyone knows each other.
 A job title is a role, not a workplace. For work, return employer (organisation only) and role separately.
@@ -122,6 +124,15 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
         ids={resolve(db,n,text,context,choices) for n in names}
         speaker=0 in ids
         ids.discard(0)
+        if kind=='relationship' and value in social.STATES and len(ids)==1:
+            kind,speaker='link',True
+        if kind=='link' and speaker and len(ids)==1:
+            primary=chat_people.primary(db)
+            if primary:
+                ids.add(primary)
+                speaker=False
+            elif value in social.STATES:
+                raise ValueError('Identify your own saved profile first.')
         if speaker and kind=='link' and len(ids)==1:
             kind='relationship'
             value={'Friends':'Friend','Close friends':'Close friend','Acquaintances':'Acquaintance'}.get(value,value)
@@ -140,10 +151,13 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
                 raise ValueError('This correction doesn’t match the last saved entry.')
             before=previous
         if kind=='link':
-            if value not in friendships.LEVELS:
+            if value not in social.options(value):
                 raise ValueError('Check the relationship level.')
-            if db.execute('SELECT 1 FROM friendships WHERE a=? AND b=?',sorted(ids)).fetchone():
+            current=social.existing(db,sorted(ids),value)
+            if current==value:
                 continue
+            if current:
+                before=dict(ids=sorted(ids),value=current)
         elif kind!='memory':
             key=next(iter(ids))
             if db.execute("SELECT 1 FROM claims WHERE contact=? AND kind=? AND value=? COLLATE NOCASE AND state='accepted'",
@@ -162,6 +176,9 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
         if kind=='link' and value!='Acquaintances' and 'friend' not in text.casefold():
             inferred=True
         row=dict(kind=kind,ids=sorted(ids),speaker=speaker,value=value,inferred=inferred,before=before)
+        if kind=='link':
+            row['revision']=social.revision(db,row['ids'])
+            row['inferred'] |= bool(before or value in social.STATES)
         if row not in rows:
             rows.append(row)
     return rows
@@ -214,7 +231,7 @@ def interpret(server,item,*,personal=None,linkedin=False):
         identities=[candidate(db,k) for k in sorted({k for row in rows for k in row['ids']})]
         return dict(token=token,linkedin=linkedin,identities=identities,changes=[dict(label=lookup.LABELS.get(r['kind'],'Relationship'),
             people=labels(r),value=r['value'],inferred=r['inferred'],
-            levels=friendships.LEVELS if r['kind']=='link' else None,
+            levels=social.options(r['value']) if r['kind']=='link' else None,
             before=dict(people=labels(r['before']),value=r['before']['value']) if r['before'] else None) for r in rows])
 
 
@@ -237,6 +254,15 @@ def save(server,item):
         for key,name in draft['names'].items():
             if store.contact(db,key)['name']!=name:
                 raise ValueError('A profile changed. Review the message again.')
+        reviewed=set()
+        for index in sorted(set(selected)):
+            row=draft['rows'][index]
+            if row['kind']!='link':
+                continue
+            key=(*row['ids'],social.STATES.get(row['value'],'friendship'))
+            if key in reviewed or row['revision']!=social.revision(db,row['ids']):
+                raise ValueError('This relationship changed. Review it again.')
+            reviewed.add(key)
         for index in sorted(set(selected)):
             row=draft['rows'][index]
             kind,ids,value,before=(row[k] for k in ('kind','ids','value','before'))
@@ -264,11 +290,9 @@ def save(server,item):
                                   version=before['version']+1 if before else 1))
             elif kind=='link':
                 value=levels.get(str(index),value)
-                if value not in friendships.LEVELS:
+                if value not in social.options(row['value']):
                     raise ValueError('Choose a relationship level.')
-                if not db.execute('INSERT OR IGNORE INTO friendships(a,b,weight) VALUES(?,?,?)',
-                                  (*ids,friendships.LEVELS.index(value)+1)).rowcount:
-                    raise ValueError('This link already exists. Review the profiles.')
+                social.apply(db,*ids,value)
             else:
                 if before and not db.execute("""UPDATE claims SET state='revoked',decided=CURRENT_TIMESTAMP
                     WHERE id=? AND contact=? AND kind=? AND value=? AND state='accepted'""",
