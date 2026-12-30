@@ -88,20 +88,21 @@ def decode(item):
         valid = (image_input.supported(raw) if kind == 'image'
                  else raw.startswith((b'OggS', b'\x1aE\xdf\xa3', b'RIFF', b'ID3', b'\xff\xfb'))
                  or raw[4:8] == b'ftyp')
-        if valid and len(raw) <= 15_000_000:
+        if valid and (kind == 'image' or len(raw) <= 15_000_000):
             return key, sent, kind, None, raw
     raise ValueError('Invalid or oversized mobile capture')
 
 
 def receive(db, path):
     with path.open('rb') as file:
-        raw = file.read(32_000_001)
-    if len(raw) > 32_000_000:
-        raise ValueError('Import a smaller batch')
-    batch = json.loads(raw)
+        batch = json.load(file)
     if (not isinstance(batch, dict) or batch.get('format') != 'nd-outbox-1'
             or not isinstance(batch.get('items'), list) or not 1 <= len(batch['items']) <= 500):
         raise ValueError('Expected a mobile outbox')
+    image_bytes = sum(len(item['data']) for item in batch['items']
+                      if isinstance(item,dict) and item.get('kind')=='image' and isinstance(item.get('data'),str))
+    if path.stat().st_size - image_bytes > 32_000_000:
+        raise ValueError('Import a smaller batch of non-photo captures')
     added = 0
     with db:
         db.execute('BEGIN IMMEDIATE')
