@@ -17,13 +17,15 @@ No longer dating = dated previously, separated or broke up. This does not mean n
 No longer friends = friendship ended or explicitly not friends anymore. Keep historical memories.
 Friends and Close friends apply only when explicitly stated. A couple can also be friends.
 For questions: pair asks about two specific people. partners asks who someone is dating.
-former asks about past links. Questions never update. Return other for speculation, photos,
-a shared activity, ambiguous references, or other messages. Never deduce a status from appearances.
+former asks about past links. Questions never update. An explicit statement of current status
+takes priority over old pictures, memories and earlier activities mentioned in the same text.
+Return other for speculation, ambiguous references, or activity without an explicit status.
 Being in the same photo, meeting up, working together or liking someone does not establish friendship.
 Former closeness alone doesn't imply a friendship ended. Return only JSON.
 "Lee is Mara Chen's girlfriend" = update, ["Lee","Mara Chen"], ["Dating"].
 "Lee and I used to date and we're still friends" = update, ["Lee","Me"], ["No longer dating","Friends"].
 "Sam and Kai were great coworkers" = other, [], [].
+"Alex and Ray are in 40 videos but stopped being friends" = update, ["Alex","Ray"], ["No longer friends"].
 "Who is dating Pat?" = partners, ["Pat"], [].
 "Did Rei and Kai break up?" = pair, ["Rei","Kai"], [].
 "Kai and Rei aren't friends anymore" = update, ["Kai","Rei"], ["No longer friends"]."""
