@@ -114,6 +114,8 @@ def connect(path, *, uri=False, check_same_thread=True):
             db.execute("PRAGMA user_version=1")
     from . import conversation_store
     conversation_store.migrate(db)
+    from . import evidence
+    evidence.migrate(db)
     return db
 
 
