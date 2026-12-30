@@ -578,7 +578,7 @@ $('#load').onchange=async e=>{
 }
 function download(items) {
   const blob=new Blob([JSON.stringify({format:'nd-outbox-1',items})],{type:'application/json'})
-  if(blob.size>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
+  if(blob.size-items.reduce((n,item)=>n+(item.kind==='image'?item.data.length:0),0)>32000000 || items.length>500) return notify('Large outbox. Export items individually.')
   const url=URL.createObjectURL(blob)
   const link=Object.assign(document.createElement('a'),{href:url,download:'nd-'+Date.now()+'.json'})
   link.click()
@@ -595,7 +595,7 @@ async function refresh() {
       const cursor=request.result
       if(!cursor) return
       const {id,kind,sent,data}=cursor.value
-      size+=data.length
+      if(kind!=='image')size+=data.length
       items.push({id,kind,sent,data:kind==='text'?data:''})
       cursor.continue()
     }
@@ -638,7 +638,8 @@ async function capture(kind,data) {
   if(bridge)await bridge.sync(true)
 }
 async function media(kind,file) {
-  if(!file.size || file.size>15000000) throw Error('Choose a nonempty file under 15 MB.')
+  if(!file.size)throw Error('Choose a nonempty file.')
+  if(kind!=='image'&&file.size>15000000)throw Error('Use a recording under 15 MB.')
   const bytes=new Uint8Array(await file.arrayBuffer())
   const head=String.fromCharCode(...bytes.slice(0,12))
   if(!(kind==='image' ? /^(\x89PNG\r\n\x1a\n|\xff\xd8\xff|[\s\S]{4}ftyp(?:heic|heix|hevc|hevx|mif1|msf1))/.test(head) :
@@ -649,7 +650,7 @@ async function media(kind,file) {
 }
 $('#attach').onclick=()=>$('#attachment').click()
 async function attachPhoto(file){
-  if(!file.size||file.size>15000000)throw Error('Choose a photo under 15 MB.')
+  if(!file.size)throw Error('Choose a nonempty photo.')
   const frame=create('article','')
   const panel=create('div','','photoReview')
   frame.append(create('h2',file.name),panel)
