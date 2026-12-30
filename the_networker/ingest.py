@@ -85,6 +85,12 @@ def candidates(db,name):
     return [dict(id=k,name=store.contact(db,k)['name']) for k in ids]
 
 
+def reference(row):
+    if row.get('claim'):
+        return str(row['claim'])
+    return f"note:{row['note']}:{row['kind']}:{normal(row['value'])}"
+
+
 def existing(db,ids,kind,value):
     ids=sorted(ids)
     if kind=='memory':
@@ -98,7 +104,7 @@ def existing(db,ids,kind,value):
         if row['kind']!=kind:
             continue
         if normal(row['value'])==normal(value):
-            return row.get('claim') or 'note:'+str(row['note']),[]
+            return reference(row),[]
         if kind in ('employer','location','role','relationship','education'):
             previous.append(row['value']+' ('+row['created'][:10]+')')
     return None,previous
@@ -113,8 +119,17 @@ def preview(server,path,filename):
     results=analyse(server.planner,groups)
     with server.lock:
         db=server.db
+        proposals={}
         for row in results:
             row['options']=[candidates(db,n) for n in row['names']]
+            if row['kind'] in ('employer','location','role','relationship','education'):
+                row['compare']={}
+                for candidate in row['options'][0]:
+                    key=candidate['id']
+                    _,prior=existing(db,[key],row['kind'],row['value'])
+                    proposed=proposals.setdefault((key,row['kind']),[])
+                    row['compare'][key]=prior+[v+' (this file)' for v in proposed if normal(v)!=normal(row['value'])]
+                    proposed.append(row['value'])
             if all(len(options)==1 for options in row['options']):
                 ids=[opts[0]['id'] for opts in row['options']]
                 ref,previous=existing(db,ids,row['kind'],row['value'])
@@ -190,7 +205,7 @@ def save(server,item):
 
 def decorate(db,entries,output):
     for fact,entry in zip(entries,output):
-        ref=str(fact.get('claim') or 'note:'+str(fact['note']))
+        ref=reference(fact)
         for source,question in db.execute('SELECT label,question FROM export_sources WHERE ref=?',(ref,)):
             entry.setdefault('sources',[]).append(source)
             if question:

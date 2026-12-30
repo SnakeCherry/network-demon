@@ -49,7 +49,7 @@ export function renderExport(box,preview,people,post,sync){
     keep.type='checkbox'
     function compare(){
       const person=people.find(p=>p.id===Number(selectors[0].value))
-      const known=item.previous||person?.entries.filter(e=>e.kind===item.kind).map(e=>e.value)||[]
+      const known=item.compare?.[selectors[0].value]||item.previous||person?.entries.filter(e=>e.kind===item.kind).map(e=>e.value)||[]
       keep.checked=false
       conflict.hidden=!known.length||!['role','location','education','relationship','employer'].includes(item.kind)
       conflict.replaceChildren(keep,' Keep both on record. Existing details: '+known.join(', '))
