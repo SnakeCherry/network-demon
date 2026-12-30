@@ -31,7 +31,7 @@ if faces:
 elif (resources/'face-models').is_dir():
     shutil.rmtree(resources/'face-models')
 server=shutil.which('llama-server') or next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),'llama-server')
-runtime=dict(path=os.environ['PATH'],server=str(server),rules=str(ROOT/'contact-rules.local.json'),
+runtime=dict(path=os.environ['PATH'],server=str(server),rules=os.environ.get('ND_RULES',str(ROOT/'contact-rules.local.json')),
              python=sys.executable)
 (resources/'Runtime.plist').write_bytes(plistlib.dumps(runtime))
 info=dict(CFBundleName='The Networker',CFBundleExecutable=binary.name,
