@@ -17,7 +17,7 @@ END:VCARD
 `)
 const cmd=['-m','network_demon','--db',dir+'/test.db']
 
-const start=()=>spawn('python3',[...cmd,'import-contacts','--apple',file,'--trial'],{stdio:['ignore','pipe','inherit']})
+const start=()=>spawn('uv',['run','--locked','python',...cmd,'import-contacts','--apple',file,'--trial'],{stdio:['ignore','pipe','inherit']})
 let server=start()
 function address(server){
   return new Promise((resolve,reject)=>{

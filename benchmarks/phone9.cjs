@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const assert=require('node:assert/strict')
 const http=require('node:http')
 const dir=fs.mkdtempSync('runs/phone9-')
-const python=(...args)=>execFileSync('python3',args,{encoding:'utf8'})
+const python=(...args)=>execFileSync('uv',['run','--locked','python',...args],{encoding:'utf8'})
 const types={html:'text/html',js:'application/javascript',mjs:'application/javascript',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
 const server=http.createServer((req,res)=>{
   const name=req.url==='/'?'index.html':req.url.slice(1)
@@ -90,7 +90,7 @@ mobile.export(db,"${dir}/dialogue.json")`)
     }
     console.log(JSON.stringify({offlineTurns:turns.length,elapsedWithAutomationMs:Date.now()-start}))
     if(process.env.ND_TEST_ENCODER==='1'){
-      const prompts=JSON.parse(execFileSync('.venv/bin/python',['-c',`from benchmarks.batch7 import FINAL,skills,store
+      const prompts=JSON.parse(execFileSync('uv',['run','--locked','python','-c',`from benchmarks.batch7 import FINAL,skills,store
 from network_demon import mobile
 import json
 db=store.connect(':memory:')
