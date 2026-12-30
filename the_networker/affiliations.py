@@ -92,7 +92,7 @@ def _mail(data, claims, domains):
         if origin == 'directory' and is_student(title):
             kind = 'education'
         elif origin == 'signature' and FACULTY.search(role_key(title)) and not is_student(title):
-            if re.search(r'\b(?:former|retired|emeritus|at|university|college)\b', title, re.I) and normal(name) not in normal(title):
+            if re.search(r'\b(?:former|retired|emeritus)\b',title,re.I) or (re.search(r'\b(?:at|university|college)\b', title, re.I) and normal(name) not in normal(title)):
                 continue
             kind = 'affiliation'
         else:

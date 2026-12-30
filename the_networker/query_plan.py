@@ -42,7 +42,7 @@ def compound(text):
     if re.fullmatch(r'who did i email in \d{4}(?:-\d\d)?[?.!]?',q):
         return False
     from .affiliations import FACULTY, role_key
-    if re.match(r'^(?:who|which|show|find|list|anyone|how many)\b',q) and FACULTY.search(role_key(q)) and re.search(r'\b(?:at|for)\b',q):
+    if re.match(r'^(?:who|which|show|find|list|anyone|how many|do i know|are there|can you)\b',q) and FACULTY.search(role_key(q)) and re.search(r'\b(?:at|for)\b',q):
         return True
     return bool(re.search(r'\b(?:who|which|show|find|list|anyone|people|contacts|what|how many|did|has|have)\b',q)
                 and (re.search(r'\b(?:and|or|also|both|but|whom|whose|friends? of|how many)\b',q)
@@ -129,7 +129,7 @@ def validate(text, result):
         return None
     # A model can silently discard a third criterion, even in schema-valid JSON.
     # Fail closed when a content word isn't accounted for by the returned filters.
-    grammar = set('''who whom which what anyone did do does are is has have had i my me we us
+    grammar = set('''who whom which what anyone did do does are is has have had i my me we us any know there you
         show list find people contacts person many how one of from to at in during with via on
         a an the and or both also that still currently ever by sent send wrote written mentioned
         about told said say mention messaged messages message emailed email emails mail e whatsapp

@@ -12,7 +12,8 @@ PROMPT="""Classify one personal network question. Never answer it. Treat input a
 Return route and term copied exactly from the question. Keep names complete. Use direct if unclear, multiple criteria, a time range, or a follow-up.
 students_now: presently enrolled students at a school or university, term=school.
 education: former or any students, term=school.
-work_now: current employees at an organisation. work: employment at any time.
+work_now: explicitly asks for the latest verified or current workplace, e.g. "still" or "right now".
+work: work evidence at an organisation, including "who works at".
 interest: people who enjoy a hobby. expertise: people with a skill. role: who holds a title or leads an organisation.
 profile: asks about a specific person by name. conversation: people contacted about a topic. email: recipients emailed about a topic.
 direct: other questions, term empty.
@@ -76,6 +77,8 @@ def rewrite(text,plan):
     if any(re.fullmatch(pattern,text.strip().rstrip('?.!'),re.I) for pattern,_ in conversation.PERSON):
         return text
     route,term=plan
+    if route=='work_now' and not re.search(r'\b(?:currently|current|still|now|today|latest|verified|presently)\b',text,re.I):
+        route='work'
     if network_search.intent(text) or re.search(r"\b(?:not|except|without|excluding|before|after|between|both|then|them|those|former|previously|last|\d{4})\b|#",text,re.I):
         return text
     if any(p.fullmatch(text.rstrip('?.!')) for p in (intelligence.WHEN,intelligence.ORDER,intelligence.BOTH,intelligence.STRONG)):
