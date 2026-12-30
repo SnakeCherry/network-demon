@@ -23,8 +23,8 @@ runtime=dict(path=os.environ['PATH'],server=str(server),rules=str(ROOT/'contact-
              python=str(python if python.exists() else sys.executable))
 (resources/'Runtime.plist').write_bytes(plistlib.dumps(runtime))
 info=dict(CFBundleName='Network Demon',CFBundleExecutable=binary.name,
-          CFBundleIdentifier='local.networkdemon.workspace',CFBundleShortVersionString='3.5',
-          CFBundleVersion='35',CFBundlePackageType='APPL',LSUIElement=True,
+          CFBundleIdentifier='local.networkdemon.workspace',CFBundleShortVersionString='3.6',
+          CFBundleVersion='36',CFBundlePackageType='APPL',LSUIElement=True,
           CFBundleIconFile='Network.icns',NSHighResolutionCapable=True)
 (contents/'Info.plist').write_bytes(plistlib.dumps(info))
 def run(*args):

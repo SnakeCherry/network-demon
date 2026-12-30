@@ -30,6 +30,12 @@ def connect(path, *, uri=False, check_same_thread=True):
             id INTEGER PRIMARY KEY, source TEXT NOT NULL, digest TEXT NOT NULL,
             occurrence INTEGER NOT NULL, data TEXT NOT NULL, state TEXT DEFAULT 'pending',
             contact INTEGER REFERENCES contacts, UNIQUE(source,digest,occurrence));
+        CREATE TABLE IF NOT EXISTS mail_messages(
+            digest TEXT PRIMARY KEY, day TEXT NOT NULL, subject TEXT NOT NULL,
+            sent TEXT NOT NULL, reply TEXT NOT NULL, history TEXT NOT NULL, is_group INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS mail_recipients(
+            receipt INTEGER REFERENCES contact_imports ON DELETE CASCADE,
+            message TEXT REFERENCES mail_messages, PRIMARY KEY(receipt,message));
         CREATE TABLE IF NOT EXISTS import_photos(
             digest TEXT PRIMARY KEY, payload BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS import_photo_links(

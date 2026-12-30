@@ -594,7 +594,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
           const saved=await upload(file,source,data.confirmation)
           if(source==='sent-mail'){
             const c=saved.counts
-            report.textContent=(c.create||0)+' new contacts · '+(c.match||0)+' linked · '+(c.updated||0)+' updated · '+c.summarised_messages+(c.summarised_messages===1?' message':' messages')+' summarised. Unresolved identities stay in Review.'+
+            report.textContent=(c.create||0)+' new contacts · '+(c.match||0)+' linked · '+(c.updated||0)+' updated · '+c.summarised_messages+(c.summarised_messages===1?' message':' messages')+' summarised · '+c.originals_saved+' new emails indexed. Unresolved identities stay in Review.'+
               (c.analysis_failed?' '+c.analysis_failed+' could not be analysed. Check local Mistral and import this file again to retry.':'')
           }else report.textContent='Imported. Use Review for unresolved records.'
           await sync()

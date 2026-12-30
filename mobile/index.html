@@ -36,6 +36,7 @@
 <button data-page="files">Import profiles</button></article>
 <details id="networkExamples" hidden><summary>Search across conversations</summary>
 <button class="bare">Search WhatsApp for photography</button>
+<button class="bare">Search emails for feedback</button>
 <button class="bare">Who have I discussed startups with?</button>
 <button class="bare">Who recommended career resources?</button>
 <button class="bare">What conversations should I follow up on?</button>
@@ -65,7 +66,7 @@
 <option value="mistral">Summaries + Mistral profile suggestions</option>
 </select>Summaries appear on linked Mac profiles. Suggested facts still need review. Longer chats may take several minutes.</label>
 <input hidden id="batchContext" maxlength="120" aria-label="Shared context" placeholder="How you know these people (optional)">
-<div id="mailHelp" hidden><p>Select a sent-mail MBOX file below, or choose the folder containing a single Apple Mail export. Only import messages you sent. New emails are summarised locally after you apply the import.</p>
+<div id="mailHelp" hidden><p>Select a sent-mail MBOX file below, or choose the folder containing a single Apple Mail export. Only import messages you sent. After you apply the import, this Mac saves searchable message text and generates summaries locally. Attachments are excluded.</p>
 <label>Apple Mail export folder<input id="mailFolder" type="file" webkitdirectory></label></div>
 <input type="file" id="importFile" aria-label="Choose contact file" accept=".vcf,.csv,.zip,.json">
 <button id="preview">Preview import</button><div id="report"></div></article>
