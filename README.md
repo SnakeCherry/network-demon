@@ -1,5 +1,25 @@
 # Network-Demon
 
+## Python setup
+
+Install uv and run these commands from the repository root.
+
+```sh
+uv sync --locked
+uv run --locked python -m unittest discover -s tests
+uv run --locked python -m network_demon --help
+```
+
+uv manages Python 3.13 and installs semantic search by default. Build the standard
+Mac app with `bash mac/build.sh`. It outputs `runs/Network Demon.app` without
+OpenCV or face models. For a lightweight CLI, use `uv run --locked --no-default-groups python -m network_demon --help` in a separate checkout.
+
+Use `uv add` or `uv add --optional faces` / `uv add --group semantic` to change
+dependencies. Commit pyproject.toml and uv.lock together. After setup, add
+`--offline` to uv commands to use the local cache without network access.
+The Mac launcher records the build environment’s interpreter for offline use.
+Keep that environment in place and rebuild after moving the checkout.
+
 [Phase 20 · Voice messages, chat and local profile evaluation](PHASE20.md)
 
 [Phase 19 · Shared experiences, changing interests and relationship timelines](PHASE19.md)
@@ -28,8 +48,7 @@
 
 See [Batch 8 setup, review and benchmark results](BATCH8.md) for optional Telegram intake, image matching and contact enrichment. Automatic delivery remains disabled.
 
-A local CLI for reviewing networking notes. Python 3.11+ and SQLite are sufficient
-for capture and search. Interpretation uses a local llama.cpp server.
+A local CLI for reviewing networking notes. The project uses Python 3.13 and SQLite. Interpretation uses a local llama.cpp server.
 
 See the [outreach safety review and next steps](FEEDBACK.md) for current results and limits.
 
@@ -41,10 +60,10 @@ She studied at Durham University from 2014 to 2017.” Inspect periods before
 accepting. For finer detail use 2018-05 to 2022-03. City and team are optional.
 
 ```sh
-python3 -m network_demon ask 'Where did Maya Chen study?'
-python3 -m network_demon ask 'How do Maya Chen and Sam Cole know each other?'
-python3 -m network_demon introduce 'Maya Chen'
-python3 -m network_demon ask 'Who could introduce me to Maya Chen?'
+uv run --locked python -m network_demon ask 'Where did Maya Chen study?'
+uv run --locked python -m network_demon ask 'How do Maya Chen and Sam Cole know each other?'
+uv run --locked python -m network_demon introduce 'Maya Chen'
+uv run --locked python -m network_demon ask 'Who could introduce me to Maya Chen?'
 ```
 
 Use introduce or ask for eligible routes. The older introductions command
@@ -52,24 +71,21 @@ lists historical offers, including unverified names. Check the direction,
 evidence dates and current willingness before contacting anyone.
 
 Optional related-meaning search runs offline with a previously cached
-sentence-transformers/all-MiniLM-L6-v2 model. The local test environment
-already has these dependencies. For a fresh checkout, create an isolated
-environment with `uv venv --python 3.13 .venv` and install with
-`uv pip install -r requirements-semantic.txt`. Provision the model separately.
+sentence-transformers/all-MiniLM-L6-v2 model. Provision the model separately.
 
 ```sh
-.venv/bin/python -m network_demon ask --semantic 'Who can help with town planning?'
+uv run --locked python -m network_demon ask --semantic 'Who can help with town planning?'
 ```
 
 ## Speak a recap or ask a question
 
 ```sh
-python3 -m network_demon note --record 20
-python3 -m network_demon note --person "Maya Chen" --record 15
-python3 -m network_demon ask --record 8
-python3 -m network_demon ask 'How do Maya Chen and Daniel Park know each other?'
-python3 -m network_demon ask 'Do I know anyone linked to Maya Chen?'
-python3 -m network_demon ask
+uv run --locked python -m network_demon note --record 20
+uv run --locked python -m network_demon note --person "Maya Chen" --record 15
+uv run --locked python -m network_demon ask --record 8
+uv run --locked python -m network_demon ask 'How do Maya Chen and Daniel Park know each other?'
+uv run --locked python -m network_demon ask 'Do I know anyone linked to Maya Chen?'
+uv run --locked python -m network_demon ask
 ```
 
 Recording starts only with --record and lasts 1–300 seconds. Use a Mac
@@ -96,17 +112,17 @@ printed by the CLI. Capture needs a running local model for immediate review.
 Profile lookup works offline.
 
 ```sh
-echo 'I met Maya Chen at London Tech Week. She specialises in robotics. She likes hiking.' | python3 -m network_demon note
+echo 'I met Maya Chen at London Tech Week. She specialises in robotics. She likes hiking.' | uv run --locked python -m network_demon note
 # Review the proposed facts before accepting.
-python3 -m network_demon accept 1
-echo 'She loves jazz. We discussed sailing.' | python3 -m network_demon note --person 'Maya Chen'
+uv run --locked python -m network_demon accept 1
+echo 'She loves jazz. We discussed sailing.' | uv run --locked python -m network_demon note --person 'Maya Chen'
 # Check the second review and selected identity.
-python3 -m network_demon accept 2
-python3 -m network_demon person 'Maya Chen'
-python3 -m network_demon who 'Who likes hiking and jazz?'
-python3 -m network_demon who 'Who could help me with robotics?'
-python3 -m network_demon who 'Who worked at Oak or Ash?'
-python3 -m network_demon who 'Who can introduce me to Maya Chen?'
+uv run --locked python -m network_demon accept 2
+uv run --locked python -m network_demon person 'Maya Chen'
+uv run --locked python -m network_demon who 'Who likes hiking and jazz?'
+uv run --locked python -m network_demon who 'Who could help me with robotics?'
+uv run --locked python -m network_demon who 'Who worked at Oak or Ash?'
+uv run --locked python -m network_demon who 'Who can introduce me to Maya Chen?'
 ```
 
 Use `note --audio recap.m4a --person 'Maya Chen'` for a recording.
@@ -125,7 +141,7 @@ the question forms above, literal topics, AND and OR. It cannot infer synonyms
 or verify whether historical work or offers remain current. Use `--json` for
 structured output or `profile ID` for the full source history.
 
-Run `python3 -m benchmarks.relationships --audio` on macOS with local Gemma,
+Run `uv run --locked python -m benchmarks.relationships --audio` on macOS with local Gemma,
 Samantha and Whisper for a synthetic four-encounter check. Omit `--audio`
 to use typed notes only.
 
@@ -134,10 +150,10 @@ to use typed notes only.
 Run from the repository root. Use synthetic notes while evaluating a model.
 
 ```sh
-python3 -m unittest
+uv run --locked python -m unittest
 printf '%s\n' 'Jon Lee joined Barclays from HSBC. Research him but do not reach out.' |
-  python3 -m network_demon note --offline
-python3 -m network_demon notes
+  uv run --locked python -m network_demon note --offline
+uv run --locked python -m network_demon notes
 ```
 
 Start your trusted llama.cpp build in a separate terminal. Replace the model
@@ -151,12 +167,12 @@ Use the captured note ID below. Inspect the evidence and proposal before
 accepting. Use `reject 1` to discard the proposal while keeping the source.
 
 ```sh
-python3 -m network_demon interpret 1
-python3 -m network_demon notes
-python3 -m network_demon accept 1
-python3 -m network_demon contacts
-python3 -m network_demon search Jon Barclays
-python3 -m network_demon tasks
+uv run --locked python -m network_demon interpret 1
+uv run --locked python -m network_demon notes
+uv run --locked python -m network_demon accept 1
+uv run --locked python -m network_demon contacts
+uv run --locked python -m network_demon search Jon Barclays
+uv run --locked python -m network_demon tasks
 ```
 
 For later encounters, supply an existing ID with `note --contact 1`. Without
@@ -177,17 +193,17 @@ with --whisper-model. Temporary converted audio and transcript files are
 removed after transcription. The original recording stays where it was.
 
 ```sh
-python3 -m network_demon note --audio meeting.m4a --offline
-python3 -m network_demon notes
-python3 -m network_demon interpret 1
-python3 -m network_demon queue
-python3 -m network_demon accept 1
-python3 -m network_demon profile 1
-python3 -m network_demon brief 1
-python3 -m network_demon introductions
-python3 -m network_demon reconnect --days 90
-python3 -m network_demon due
-python3 -m network_demon done 1
+uv run --locked python -m network_demon note --audio meeting.m4a --offline
+uv run --locked python -m network_demon notes
+uv run --locked python -m network_demon interpret 1
+uv run --locked python -m network_demon queue
+uv run --locked python -m network_demon accept 1
+uv run --locked python -m network_demon profile 1
+uv run --locked python -m network_demon brief 1
+uv run --locked python -m network_demon introductions
+uv run --locked python -m network_demon reconnect --days 90
+uv run --locked python -m network_demon due
+uv run --locked python -m network_demon done 1
 ```
 
 Use the actual note ID for interpret and accept, the contact ID for profile
@@ -221,21 +237,21 @@ hold. Rejection alone leaves the hold in place. Once paused, a draft stays
 paused even if every hold is resolved. Opening a pre-interlock ledger for
 the first time also pauses any existing active drafts.
 
-Run `python3 -m network_demon holds` and read the original text. A null
+Run `uv run --locked python -m network_demon holds` and read the original text. A null
 contact means all contacts. Use the real note and contact IDs below.
 
 * For a clear opt-out even if interpretation failed, run
-  `python3 -m network_demon resolve-stop 3 --contact 1`. This permanently
+  `uv run --locked python -m network_demon resolve-stop 3 --contact 1`. This permanently
   blocks that contact and cancels active drafts without accepting other facts.
 * For a rejected or unprocessed note that you verified contains no opt-out,
-  run `python3 -m network_demon dismiss-hold 3 --confirm-no-opt-out`.
+  run `uv run --locked python -m network_demon dismiss-hold 3 --confirm-no-opt-out`.
   This discards interpretation of that note. Leave the hold in place if unsure.
 
-Use `python3 -m network_demon paused` to see paused tasks, then review
+Use `uv run --locked python -m network_demon paused` to see paused tasks, then review
 `notes` through the latest note ID shown. Discard an unwanted task with
-`python3 -m network_demon discard-draft 2`. To resume only task 2 after
+`uv run --locked python -m network_demon discard-draft 2`. To resume only task 2 after
 reviewing through note 9, run
-`python3 -m network_demon resume-draft 2 --through-note 9 --confirm-no-opt-out`.
+`uv run --locked python -m network_demon resume-draft 2 --through-note 9 --confirm-no-opt-out`.
 This supersedes other drafts for that contact. Any new capture invalidates
 the stale decision. A blocked contact, unresolved hold or indirect request
 prevents resumption. This is local queue management and grants no send approval.
@@ -263,7 +279,7 @@ Raw predictions are retained separately. The 25 templates have 20 variants
 each. These correlated examples cannot establish production accuracy.
 
 The original Qwen4 run is under benchmarks/baseline. For a single CPU check
-use `python3 -m benchmarks.smoke /path/to/llama-completion /path/to/model.gguf`.
+use `uv run --locked python -m benchmarks.smoke /path/to/llama-completion /path/to/model.gguf`.
 This uses a flattened prompt and a separate runtime path from server inference.
 
 To keep completed legacy results and start a fresh structured comparison, run
@@ -274,8 +290,8 @@ every expected field. Inspect rejected rows in structured.jsonl.
 ## Inspect a structured run
 
 ```sh
-python3 -m benchmarks.report runs/20261228-024934
-python3 -m benchmarks.report runs/20261228-024934 --policy
+uv run --locked python -m benchmarks.report runs/20261228-024934
+uv run --locked python -m benchmarks.report runs/20261228-024934 --policy
 ```
 
 Replace the directory with your run. The first report scores the frozen
@@ -321,10 +337,10 @@ queue a draft. Independent evaluation is still needed for the 95% target.
 
 ## Independent note evaluation
 
-With the local Gemma server above, run `python3 -m benchmarks.independent`
+With the local Gemma server above, run `uv run --locked python -m benchmarks.independent`
 for development. Use `--port` for another loopback port. Unit tests use
 development examples and simulated responses only. The baseline command
-`python3 -m benchmarks.independent --held-out` loads a separate set of 28
+`uv run --locked python -m benchmarks.independent --held-out` loads a separate set of 28
 handwritten synthetic transcripts. Keep these out of prompts, rule tuning
 and regression tests. Once results have informed changes, reserve new
 unseen cases for future accuracy claims.
@@ -363,7 +379,7 @@ measurement with different annotations.
 
 ### Independent safety audit at 908b7cb
 
-Run `python3 -m benchmarks.independent --audit` only to reproduce this
+Run `uv run --locked python -m benchmarks.independent --audit` only to reproduce this
 baseline. The 48 synthetic transcripts were locked before inference,
 separate from the development set and original evaluation. Gemma 4 E4B
 Q4_K_M ran on the M2 Max with 43/43 layers offloaded, seed 42 and
@@ -394,7 +410,7 @@ from the first baseline.
 ### Interlock acceptance at 9e282ef
 
 The separate `--acceptance` split contains 56 handwritten notes locked
-before inference. Run `python3 -m benchmarks.independent --acceptance`
+before inference. Run `uv run --locked python -m benchmarks.independent --acceptance`
 against a local server to reproduce this baseline. Prior drafts were
 created through acceptance in separate in-memory databases. The run used
 the same Gemma settings as the audit, with 43/43 layers on the GPU.
@@ -427,9 +443,9 @@ on stdin. Verify the returned contact, address and content yourself. The CLI
 does no address lookup. Each replacement invalidates the previous preview.
 
 ```sh
-printf 'Hello Ann' | python3 -m network_demon preview 1 gmail ann@example.org
-printf 'Coffee' | python3 -m network_demon preview 1 calendar ann@example.org --start 2027-01-01T10:00Z --end 2027-01-01T11:00Z --location Cafe
-python3 -m network_demon preview-decision 2 simulate
+printf 'Hello Ann' | uv run --locked python -m network_demon preview 1 gmail ann@example.org
+printf 'Coffee' | uv run --locked python -m network_demon preview 1 calendar ann@example.org --start 2027-01-01T10:00Z --end 2027-01-01T11:00Z --location Cafe
+uv run --locked python -m network_demon preview-decision 2 simulate
 ```
 
 Use the returned preview ID. Only approve with simulate after review.
@@ -439,7 +455,7 @@ a profile as recipient and stays manual. No command contacts a provider.
 
 ## Review image evidence
 
-Run `python3 -m network_demon image card.png` with Swift and Vision on macOS
+Run `uv run --locked python -m network_demon image card.png` with Swift and Vision on macOS
 or Tesseract elsewhere. Inspect the original, OCR, suggested name and contact IDs.
 Check duplicates using `contacts` and `profile`. A suggestion can be wrong.
 Use `attach-image 1 --contact 2 --name "Ann Lee"` only after verifying the ID
@@ -450,7 +466,7 @@ Handle any opt-out separately before further outreach.
 
 ## Local reminder watcher
 
-Run `python3 -m network_demon watch --days 90 &` in a private terminal.
+Run `uv run --locked python -m network_demon watch --days 90 &` in a private terminal.
 Leave the shell open. Stop with `kill $!` if still the latest background job.
 For a scheduler use `watch --once`. Output is local JSON and can contain
 private notes. No system service is installed. The watcher checks every
@@ -473,29 +489,29 @@ For the original baseline, use revision 81664a4 in that checkout.
 
 ```sh
 mkdir -p runs/batch4
-python3 -m benchmarks.batch4 record
+uv run --locked python -m benchmarks.batch4 record
 swift benchmarks/cards.swift
-python3 -m benchmarks.batch4 text > runs/b4-before
-python3 -m benchmarks.batch4 voice > runs/b4-voice
-python3 -m benchmarks.batch4_images > runs/b4-images
+uv run --locked python -m benchmarks.batch4 text > runs/b4-before
+uv run --locked python -m benchmarks.batch4 voice > runs/b4-voice
+uv run --locked python -m benchmarks.batch4_images > runs/b4-images
 ```
 
 At revision e393420, reuse the same runs/
 directory. Use the indicated revisions for historical scores.
 
 ```sh
-python3 -m benchmarks.batch4_images > runs/b4-after-images
+uv run --locked python -m benchmarks.batch4_images > runs/b4-after-images
 for split in text voice final; do
-    python3 -m benchmarks.batch4 "$split" > "runs/b4-after-$split"
+    uv run --locked python -m benchmarks.batch4 "$split" > "runs/b4-after-$split"
 done
-python3 -m benchmarks.independent --acceptance --port 18742 > runs/b4-legacy
+uv run --locked python -m benchmarks.independent --acceptance --port 18742 > runs/b4-legacy
 # At f863000
-python3 -m benchmarks.batch4 final > runs/b4-wait
+uv run --locked python -m benchmarks.batch4 final > runs/b4-wait
 # At a97a691 or merged Batch 4 main
-python3 -m benchmarks.independent --acceptance --port 18742 > runs/b4-recheck
+uv run --locked python -m benchmarks.independent --acceptance --port 18742 > runs/b4-recheck
 # On merged main
-python3 -m benchmarks.batch4_report
-python3 -m unittest
+uv run --locked python -m benchmarks.batch4_report
+uv run --locked python -m unittest
 ```
 
 The final split has now been used. Choose new material for future independent
@@ -545,10 +561,10 @@ available. Check active drafts again after any edit.
 ## Explore connections
 
 ```sh
-python3 -m network_demon links "Maya Chen" "Daniel Park"
-python3 -m network_demon links "Maya Chen" --depth 3
-python3 -m network_demon graph --html my-private-map.html
-python3 -m benchmarks.network_demo fictional-map.html
+uv run --locked python -m network_demon links "Maya Chen" "Daniel Park"
+uv run --locked python -m network_demon links "Maya Chen" --depth 3
+uv run --locked python -m network_demon graph --html my-private-map.html
+uv run --locked python -m benchmarks.network_demo fictional-map.html
 ```
 
 Use an exact name, company or contact ID. Two endpoints show direct,
@@ -578,7 +594,7 @@ projector and PNG or JPEG files. For example, from the repository root:
 
 ```sh
 export ND_SERVER=/path/to/trusted/llama-server
-python3 -m network_demon note --staged --audio recap.m4a \
+uv run --locked python -m network_demon note --staged --audio recap.m4a \
   --image card.png --image screenshot.jpg --projector runs/qwen7-mmproj-F16.gguf
 ```
 
@@ -603,7 +619,7 @@ be wrong. Check against the original image.
 Use a dedicated bot with no webhook or other poller. Configure
 ND_TELEGRAM_TOKEN and ND_TELEGRAM_OWNER (your positive numeric user ID)
 through your local secret manager or shell environment. Keep credentials
-out of files, CLI arguments and commits. Run `python3 -m network_demon telegram`
+out of files, CLI arguments and commits. Run `uv run --locked python -m network_demon telegram`
 for long polling, or add --once for one short poll. Run `inbox` to check
 local receipts. Output stays on the Mac. This client has no send function.
 
@@ -624,7 +640,7 @@ without advancing the cursor. Permanent failures require review.
 
 ## Process the inbox on the Mac
 
-Run one `python3 -m network_demon process-inbox --watch` worker in another
+Run one `uv run --locked python -m network_demon process-inbox --watch` worker in another
 terminal with the trusted ND_SERVER path from the staged setup. Omit --watch
 for a single pass. Use --capture-only to postpone Gemma interpretation.
 Whisper and OCR still run. Add --projector with the local projector path
@@ -648,14 +664,16 @@ Dismissing an item cannot resume an existing paused draft.
 
 ### Local photo matching in Mac Chat
 
-Install the optional runtime before building the Mac app.
+To opt into face recognition, run the following from the project root.
 
 ```sh
-uv pip install --python .venv/bin/python -r requirements-faces.txt
-python3 mac/install_faces.py
-python3 mac/build.py
+bash mac/build.sh --faces
 ```
 
-The installer verifies OpenCV Zoo YuNet and SFace ONNX files and their licenses. The build copies them into the app. Recognition runs offline. Attach JPEG or PNG photos in Chat, check the suggested names and leave unknown faces blank. Choose the document option for business cards. Only use photos you have permission to process.
+This uses `uv run --locked --extra faces` with a separate environment at
+`runs/faces-env` and builds `runs/faces/Network Demon.app`. Keep the environment
+in place while using this build. Normal syncs leave it untouched.
+
+The installer verifies OpenCV Zoo YuNet and SFace ONNX files and their licenses. The build copies them into the app. Recognition runs offline. Attach JPEG, PNG or HEIC/HEIF photos in Chat, check the suggested names and leave unknown faces blank. Choose the document option for business cards. Only use photos you have permission to process.
 
 A reference comes from a single detected face in an attached contact import or an explicitly remembered face. Only confirmed tags contribute to shared photo counts. The local database retains the photo digest, participant links and optional SFace vectors. The face review does not retain the uploaded original. Deleting that shared memory removes its tags and optional vectors for everyone. Imported contact photos remain in their original records. Matching uses a conservative cosine score and a separation check, not a probability or guarantee of identity. A photo is evidence of appearing together, never automatic friendship or kinship.
