@@ -66,7 +66,7 @@ def read_text(text):
 def inspect(path):
     with path.open('rb') as stream:
         head=stream.read(256)
-    if head.startswith(b'From '):
+    if re.match(rb'From [^\n]+\n[\w-]+:',head):
         return [('sent-mail','MBOX · sent mail only')],[]
     if head.startswith(b'PK'):
         try:
@@ -103,17 +103,20 @@ def batches(groups):
     for label,rows in groups:
         batch={}
         size=0
+        thread=None
         for n,row in enumerate(rows,1):
             line=row if isinstance(row,str) else json.dumps(row,ensure_ascii=False)
             line=' '.join(line.split())
-            if not line:
+            if not line or (label.startswith('Calendar') and re.search(r'\bSTATUS:CANCELLED\b',line,re.I)):
                 continue
             if len(line)>6000:
                 raise ValueError('A record is too long. Split it into smaller records.')
-            if size+len(line)>6000 or len(batch)>=60:
+            current=row.get('CONVERSATION ID') if isinstance(row,dict) else None
+            if batch and (current!=thread or size+len(line)>6000 or len(batch)>=60):
                 yield label,batch
                 batch={}
                 size=0
+            thread=current
             batch[n]=line
             size+=len(line)
         if batch:
