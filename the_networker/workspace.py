@@ -20,7 +20,7 @@ from . import (contact_cleanup, contact_rules, conversation, images, importer, i
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
-ASSETS = {'skills/networker-recall/scripts/prepare.mjs':'text/javascript','newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
+ASSETS = {'export.mjs':'text/javascript','skills/networker-recall/scripts/prepare.mjs':'text/javascript','newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
@@ -111,6 +111,12 @@ def action(server,item,*,planned=None):
         return [dict(receipt=r['id'],number=number) for r in db.execute(
             "SELECT id,data FROM contact_imports WHERE source='whatsapp' AND state='pending'")
             if (number:=chat_identity.phone(json.loads(r['data'])))]
+    if server.desktop and name=='save-export':
+        from . import ingest
+        return ingest.save(server,item)
+    if server.desktop and name=='cancel-export':
+        server.import_drafts.pop(str(item.get('token')),None)
+        return dict(cancelled=True)
     if server.desktop and name=='save-photo':
         from . import photo_faces
         return photo_faces.save(server,item)
@@ -192,14 +198,17 @@ def action(server,item,*,planned=None):
             from . import chat_route
             return dict(read=True,rows=[],answer=str(error),subject=None,trace=trace,
                         choices=[dict(chat_route.candidate(db,k),question=q) for k,q in error.questions.items()])
-        if not server.desktop and any((e['kind'] in ('email_context','email_topic') or e.get('citation','').startswith('chat:linkedin:')) for p in cards for e in p['entries']):
+        if not server.desktop and any((e['kind'] in ('email_context','email_topic') or e.get('citation','').startswith(('chat:linkedin:','export:'))) for p in cards for e in p['entries']):
             for p in cards:
-                p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic') and not e.get('citation','').startswith('chat:linkedin:')]
+                p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic') and not e.get('citation','').startswith(('chat:linkedin:','export:'))]
             answer=lookup.render(cards)
         rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
                    entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
                                  ref=lookup.citation(e),label=lookup.LABELS[e['kind']]) for e in p['entries']])
               for p in cards]
+        if server.desktop and len(rows)==1:
+            from . import ingest
+            ingest.decorate(db,cards[0]['entries'],rows[0]['entries'])
         if len(rows)==1 and subject and text.lower().startswith(('tell me about ','who is ','what do i know about ')):
             for a,b,w,stamp in db.execute('SELECT * FROM active_friendships WHERE a=? OR b=? ORDER BY weight DESC',(subject,subject)):
                 other=store.contact(db,b if a==subject else a)
@@ -276,8 +285,8 @@ class Handler(import_review.Handler):
                     for pair in photo_faces.pairs(db):
                         a,b=pair['left'],pair['right']
                         for key,other in ((a,b),(b,a)):
-                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count'],
-                                    strength=photo_faces.connection_strength(pair['count'])))
+                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count'],evidence=photo_faces.evidence(pair),
+                                    strength=photo_faces.strength(pair)))
                 return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
@@ -292,8 +301,8 @@ class Handler(import_review.Handler):
         recap=False
         try:
             source=self.headers.get('X-Source')
-            if route=='upload' and source in ('photo-faces','outbox','sent-mail','chat-voice'):
-                if (source in ('photo-faces','sent-mail') and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
+            if route=='upload' and source in ('inspect-export','video-faces','photo-faces','outbox','sent-mail','chat-voice'):
+                if (source in ('inspect-export','video-faces','photo-faces','sent-mail') and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
                     return self.reply(b'',status=403)
                 remaining=int(self.headers.get('Content-Length','0'))
                 if remaining<=0:
@@ -309,11 +318,20 @@ class Handler(import_review.Handler):
                                 raise ValueError('The upload was interrupted. Choose the file again.')
                             out.write(chunk)
                             remaining-=len(chunk)
+                    if source=='inspect-export':
+                        from urllib.parse import unquote
+                        from . import ingest
+                        filename=Path(unquote(self.headers.get('X-Filename','export'))).name
+                        if not filename.isprintable() or len(filename)>255:
+                            raise ValueError('Check the export filename.')
+                        result=ingest.preview(self.server,path,filename)
+                        return self.reply(json.dumps(result).encode())
                     if source=='chat-voice':
                         return self.reply(json.dumps(transcribe_upload(path)).encode())
-                    if source=='photo-faces':
+                    if source in ('photo-faces','video-faces'):
                         from . import photo_faces
-                        result=photo_faces.inspect(self.server,path.read_bytes())
+                        result=(photo_faces.inspect(self.server,video=path) if source=='video-faces'
+                                else photo_faces.inspect(self.server,path.read_bytes()))
                         return self.reply(json.dumps(result).encode())
                     if source=='outbox':
                         with self.server.lock:
@@ -330,7 +348,7 @@ class Handler(import_review.Handler):
                 item=json.loads(self.rfile.read(size))
                 if not isinstance(item,dict):
                     raise ValueError('Invalid action')
-                if size>16384 and item.get('action')!='interpret':
+                if size>16384 and item.get('action') not in ('interpret','save-export'):
                     raise ValueError('Invalid request size.')
                 if item.get('action')=='interpret' and hasattr(self.server,'planner'):
                     from . import chat_route
@@ -439,6 +457,7 @@ def serve(db,path,port,trial=False):
         server.planner=Planner()
         server.captures=OrderedDict()
         server.photo_drafts=OrderedDict()
+        server.import_drafts=OrderedDict()
         server.phone=phone_link.PhoneLink()
         print(server.origin+server.prefix,flush=True)
         try:

@@ -36,7 +36,7 @@ async function run(){
     assert.equal(await page.locator('.photoReview').count(),2)
     assert.equal(await page.inputValue('#query'),'Keep my draft')
     assert(await page.isHidden('#photoDrop'))
-    await transfer.evaluate(data=>data.items.add(new File(['text'],'test.txt',{type:'text/plain'})))
+    await transfer.evaluate(data=>data.items.add(new File(['text'],'test.bin',{type:'application/octet-stream'})))
     await drag('drop','#chat')
     assert.match(await page.textContent('aside'),/Drop JPEG/)
     assert.equal(await page.locator('.photoReview').count(),2)

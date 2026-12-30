@@ -100,10 +100,9 @@ def query(db,text,*,related=None):
         from . import photo_faces
         for pair in photo_faces.pairs(db,ids[0]):
             other=str(pair['right'] if pair['left']==ids[0] else pair['left'])
-            count=pair['count']
-            evidence=f"{count} shared photo" + ('s' if count!=1 else '')
+            evidence=photo_faces.evidence(pair)
             weight,label=found.get(other,(0,'Likely connection'))
-            found[other]=(weight or photo_faces.connection_strength(count),label+' · '+evidence)
+            found[other]=(weight or photo_faces.strength(pair),label+' · '+evidence)
     if related is not None:
         related.extend(int(k) for k in sorted(found,key=lambda k:-found[k][0]))
     lines=[data['nodes'][k]['label']+' · '+found[k][1] for k in sorted(found,key=lambda k:-found[k][0])]

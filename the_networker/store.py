@@ -17,6 +17,9 @@ def connect(path, *, uri=False, check_same_thread=True):
         re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", body, re.I)))
     db.executescript("""
         PRAGMA foreign_keys=ON;
+        CREATE TABLE IF NOT EXISTS export_sources(
+            ref TEXT NOT NULL,digest TEXT NOT NULL,label TEXT NOT NULL,question TEXT NOT NULL,
+            PRIMARY KEY(ref,digest,label));
         CREATE TABLE IF NOT EXISTS contacts(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, blocked INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS shared_events(
@@ -24,6 +27,9 @@ def connect(path, *, uri=False, check_same_thread=True):
             speaker INTEGER NOT NULL, version INTEGER DEFAULT 1, created TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS photo_events(
             event INTEGER PRIMARY KEY REFERENCES shared_events ON DELETE CASCADE,digest TEXT UNIQUE NOT NULL);
+        CREATE TABLE IF NOT EXISTS video_sightings(
+            event INTEGER REFERENCES photo_events ON DELETE CASCADE,contact INTEGER REFERENCES contacts,
+            frame INTEGER NOT NULL, PRIMARY KEY(event,contact,frame));
         CREATE TABLE IF NOT EXISTS face_samples(
             event INTEGER REFERENCES photo_events ON DELETE CASCADE,contact INTEGER REFERENCES contacts,
             vector BLOB NOT NULL,PRIMARY KEY(event,contact));
@@ -62,6 +68,12 @@ def connect(path, *, uri=False, check_same_thread=True):
             value TEXT NOT NULL, quote TEXT NOT NULL, source TEXT NOT NULL, stamp TEXT NOT NULL,
             state TEXT DEFAULT 'pending', created TEXT DEFAULT CURRENT_TIMESTAMP, decided TEXT,
             UNIQUE(contact,kind,value,source));
+        CREATE TRIGGER IF NOT EXISTS clear_claim_sources AFTER DELETE ON claims BEGIN
+            DELETE FROM export_sources WHERE ref=CAST(OLD.id AS TEXT);
+        END;
+        CREATE TRIGGER IF NOT EXISTS clear_event_sources AFTER DELETE ON shared_events BEGIN
+            DELETE FROM export_sources WHERE ref=CAST(-OLD.id AS TEXT);
+        END;
         CREATE TABLE IF NOT EXISTS merges(
             old INTEGER PRIMARY KEY REFERENCES contacts, kept INTEGER REFERENCES contacts,
             created TEXT DEFAULT CURRENT_TIMESTAMP);

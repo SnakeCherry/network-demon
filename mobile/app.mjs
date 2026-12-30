@@ -1,6 +1,6 @@
 import {contactLabels} from './newprofile.mjs'
 import {atlas} from './atlas.mjs'
-import {describe} from './profile.mjs'
+import {describe,profileSections} from './profile.mjs'
 import {workspace,connectedApp,draw,portrait,identityLine} from './workspace.mjs'
 import {Session,memory} from './recall.mjs'
 const session=new Session()
@@ -209,7 +209,7 @@ function detailEditor(person,entry,refresh){
     (entry.ref.includes('correction:')?'Edited by you':entry.ref.startsWith('note ')?'Saved note':'You')
   const info=create('div','','factInfo')
   const value=create('div',entry.value)
-  const meta=create('small',[label,source,entry.date].filter(Boolean).join(' · '))
+  const meta=create('small',[label,source,...(entry.sources||[]),entry.date].filter(Boolean).join(' · '))
   info.append(meta,value)
   const buttons=create('div','','factActions')
   const edit=create('button','Edit','bare')
@@ -285,9 +285,9 @@ async function chatAction({tool,term},text){
     if(!bridge.desktop())return {rows:[],message:'Open Chat on your Mac to explore photos.'}
     const people=new Map(snapshot.people.map(p=>[p.id,p]))
     const pairs=snapshot.people.flatMap(p=>(p.photos||[]).filter(e=>focus?p.id===focus:p.id<e.id)
-      .map(e=>({left:p,right:people.get(e.id),count:e.count}))).filter(pair=>pair.right).sort((a,b)=>b.count-a.count)
-    return {rows:[],message:pairs.length?'Shared photos suggest a closer connection':'No shared photos found. Attach a group photo to identify people.',render:box=>{
-      for(const {left,right,count} of pairs){
+      .map(e=>({left:p,right:people.get(e.id),count:e.count,evidence:e.evidence,strength:e.strength}))).filter(pair=>pair.right).sort((a,b)=>b.strength-a.strength||b.count-a.count)
+    return {rows:[],message:pairs.length?'People in the same photos or videos':'No shared photos or videos found. Attach one to identify people.',render:box=>{
+      for(const {left,right,count,evidence} of pairs){
         const row=create('div','','photoPair')
         for(const person of [left,right]){
           const open=create('button',person.name,'bare')
@@ -295,7 +295,7 @@ async function chatAction({tool,term},text){
           portrait(open,person)
           row.append(open)
         }
-        row.append(create('small',count+(count===1?' photo':' photos')))
+        row.append(create('small',evidence||count+(count===1?' photo':' photos')))
         box.append(row)
       }
     }}
@@ -388,9 +388,14 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     portrait(card,saved)
     const identity=identified.get(person.id)
     if(result.rows.length>1&&identity?.clues?.length)card.append(create('small',identity.clues.join(' · ')))
-    const paragraphs=describe({...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
-      saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)})
-    for(const text of paragraphs)card.append(create('span',text))
+    const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
+    const enriched={...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
+      saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)}
+    const sections=full&&result.rows.length===1?profileSections(enriched):[{lines:describe(enriched)}]
+    for(const {title,lines} of sections){
+      if(title)card.append(create('strong',title,'recallHeading'))
+      for(const text of lines)card.append(create('span',text))
+    }
     frame.append(card)
     const recap=create('section','','recap')
     frame.append(recap)
@@ -407,9 +412,8 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
         frame.append(link)
       }
       const source=e.ref.includes('chat:linkedin:')?'LinkedIn recap':e.ref==='Confirmed by you'?e.ref:e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
-      sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
+      sources.append(create('div',[e.value,source,...(e.sources||[]),e.date].filter(Boolean).join(' · ')))
     }
-    const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
     if(bridge&&full&&result.rows.length===1&&result.subject===person.id){
       if(bridge.desktop()){
         editing=true
@@ -648,8 +652,23 @@ async function media(kind,file) {
   await capture(kind,btoa(raw))
 }
 $('#attach').onclick=()=>$('#attachment').click()
+const isExport=file=>/\.(vcf|vcard|csv|json|jsonl|zip|txt|md|ics|mbox)$/i.test(file.name)||file.name==='mbox'
+async function attachExport(file){
+  if(!bridge?.desktop())throw Error('Open Chat on your Mac to review an export.')
+  const frame=create('article','')
+  const panel=create('section','Reading this export locally…','exportReview')
+  frame.append(create('h2',file.name),panel)
+  $('#start').hidden=true
+  $('#chat').append(frame)
+  frame.scrollIntoView()
+  try{await bridge.previewExport(file,panel)}
+  catch(e){panel.textContent='Nothing saved. '+e.message}
+}
+const isVideo=file=>file.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(file.name)
 async function attachPhoto(file){
-  if(!file.size)throw Error('Choose a nonempty photo.')
+  const video=isVideo(file)
+  if(video&&!bridge?.desktop())throw Error('Open Chat on your Mac to analyse a video.')
+  if(!file.size)throw Error('Choose a nonempty file.')
   const frame=create('article','')
   const panel=create('div','','photoReview')
   frame.append(create('h2',file.name),panel)
@@ -661,13 +680,14 @@ async function attachPhoto(file){
     panel.replaceChildren(bridge?'Queued for image review on your Mac.':'Saved to the local outbox.')
   }
   if(!bridge?.desktop())return queue()
-  panel.textContent='Looking for faces on this Mac…'
+  panel.textContent=video?'Checking video frames on this Mac…':'Looking for faces on this Mac…'
   let draft
   const cancel=async()=>{
     if(draft?.token)await bridge.cancelPhoto(draft.token).catch(()=>{})
-    panel.replaceChildren('Photo discarded.')
+    panel.replaceChildren(video?'Video discarded.':'Photo discarded.')
   }
   const documentButton=create('button','Review as a card or document','bare')
+  documentButton.hidden=video
   documentButton.onclick=async()=>{
     documentButton.disabled=true
     try{
@@ -682,11 +702,11 @@ async function attachPhoto(file){
     return
   }
   try{
-    draft=await bridge.photo(file)
+    draft=await bridge.photo(file,video)
     if(!frame.isConnected)return cancel()
     if(draft.token)panel.dataset.token=draft.token
     if(!draft.faces.length){
-      panel.replaceChildren('No faces detected. ',documentButton,discard)
+      panel.replaceChildren(video?'No faces found in '+draft.sampled+' sampled frames. ':'No faces detected. ',documentButton,discard)
       return
     }
   }catch(e){
@@ -699,7 +719,7 @@ async function attachPhoto(file){
   const labels=contactLabels(people)
   const contacts=new Map(people.map(p=>[labels.get(p.id),p]))
   for(const name of contacts.keys())options.append(new Option(name,name))
-  panel.replaceChildren(create('strong','Check each face'),create('p',draft.references+' contacts have local face references. Clear any incorrect suggestions. Leave unknown people blank.'),options)
+  panel.replaceChildren(create('strong',video?'Check the people in '+draft.sampled+' sampled frames':'Check each face'),create('p',draft.references+' contacts have local face references. Clear any incorrect suggestions. Leave unknown people blank.'),options)
   const fields=draft.faces.map((face,i)=>{
     const line=create('label','','faceTag')
     const image=create('img','')
@@ -707,6 +727,7 @@ async function attachPhoto(file){
     image.src='data:image/jpeg;base64,'+face.jpeg
     const who=people.find(p=>p.id===face.contact)
     const info=create('span',who?'Suggested match':'Unknown face')
+    if(video)info.append(create('small',' · '+face.appearances+(face.appearances===1?' frame':' frames')))
     const input=create('input','')
     input.setAttribute('list',options.id)
     input.placeholder='Search contacts'
@@ -738,9 +759,13 @@ async function attachPhoto(file){
       })
       for(const control of controls)control.disabled=true
       const result=await bridge.savePhoto(draft.token,tags,remember.checked)
-      const names=tags.filter(Boolean).map(t=>t.name)
-      panel.replaceChildren(create('p',names.join(', ')+(result.count>1?' appeared together. This photo strengthens their connection on the map.':' identified in this photo.')))
-      for(const tag of tags.filter(Boolean)){
+      const unique=[...new Map(tags.filter(Boolean).map(t=>[t.id,t])).values()]
+      const names=unique.map(t=>t.name)
+      if(video){
+        const pairs=result.pairs===1?'1 possible connection.':result.pairs+' possible connections.'
+        panel.replaceChildren(create('p',names.join(', ')+' appeared in this video. '+(result.count>1?pairs:'')))
+      }else panel.replaceChildren(create('p',names.join(', ')+(result.count>1?' appeared together. This photo strengthens their connection on the map.':' identified in this photo.')))
+      for(const tag of unique){
         const open=create('button',tag.name,'bare')
         open.onclick=()=>ask('Tell me about #'+tag.id)
         portrait(open,snapshot.people.find(p=>p.id===tag.id))
@@ -751,7 +776,7 @@ async function attachPhoto(file){
       for(const control of controls)control.disabled=false
     }
   }
-  panel.append(choice,create('small','Only confirmed tags and optional face data are saved. Shared photos suggest a closer connection. Friendship labels stay as you set them.'),error,save,discard,documentButton)
+  panel.append(choice,create('small',video?'Everyone you confirm in this video gets a possible link. Sharing a frame adds more weight. The video is discarded.':'Only confirmed tags and optional face data are saved. Shared photos suggest a closer connection. Friendship labels stay as you set them.'),error,save,discard,documentButton)
 }
 $('#attachment').onchange=async e=>{
   const files=Array.from(e.target.files)
@@ -777,8 +802,8 @@ window.addEventListener('drop',e=>{
   if(!draggingFiles(e))return
   e.preventDefault()
   const files=Array.from(e.dataTransfer.files)
-  if(!files.length||files.some(file=>!/^image\/(jpeg|png|heic|heif)$/i.test(file.type)&&!(/\.(jpe?g|png|heic|heif)$/i.test(file.name)))){
-    return notify('Drop JPEG, PNG, HEIC or HEIF photos into Chat.')
+  if(!files.length||files.some(file=>!isExport(file)&&!isVideo(file)&&!/^image\/(jpeg|png|heic|heif)$/i.test(file.type)&&!(/\.(jpe?g|png|heic|heif)$/i.test(file.name)))){
+    return notify('Drop JPEG, PNG, HEIC or HEIF photos, or an MP4, MOV, M4V, WebM, MKV or AVI video. You can also drop a supported export.')
   }
   attachFiles(files)
 })
@@ -786,7 +811,8 @@ async function attachFiles(files){
   if(files.length>12)return notify('Choose up to 12 attachments at a time.')
   for(const file of files){
     try{
-      if(file.type.startsWith('audio/'))await voiceMessage(file)
+      if(isExport(file))await attachExport(file)
+      else if(file.type.startsWith('audio/'))await voiceMessage(file)
       else await attachPhoto(file)
     }catch(err){notify('Not saved. '+err.message)}
   }

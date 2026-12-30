@@ -450,3 +450,70 @@ contains the approved recap. The original thread stays out of the saved claim.
 
 The [Networker Recall skill](../mobile/skills/networker-recall/SKILL.md) guides local
 summaries and prepares the profile text. Expand **Sources and dates** for timing.
+
+## Video connections
+
+Use the face-enabled Mac build with FFmpeg installed. Drop up to 12 files into Chat
+or choose them with the attachment button. MP4, MOV, M4V, WebM, MKV and AVI clips
+are processed locally, one at a time. No audio is analysed.
+
+The app samples roughly one frame per second. It groups similar faces and suggests
+saved contacts. Check the previews, correct mistakes and leave unknown faces blank.
+You can give separate appearances of the same person the same name. Faces in a
+single frame must have distinct names. Short appearances may be missed, and
+lookalikes may be grouped incorrectly.
+
+Each confirmed pair in a video gains a possible link. A shared frame counts as
+one shared photo. Separate shots in the same clip carry half that weight.
+Appearing only in separate files adds no link. Explicit relationship
+labels stay unchanged. The Mac discards the temporary video and saves its digest,
+confirmed contacts and sampled frame numbers. Saving face vectors is optional.
+Deleting the video memory removes its evidence for everyone tagged in that clip.
+
+## Drop an export into Chat on your Mac
+
+Use the + button or drop a file onto Chat. The Mac checks the contents before
+choosing an importer. vCards, Google contact CSVs, LinkedIn connections and
+archives, paired WhatsApp archives and sent MBOX files use their existing
+preview and approval screens. Check the preview for what each importer retains.
+For a conversation summary from LinkedIn, drop messages.csv separately.
+
+The local language model can also read UTF-8 CSV, JSON, JSON Lines, plain text,
+Markdown, iCalendar and ZIPs containing CSV, JSON, TXT or ICS files. It reads
+up to 60 records or 6,000 characters at once. Single records over 6,000
+characters need splitting. Text files can be up to 128 MiB and the selected
+contents of a generic ZIP up to 32 MiB uncompressed. Large exports can take
+time. Try one conversation first. The model can miss details across batches.
+
+Open a finding to see an excerpt. Check the people, edit the wording and select
+only the findings you trust. Add missing contacts in Chat before retrying.
+Skip outdated facts or keep both values with their sources. An explicit source
+date is used when supported and consistent across cited records. Otherwise
+the saved date is the import date. A shared memory suggests a connection
+without assigning a friendship. A calendar invitation does not prove attendance.
+
+Select a repeated fact to attach another source. Matching ignores case, spacing
+and trailing sentence punctuation within the same category and people.
+Paraphrases may still need review. The Mac keeps a file fingerprint, filename,
+source label and record numbers for approved AI findings. Keep the original
+file if you need the complete text. Drafts expire after 30 minutes.
+
+Ask Chat about a person to see conversation summaries, shared memories and
+any proposed follow-up. Expand Edit details to check the supporting records.
+
+### Finder runtime outside Documents
+
+If the launcher stalls while opening the checkout's Python environment, build
+with a dedicated uv environment. Run these commands from the project root.
+
+```sh
+support="$HOME/Library/Application Support/The Networker"
+mkdir -p "$support"
+if [ -f contact-rules.local.json ]; then
+  cp -np contact-rules.local.json "$support/contact-rules.local.json"
+fi
+ND_FACE_ENV="$support/uv-faces" ND_RULES="$support/contact-rules.local.json" bash mac/build.sh --faces
+```
+
+Keep that environment in place. The installed app uses the separate rules file.
+If you change the original rules, update the copy too.

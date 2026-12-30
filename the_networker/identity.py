@@ -54,6 +54,8 @@ def merge(db, keep, duplicate):
         from . import friendships
         friendships.merge(db,keep,duplicate)
         db.execute('UPDATE shared_events SET version=version+1 WHERE id IN (SELECT event FROM event_members WHERE contact=?)',(duplicate,))
+        db.execute('UPDATE OR IGNORE video_sightings SET contact=? WHERE contact=?',(keep,duplicate))
+        db.execute('DELETE FROM video_sightings WHERE contact=?',(duplicate,))
         db.execute('UPDATE OR IGNORE face_samples SET contact=? WHERE contact=?',(keep,duplicate))
         db.execute('DELETE FROM face_samples WHERE contact=?',(duplicate,))
         db.execute('UPDATE OR IGNORE event_members SET contact=? WHERE contact=?',(keep,duplicate))

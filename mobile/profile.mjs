@@ -13,6 +13,13 @@ export function describe(person){
   const values=kind=>unique(entries.filter(e=>e.kind===kind).map(e=>e.value))
   const {lead,showActivity,showFrequency}=prepare(person.entries)
   const paragraphs=[...lead]
+  // A reviewed narrative already includes its subject and verb.
+  for(const e of [...entries]){
+    if(e.ref?.includes('export:')&&e.kind!=='discussion'&&/[.!?]$/.test(e.value)){
+      paragraphs.push(e.value)
+      entries.splice(entries.indexOf(e),1)
+    }
+  }
   for(const e of summaries.slice(0,4))paragraphs.push((e.ref?.includes('sent-mail:auto:')?'Email summary · ':'')+e.value)
   if(summaries.length>4)paragraphs.push('See Sources and dates for '+(summaries.length-4)+' more email summaries.')
   if(defaults.length&&!checks.some(e=>e.kind==='employer'))paragraphs.push('Current employer — Durham University (Durham default)')
@@ -97,4 +104,35 @@ export function describe(person){
     paragraphs.push((phrases[kind]||kind.replaceAll('_',' '))+' — '+join(labels))
   }
   return paragraphs
+}
+
+// Keep the full profile separate from answers to narrower questions.
+export function profileSections(person){
+  const sections=[]
+  const add=(title,lines)=>{
+    if(lines.length)sections.push({title,lines:unique(lines)})
+  }
+  let remaining=[...person.entries]
+  function take(kinds){
+    const picked=remaining.filter(e=>kinds.includes(e.kind))
+    remaining=remaining.filter(e=>!picked.includes(e))
+    return picked
+  }
+  const prose=entries=>describe({...person,entries})
+  const jobs=remaining.filter(e=>['education','role','employer','affiliation'].includes(e.kind))
+  if(jobs.length&&jobs.length<=2&&unique(jobs.map(e=>e.kind)).length===jobs.length&&
+      jobs.every(e=>!/(workcheck:|import:durham-default|sent-mail:|current-study:|export:)/.test(e.ref))){
+    remaining=remaining.filter(e=>!jobs.includes(e))
+    add('',[unique(jobs.sort((a,b)=>Number(a.kind==='role')-Number(b.kind==='role')).map(e=>e.value)).join(' · ')])
+  }
+  add('How you know '+person.name.split(' ')[0],prose(take(['relationship','met'])))
+  const discussed=take(['discussion','email_context','email_topic','offer','shared_topic','recurring','promise'])
+  add('What you’ve discussed',prose(discussed))
+  add('Shared memories',prose(take(['memory','experience','relationship_event','shared_plan'])))
+  if(sections.length)take(['exchange','invitation','connected_on'])
+  add('Other details',prose(remaining))
+  const question=person.entries.find(e=>e.followup)?.followup
+  const offer=discussed.find(e=>e.kind==='offer')
+  if(question||offer)add('Something to follow up on',[question||'What came of the offer to help with '+offer.value+'?'])
+  return sections
 }

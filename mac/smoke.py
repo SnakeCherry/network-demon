@@ -35,6 +35,11 @@ with tempfile.TemporaryDirectory() as folder:
         assert info['desktop'] and not info['profiles']['people']
         assert info["faces"] == (resources/"face-models").is_dir()
         if info["faces"]:
+            clip=Path(folder)/'frames.mp4'
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=green:s=256x192:d=3',
+                            '-c:v','mpeg4',str(clip)],check=True)
+            review=request('upload',clip.read_bytes(),**{'X-Source':'video-faces','Content-Type':'application/octet-stream'})
+            assert review==dict(faces=[],sampled=3),review
             photo=Path(folder)/"sample.heic"
             subprocess.run(["/usr/bin/sips","-s","format","heic",str(resources/"mobile/icon.png"),"--out",str(photo)],check=True,capture_output=True)
             assert request("upload",photo.read_bytes(),**{"X-Source":"photo-faces","Content-Type":"application/octet-stream"})["faces"]==[]

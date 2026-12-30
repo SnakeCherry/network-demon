@@ -8,7 +8,7 @@ export function prepare(entries){
     const key=e.value.trim().toLowerCase()
     if(seen.has(key))continue
     seen.add(key)
-    if(e.ref?.includes('chat:linkedin:')){
+    if(e.ref?.includes('chat:linkedin:')||e.ref?.includes('export:')){
       lead.push(e.value)
       continue
     }
