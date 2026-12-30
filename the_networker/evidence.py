@@ -1,9 +1,11 @@
 """Transaction-local evidence history. Source keys are ordered JSON PK tuples."""
-TABLES = """contacts contact_imports claims friendships merges deleted_contacts
+ORIGINAL = """contacts contact_imports claims friendships merges deleted_contacts
 profile_dismissals cleanup_kept notes reviews corrections images tg_inbox
 mail_messages mail_recipients import_photos import_photo_links chat_recaps
 chat_evidence chat_memories chat_followups chat_topics chat_topic_mentions
 chat_topic_history""".split()
+UPGRADES = {3: ['pair_status']}
+TABLES = ORIGINAL + [table for tables in UPGRADES.values() for table in tables]
 NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
 
@@ -58,6 +60,7 @@ def migrate(db):
         db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE IF NOT EXISTS evidence_schema(version INTEGER PRIMARY KEY)')
         version = db.execute('SELECT max(version) FROM evidence_schema').fetchone()[0]
+        changed = version != max(UPGRADES)
         if version is None:
             db.execute(f"""CREATE TABLE evidence_versions(
                 id INTEGER PRIMARY KEY AUTOINCREMENT, origin TEXT NOT NULL,
@@ -67,14 +70,21 @@ def migrate(db):
             db.execute("""CREATE UNIQUE INDEX evidence_live ON evidence_versions(origin,locator)
                           WHERE retired_at IS NULL""")
             db.execute('CREATE VIEW current_evidence AS SELECT * FROM evidence_versions WHERE retired_at IS NULL')
-            for table in TABLES:
+            for table in ORIGINAL:
                 install(db,table)
-            audit(db)
             db.execute('INSERT INTO evidence_schema VALUES(1)')
             version = 1
         if version == 1:
             from . import temporal_graph
             db.execute(temporal_graph.SCHEMA)
             db.execute("INSERT INTO evidence_schema VALUES(2)")
-        elif version != 2:
+            version = 2
+        if not 2 <= version <= max(UPGRADES):
             raise ValueError('Unsupported evidence schema')
+        for target,tables in UPGRADES.items():
+            if version < target:
+                for table in tables:
+                    install(db,table)
+                db.execute('INSERT INTO evidence_schema VALUES(?)',(target,))
+        if changed:
+            audit(db)

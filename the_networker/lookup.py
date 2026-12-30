@@ -99,6 +99,10 @@ def evidence(profile):
             latest[topic]=max(latest.get(topic,('',False)),(item['created'],item['kind']=='past_interest'))
     for item in entries:
         topic=item['value'].casefold()
+        if item['kind']=='relationship' and profile.get('former_owner_friend') and topic in ('friend','close friend','acquaintance'):
+            continue
+        if item['kind'] in ('connection','introduction') and ' '.join(topic.split()) in profile.get('former_connections',()):
+            continue
         if topic in latest and item['kind'] in ('likes','past_interest'):
             if latest[topic][1] and item['kind']=='likes' and (
                     item.get('claim') or item['created'][:10]<=latest[topic][0]):
