@@ -450,3 +450,22 @@ contains the approved recap. The original thread stays out of the saved claim.
 
 The [Networker Recall skill](../mobile/skills/networker-recall/SKILL.md) guides local
 summaries and prepares the profile text. Expand **Sources and dates** for timing.
+
+## Video connections
+
+Use the face-enabled Mac build with FFmpeg installed. Drop up to 12 files into Chat
+or choose them with the attachment button. MP4, MOV, M4V, WebM, MKV and AVI clips
+are processed locally, one at a time. No audio is analysed.
+
+The app samples roughly one frame per second. It groups similar faces and suggests
+saved contacts. Check the previews, correct mistakes and leave unknown faces blank.
+You can give separate appearances of the same person the same name. Faces in a
+single frame must have distinct names. Short appearances may be missed, and
+lookalikes may be grouped incorrectly.
+
+Each confirmed pair in a video gains a possible link. A shared frame counts as
+one shared photo. Separate shots in the same clip carry half that weight.
+Appearing only in separate files adds no link. Explicit relationship
+labels stay unchanged. The Mac discards the temporary video and saves its digest,
+confirmed contacts and sampled frame numbers. Saving face vectors is optional.
+Deleting the video memory removes its evidence for everyone tagged in that clip.
