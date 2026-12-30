@@ -1,4 +1,4 @@
-# Network Demon reference
+# The Networker reference
 
 Run commands from the repository root. See the [documentation index](README.md) for feature guides and [model evaluations](EVALUATIONS.md) for benchmark results.
 
@@ -9,12 +9,12 @@ Install uv and run these commands from the repository root.
 ```sh
 uv sync --locked
 uv run --locked python -m unittest discover -s tests
-uv run --locked python -m network_demon --help
+uv run --locked python -m the_networker --help
 ```
 
 uv manages Python 3.13 and installs semantic search by default. Build the standard
-Mac app with `bash mac/build.sh`. It outputs `runs/Network Demon.app` without
-OpenCV or face models. For a lightweight CLI, use `uv run --locked --no-default-groups python -m network_demon --help` in a separate checkout.
+Mac app with `bash mac/build.sh`. It outputs `runs/The Networker.app` without
+OpenCV or face models. For a lightweight CLI, use `uv run --locked --no-default-groups python -m the_networker --help` in a separate checkout.
 
 Use `uv add` or `uv add --optional faces` / `uv add --group semantic` to change
 dependencies. Commit pyproject.toml and uv.lock together. After setup, add
@@ -30,10 +30,10 @@ She studied at Durham University from 2014 to 2017.” Inspect periods before
 accepting. For finer detail use 2018-05 to 2022-03. City and team are optional.
 
 ```sh
-uv run --locked python -m network_demon ask 'Where did Maya Chen study?'
-uv run --locked python -m network_demon ask 'How do Maya Chen and Sam Cole know each other?'
-uv run --locked python -m network_demon introduce 'Maya Chen'
-uv run --locked python -m network_demon ask 'Who could introduce me to Maya Chen?'
+uv run --locked python -m the_networker ask 'Where did Maya Chen study?'
+uv run --locked python -m the_networker ask 'How do Maya Chen and Sam Cole know each other?'
+uv run --locked python -m the_networker introduce 'Maya Chen'
+uv run --locked python -m the_networker ask 'Who could introduce me to Maya Chen?'
 ```
 
 Use introduce or ask for eligible routes. The older introductions command
@@ -44,18 +44,18 @@ Optional related-meaning search runs offline with a previously cached
 sentence-transformers/all-MiniLM-L6-v2 model. Provision the model separately.
 
 ```sh
-uv run --locked python -m network_demon ask --semantic 'Who can help with town planning?'
+uv run --locked python -m the_networker ask --semantic 'Who can help with town planning?'
 ```
 
 ## Speak a recap or ask a question
 
 ```sh
-uv run --locked python -m network_demon note --record 20
-uv run --locked python -m network_demon note --person "Maya Chen" --record 15
-uv run --locked python -m network_demon ask --record 8
-uv run --locked python -m network_demon ask 'How do Maya Chen and Daniel Park know each other?'
-uv run --locked python -m network_demon ask 'Do I know anyone linked to Maya Chen?'
-uv run --locked python -m network_demon ask
+uv run --locked python -m the_networker note --record 20
+uv run --locked python -m the_networker note --person "Maya Chen" --record 15
+uv run --locked python -m the_networker ask --record 8
+uv run --locked python -m the_networker ask 'How do Maya Chen and Daniel Park know each other?'
+uv run --locked python -m the_networker ask 'Do I know anyone linked to Maya Chen?'
+uv run --locked python -m the_networker ask
 ```
 
 Recording starts only with --record and lasts 1–300 seconds. Use a Mac
@@ -82,17 +82,17 @@ printed by the CLI. Capture needs a running local model for immediate review.
 Profile lookup works offline.
 
 ```sh
-echo 'I met Maya Chen at London Tech Week. She specialises in robotics. She likes hiking.' | uv run --locked python -m network_demon note
+echo 'I met Maya Chen at London Tech Week. She specialises in robotics. She likes hiking.' | uv run --locked python -m the_networker note
 # Review the proposed facts before accepting.
-uv run --locked python -m network_demon accept 1
-echo 'She loves jazz. We discussed sailing.' | uv run --locked python -m network_demon note --person 'Maya Chen'
+uv run --locked python -m the_networker accept 1
+echo 'She loves jazz. We discussed sailing.' | uv run --locked python -m the_networker note --person 'Maya Chen'
 # Check the second review and selected identity.
-uv run --locked python -m network_demon accept 2
-uv run --locked python -m network_demon person 'Maya Chen'
-uv run --locked python -m network_demon who 'Who likes hiking and jazz?'
-uv run --locked python -m network_demon who 'Who could help me with robotics?'
-uv run --locked python -m network_demon who 'Who worked at Oak or Ash?'
-uv run --locked python -m network_demon who 'Who can introduce me to Maya Chen?'
+uv run --locked python -m the_networker accept 2
+uv run --locked python -m the_networker person 'Maya Chen'
+uv run --locked python -m the_networker who 'Who likes hiking and jazz?'
+uv run --locked python -m the_networker who 'Who could help me with robotics?'
+uv run --locked python -m the_networker who 'Who worked at Oak or Ash?'
+uv run --locked python -m the_networker who 'Who can introduce me to Maya Chen?'
 ```
 
 Use `note --audio recap.m4a --person 'Maya Chen'` for a recording.
@@ -122,8 +122,8 @@ Run from the repository root. Use synthetic notes while evaluating a model.
 ```sh
 uv run --locked python -m unittest
 printf '%s\n' 'Jon Lee joined Barclays from HSBC. Research him but do not reach out.' |
-  uv run --locked python -m network_demon note --offline
-uv run --locked python -m network_demon notes
+  uv run --locked python -m the_networker note --offline
+uv run --locked python -m the_networker notes
 ```
 
 Start your trusted llama.cpp build in a separate terminal. Replace the model
@@ -137,12 +137,12 @@ Use the captured note ID below. Inspect the evidence and proposal before
 accepting. Use `reject 1` to discard the proposal while keeping the source.
 
 ```sh
-uv run --locked python -m network_demon interpret 1
-uv run --locked python -m network_demon notes
-uv run --locked python -m network_demon accept 1
-uv run --locked python -m network_demon contacts
-uv run --locked python -m network_demon search Jon Barclays
-uv run --locked python -m network_demon tasks
+uv run --locked python -m the_networker interpret 1
+uv run --locked python -m the_networker notes
+uv run --locked python -m the_networker accept 1
+uv run --locked python -m the_networker contacts
+uv run --locked python -m the_networker search Jon Barclays
+uv run --locked python -m the_networker tasks
 ```
 
 For later encounters, supply an existing ID with `note --contact 1`. Without
@@ -151,7 +151,7 @@ The conservative English rules can overblock or miss wording. Evidence checks
 verify substrings, not who said what. Reject incorrect proposals and capture
 a corrected note. Search matches all terms within one accepted encounter.
 
-Notes and decisions persist as plaintext in ~/.network-demon/notes.sqlite3.
+Notes and decisions persist as plaintext in ~/.the-networker/notes.sqlite3.
 The queue records requests only. No worker sends messages, performs research
 or fires reminders.
 
@@ -163,17 +163,17 @@ with --whisper-model. Temporary converted audio and transcript files are
 removed after transcription. The original recording stays where it was.
 
 ```sh
-uv run --locked python -m network_demon note --audio meeting.m4a --offline
-uv run --locked python -m network_demon notes
-uv run --locked python -m network_demon interpret 1
-uv run --locked python -m network_demon queue
-uv run --locked python -m network_demon accept 1
-uv run --locked python -m network_demon profile 1
-uv run --locked python -m network_demon brief 1
-uv run --locked python -m network_demon introductions
-uv run --locked python -m network_demon reconnect --days 90
-uv run --locked python -m network_demon due
-uv run --locked python -m network_demon done 1
+uv run --locked python -m the_networker note --audio meeting.m4a --offline
+uv run --locked python -m the_networker notes
+uv run --locked python -m the_networker interpret 1
+uv run --locked python -m the_networker queue
+uv run --locked python -m the_networker accept 1
+uv run --locked python -m the_networker profile 1
+uv run --locked python -m the_networker brief 1
+uv run --locked python -m the_networker introductions
+uv run --locked python -m the_networker reconnect --days 90
+uv run --locked python -m the_networker due
+uv run --locked python -m the_networker done 1
 ```
 
 Use the actual note ID for interpret and accept, the contact ID for profile
@@ -207,21 +207,21 @@ hold. Rejection alone leaves the hold in place. Once paused, a draft stays
 paused even if every hold is resolved. Opening a pre-interlock ledger for
 the first time also pauses any existing active drafts.
 
-Run `uv run --locked python -m network_demon holds` and read the original text. A null
+Run `uv run --locked python -m the_networker holds` and read the original text. A null
 contact means all contacts. Use the real note and contact IDs below.
 
 * For a clear opt-out even if interpretation failed, run
-  `uv run --locked python -m network_demon resolve-stop 3 --contact 1`. This permanently
+  `uv run --locked python -m the_networker resolve-stop 3 --contact 1`. This permanently
   blocks that contact and cancels active drafts without accepting other facts.
 * For a rejected or unprocessed note that you verified contains no opt-out,
-  run `uv run --locked python -m network_demon dismiss-hold 3 --confirm-no-opt-out`.
+  run `uv run --locked python -m the_networker dismiss-hold 3 --confirm-no-opt-out`.
   This discards interpretation of that note. Leave the hold in place if unsure.
 
-Use `uv run --locked python -m network_demon paused` to see paused tasks, then review
+Use `uv run --locked python -m the_networker paused` to see paused tasks, then review
 `notes` through the latest note ID shown. Discard an unwanted task with
-`uv run --locked python -m network_demon discard-draft 2`. To resume only task 2 after
+`uv run --locked python -m the_networker discard-draft 2`. To resume only task 2 after
 reviewing through note 9, run
-`uv run --locked python -m network_demon resume-draft 2 --through-note 9 --confirm-no-opt-out`.
+`uv run --locked python -m the_networker resume-draft 2 --through-note 9 --confirm-no-opt-out`.
 This supersedes other drafts for that contact. Any new capture invalidates
 the stale decision. A blocked contact, unresolved hold or indirect request
 prevents resumption. This is local queue management and grants no send approval.
@@ -241,9 +241,9 @@ on stdin. Verify the returned contact, address and content yourself. The CLI
 does no address lookup. Each replacement invalidates the previous preview.
 
 ```sh
-printf 'Hello Ann' | uv run --locked python -m network_demon preview 1 gmail ann@example.org
-printf 'Coffee' | uv run --locked python -m network_demon preview 1 calendar ann@example.org --start 2027-01-01T10:00Z --end 2027-01-01T11:00Z --location Cafe
-uv run --locked python -m network_demon preview-decision 2 simulate
+printf 'Hello Ann' | uv run --locked python -m the_networker preview 1 gmail ann@example.org
+printf 'Coffee' | uv run --locked python -m the_networker preview 1 calendar ann@example.org --start 2027-01-01T10:00Z --end 2027-01-01T11:00Z --location Cafe
+uv run --locked python -m the_networker preview-decision 2 simulate
 ```
 
 Use the returned preview ID. Only approve with simulate after review.
@@ -253,7 +253,7 @@ a profile as recipient and stays manual. No command contacts a provider.
 
 ## Review image evidence
 
-Run `uv run --locked python -m network_demon image card.png` with Swift and Vision on macOS
+Run `uv run --locked python -m the_networker image card.png` with Swift and Vision on macOS
 or Tesseract elsewhere. Inspect the original, OCR, suggested name and contact IDs.
 Check duplicates using `contacts` and `profile`. A suggestion can be wrong.
 Use `attach-image 1 --contact 2 --name "Ann Lee"` only after verifying the ID
@@ -264,7 +264,7 @@ Handle any opt-out separately before further outreach.
 
 ## Local reminder watcher
 
-Run `uv run --locked python -m network_demon watch --days 90 &` in a private terminal.
+Run `uv run --locked python -m the_networker watch --days 90 &` in a private terminal.
 Leave the shell open. Stop with `kill $!` if still the latest background job.
 For a scheduler use `watch --once`. Output is local JSON and can contain
 private notes. No system service is installed. The watcher checks every
@@ -318,9 +318,9 @@ available. Check active drafts again after any edit.
 ## Explore connections
 
 ```sh
-uv run --locked python -m network_demon links "Maya Chen" "Daniel Park"
-uv run --locked python -m network_demon links "Maya Chen" --depth 3
-uv run --locked python -m network_demon graph --html my-private-map.html
+uv run --locked python -m the_networker links "Maya Chen" "Daniel Park"
+uv run --locked python -m the_networker links "Maya Chen" --depth 3
+uv run --locked python -m the_networker graph --html my-private-map.html
 uv run --locked python -m benchmarks.network_demo fictional-map.html
 ```
 
@@ -351,12 +351,12 @@ projector and PNG or JPEG files. For example, from the repository root:
 
 ```sh
 export ND_SERVER=/path/to/trusted/llama-server
-uv run --locked python -m network_demon note --staged --audio recap.m4a \
+uv run --locked python -m the_networker note --staged --audio recap.m4a \
   --image card.png --image screenshot.jpg --projector runs/qwen7-mmproj-F16.gguf
 ```
 
 Use the installed llama-server on PATH or set ND_SERVER to a trusted build
-supporting offline mode and Unix sockets. See network_demon/intake.py for
+supporting offline mode and Unix sockets. See the_networker/intake.py for
 the expected local OpenWhispr model filenames. The optional
 [Qwen 3.5 9B projector](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/blob/main/mmproj-F16.gguf)
 is stored locally outside version control. This workflow starts its own
@@ -376,7 +376,7 @@ be wrong. Check against the original image.
 Use a dedicated bot with no webhook or other poller. Configure
 ND_TELEGRAM_TOKEN and ND_TELEGRAM_OWNER (your positive numeric user ID)
 through your local secret manager or shell environment. Keep credentials
-out of files, CLI arguments and commits. Run `uv run --locked python -m network_demon telegram`
+out of files, CLI arguments and commits. Run `uv run --locked python -m the_networker telegram`
 for long polling, or add --once for one short poll. Run `inbox` to check
 local receipts. Output stays on the Mac. This client has no send function.
 
@@ -397,7 +397,7 @@ without advancing the cursor. Permanent failures require review.
 
 ## Process the inbox on the Mac
 
-Run one `uv run --locked python -m network_demon process-inbox --watch` worker in another
+Run one `uv run --locked python -m the_networker process-inbox --watch` worker in another
 terminal with the trusted ND_SERVER path from the staged setup. Omit --watch
 for a single pass. Use --capture-only to postpone Gemma interpretation.
 Whisper and OCR still run. Add --projector with the local projector path
@@ -428,7 +428,7 @@ bash mac/build.sh --faces
 ```
 
 This uses `uv run --locked --extra faces` with a separate environment at
-`runs/faces-env` and builds `runs/faces/Network Demon.app`. Keep the environment
+`runs/faces-env` and builds `runs/faces/The Networker.app`. Keep the environment
 in place while using this build. Normal syncs leave it untouched.
 
 The installer verifies OpenCV Zoo YuNet and SFace ONNX files and their licenses. The build copies them into the app. Recognition runs offline. Drag up to 12 JPEG, PNG or HEIC/HEIF photos into Chat or use the attachment button. Uploads preserve the original file without a photo size cap. Available memory and storage still apply. After upload, check the suggested names and leave unknown faces blank. Choose the document option for business cards. Only use photos you have permission to process.

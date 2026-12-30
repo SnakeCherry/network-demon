@@ -11,4 +11,4 @@ in sync and check with `uv lock --check`. Avoid ad hoc installs or system Python
 
 Run `uv run --locked python -m unittest discover -s tests` before delivery.
 For Mac runtime changes, build with `bash mac/build.sh` and
-test with `uv run --locked python mac/smoke.py "runs/Network Demon.app"`.
+test with `uv run --locked python mac/smoke.py "runs/The Networker.app"`.
