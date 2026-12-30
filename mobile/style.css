@@ -94,7 +94,6 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
 #sendQuestion{order:2;padding-inline:18px}
 #talk.recording{background:#942e24;color:white}
 #talk.recording svg{display:none}
-#directory>summary{cursor:pointer;font-size:.92rem;color:#41675f;padding:18px 4px}
 #chat article{border:0;padding:0 4px;margin:16px 0 30px;background:transparent;scroll-margin-top:18px}
 #chat h2,.voiceBubble{margin:0 0 16px auto;width:fit-content;max-width:90%;background:#e1ede1;color:#183d37;border-radius:20px 20px 5px 20px;padding:11px 17px;font:500 1rem/1.5 system-ui;overflow-wrap:anywhere}
 #chat .result{background:transparent;font-size:1.28rem}
@@ -148,7 +147,7 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
 .cleanupActions button{font-size:.87rem;padding:.6rem}
 .cleanupActions button:first-child{background:#e2eedc;color:#143e38}
 .cleanupActions .removeSelected{background:#963728}
-.quickDetail{display:flex;gap:8px;margin:1rem 0}.quickDetail input{min-width:0;flex:1}#capture>summary,#map>summary{padding:.65em 0}
+.quickDetail{display:flex;gap:8px;margin:1rem 0}.quickDetail input{min-width:0;flex:1}
 
 dialog.newProfile{border:1px solid #bac9bc;border-radius:20px;padding:24px;width:min(440px,92vw);background:#f6f6ef;color:#183e37}
 dialog.newProfile::backdrop{background:#12393266}
@@ -167,3 +166,20 @@ dialog.newProfile::backdrop{background:#12393266}
 .factActions button{min-height:44px;padding:.5rem .7rem}
 .factError{color:#922f25;flex-basis:100%}
 .factError:empty{display:none}
+.captureChoice{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #baccc2;cursor:pointer}
+.captureChoice input{width:20px;height:20px;flex:none;accent-color:var(--green)}
+.captureChoice small{display:block}
+#attach{flex:none;font-size:1.5rem;line-height:1;padding:6px 10px}
+.faceTag,.photoPair{display:flex;align-items:center;gap:14px;margin:12px 0}
+.faceTag img{width:86px;height:86px;border-radius:14px}
+.faceTag span{flex:1;min-width:0;font-size:.9rem}
+.faceTag input{margin-top:4px}
+.photoReview>small{display:block;margin:10px 0}
+.photoPair{flex-wrap:wrap;border-bottom:1px solid #baccc2}
+.photoPair small{margin-left:auto}
+.identityChoice{padding:14px 0;border-bottom:1px solid #baccc2}
+.identityChoice small{display:block;margin:4px 0}
+.contactPortrait{width:42px;height:42px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px;flex:none}
+.identityLine{display:flow-root;margin:12px 0;line-height:1.45}
+.identityLine .contactPortrait{float:left;width:50px;height:50px}
+.identityLine small,#chat .result small{display:block;margin-top:4px;font:400 .88rem/1.45 system-ui}
