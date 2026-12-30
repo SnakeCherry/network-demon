@@ -68,8 +68,8 @@ and one help search, excluding map layout, path ranking, CLI startup, audio,
 model inference and disk I/O. They do not estimate end-to-end voice latency.
 
 Reproduce with Python 3.13.10 and SQLite 3.50.4. Run
-`python3 -m benchmarks.scale` at 78cc6f3 and 12e8600, then
-`python3 -m benchmarks.scale 10 25 40 150 500` at 71b654f.
+`uv run --locked python -m benchmarks.scale` at 78cc6f3 and 12e8600, then
+`uv run --locked python -m benchmarks.scale 10 25 40 150 500` at 71b654f.
 The intermediate counter includes WITH queries. Each ledger has three
 accepted notes and one synthetic image per person, with periodic edits
 and paused drafts. Each operation has one traced warm-up and 25 timed
@@ -106,7 +106,7 @@ people. MRR averages reciprocal rank, giving zero to unreachable targets.
 Queries within a network are correlated. This tests the assumed structure,
 not real friendships. The random control showed no useful gain.
 
-Run `python3 -m benchmarks.ranking`. See [paired results](benchmarks/ranking_results.json).
+Run `uv run --locked python -m benchmarks.ranking`. See [paired results](benchmarks/ranking_results.json).
 The next useful evaluation would collect independently confirmed connections
 with consent, hide the direct ties and split by time. Measure mistaken
 identity links, top-five recall, unanswered questions, review time and how

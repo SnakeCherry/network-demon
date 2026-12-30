@@ -75,12 +75,12 @@ Mac. Rebuild if those move. It is not a portable installer.
 
 ### Developer checks
 
-    python3 -m unittest
+    uv run --locked python -m unittest
     node benchmarks/workspace15.cjs
     node benchmarks/review11.cjs
     node benchmarks/phone9.cjs
-    python3 mac/build.py
-    python3 mac/smoke.py 'runs/Network Demon.app'
+    uv run --locked python mac/build.py
+    uv run --locked python mac/smoke.py 'runs/Network Demon.app'
 
 The browser checks use the [Batch 9 driver](BATCH9.md). The build uses the
 macOS developer tools and produces a local application under ignored runs.

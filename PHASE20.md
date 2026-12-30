@@ -45,9 +45,9 @@ The identity regression suite checks 16 fictional number-only chats. Six returne
 The voice browser test records synthetic speech through a simulated microphone, reloads while offline, reconnects, transcribes locally and checks the answer, playback, deletion and in-chat profile decisions. Run from mvp on the configured Mac.
 
 ```sh
-python3 -m benchmarks.quality20
-python3 -m benchmarks.identity20
-python3 -m unittest
+uv run --locked python -m benchmarks.quality20
+uv run --locked python -m benchmarks.identity20
+uv run --locked python -m unittest
 node benchmarks/voice20.cjs
 node benchmarks/memory19.mjs
 node benchmarks/memory17.mjs
