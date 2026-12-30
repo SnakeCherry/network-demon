@@ -74,11 +74,13 @@ export function describe(person){
   }else if(chat)paragraphs.push(first+' last messaged you on WhatsApp on '+new Date(chat.date+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' in this export.')
   if(values('past_interest').length)paragraphs.push(first+' used to enjoy '+join(values('past_interest'))+'.')
   if(values('dislikes').length)paragraphs.push(first+' doesn’t like '+join(values('dislikes'))+'.')
-  if(values('relationship').length)paragraphs.push('You know '+first+' through '+join(values('relationship'))+'.')
+  const connections=values('relationship').filter(value=>value!=='Friend')
+  if(values('relationship').includes('Friend'))paragraphs.push(first+' is your friend.')
+  if(connections.length)paragraphs.push('You know '+first+' through '+join(connections)+'.')
   if(values('affiliation').length)paragraphs.push(first+' is listed with '+join(values('affiliation'))+'.')
   const phrases={
     relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
-    detail:'Notes',role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
+    memory:'Shared memories',location:'Location',detail:'Notes',role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
     former:'Previous employers',likes:'Interests',dislikes:'Dislikes',past_interest:'Past interests',
     offer:'Offered help',introduction:'Introductions',connection:'Connections',promise:'You offered'
   }
