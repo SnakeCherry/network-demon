@@ -63,9 +63,12 @@ def add_phone(db,name,number,receipt=None):
     return dict(id=key)
 
 
-def query(db,text):
+QUESTION=re.compile(r"(?:who knows (.+)|who does (.+) know|who (?:are|is) (.+?)(?:'s|’s) (close friends|friends)|who is (close friends|friends) with (.+))",re.I)
+
+
+def query(db,text,*,related=None):
     """Keep explicit acquaintance questions separate from context exploration."""
-    match=re.fullmatch(r"(?:who knows (.+)|who does (.+) know|who (?:are|is) (.+?)(?:'s|’s) (close friends|friends)|who is (close friends|friends) with (.+))",text.strip().rstrip('?.!'),re.I)
+    match=QUESTION.fullmatch(text.strip().rstrip('?.!'))
     if not match:
         return None
     from . import graph
@@ -86,5 +89,14 @@ def query(db,text):
         weight=edge.get('weight',0)
         if weight>=minimum and weight>found.get(other,(-1,''))[0]:
             found[other]=(weight,edge['quote'] if weight else 'Named connection')
+    from . import chat_people
+    if ids[0]==chat_people.primary(db):
+        for contact,value in db.execute("""SELECT contact,value FROM claims JOIN active_contacts ON contact=active_contacts.id
+                WHERE kind='relationship' AND state='accepted' AND lower(value) IN ('friend','close friend')"""):
+            weight=3 if value.casefold()=='close friend' else 2
+            if weight>=minimum and weight>found.get(str(contact),(-1,''))[0]:
+                found[str(contact)]=(weight,value)
+    if related is not None:
+        related.extend(int(k) for k in sorted(found,key=lambda k:-found[k][0]))
     lines=[data['nodes'][k]['label']+' · '+found[k][1] for k in sorted(found,key=lambda k:-found[k][0])]
     return person['name']+'\n'+'\n'.join(lines) if lines else 'No matching direct relationships recorded for '+person['name']+'.'
