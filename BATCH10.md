@@ -35,7 +35,7 @@ files=(
   --google "$folder/Google-Contacts.csv"
   --samsung "$folder/Samsung-Contacts.vcf"
 )
-python3 -m network_demon import-contacts "${files[@]}"
+uv run --locked python -m network_demon import-contacts "${files[@]}"
 ```
 
 Preview rolls back the contact transaction. The CLI can initialise an empty
@@ -56,8 +56,8 @@ Check the backup succeeded. Choose a fresh filename for another backup.
 When satisfied, explicitly approve the unambiguous rows.
 
 ```sh
-python3 -m network_demon import-contacts "${files[@]}" --apply
-python3 -m network_demon import-review
+uv run --locked python -m network_demon import-contacts "${files[@]}" --apply
+uv run --locked python -m network_demon import-review
 ```
 
 Each invocation is transactional. Invalid individual records are reported
@@ -81,10 +81,10 @@ Choose one decision per pending row using actual IDs from import-review.
 These examples use three different rows.
 
 ```sh
-python3 -m network_demon resolve-import 12 --contact 3
-python3 -m network_demon resolve-import 13 --new
-python3 -m network_demon resolve-import 14 --skip
-python3 -m network_demon claims --contact 3
+uv run --locked python -m network_demon resolve-import 12 --contact 3
+uv run --locked python -m network_demon resolve-import 13 --new
+uv run --locked python -m network_demon resolve-import 14 --skip
+uv run --locked python -m network_demon claims --contact 3
 ```
 
 Linking confirms the identity and adds new nonconflicting facts. Differing
@@ -99,10 +99,10 @@ The graph is built from accepted evidence on demand. Replace the fictional
 names and company with your own. Choose a fresh path for each snapshot.
 
 ```sh
-python3 -m network_demon contacts
-python3 -m network_demon ask 'Who do I know at Oak?'
-python3 -m network_demon links 'Jo Hall' 'Ben May'
-python3 -m network_demon graph --html "$HOME/.network-demon/network.html"
+uv run --locked python -m network_demon contacts
+uv run --locked python -m network_demon ask 'Who do I know at Oak?'
+uv run --locked python -m network_demon links 'Jo Hall' 'Ben May'
+uv run --locked python -m network_demon graph --html "$HOME/.network-demon/network.html"
 ```
 
 Organisation labels are compared ignoring case and repeated spaces.
@@ -112,7 +112,7 @@ connection to the contact. It is not an employment start date. Regenerate
 
 ## Validation
 
-Run `python3 -m unittest` and `python3 -m benchmarks.import10`.
+Run `uv run --locked python -m unittest` and `uv run --locked python -m benchmarks.import10`.
 The synthetic workload used 1,000 names in each of four exports with
 deliberately consistent identifiers. The Mac created 1,000 profiles,
 matched 3,000 rows, found 50 shared companies and ignored all 4,000 rows on

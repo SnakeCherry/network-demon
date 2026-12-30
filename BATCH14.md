@@ -2,13 +2,13 @@
 
 Open the saved contact review on the Mac, then choose **Profile checks**.
 
-    python3 -m network_demon review-contacts --trial
+    uv run --locked python -m network_demon review-contacts --trial
 
 Omit --trial for the live database. They remain separate. For JSON output
 use one of these commands with an actual contact ID in place of 12.
 
-    python3 -m network_demon insights --trial
-    python3 -m network_demon insights --trial --contact 12
+    uv run --locked python -m network_demon insights --trial
+    uv run --locked python -m network_demon insights --trial --contact 12
 
 ## Review a profile
 
@@ -57,13 +57,13 @@ quotes before accepting or rejecting the group. Each claim keeps its own
 source and decision record. Distinct values remain separate. These controls
 do not merge people or combine unrelated outreach approvals.
 
-On `python3 -m benchmarks.phase14`, 100 synthetic profiles had 200 pending
+On `uv run --locked python -m benchmarks.phase14`, 100 synthetic profiles had 200 pending
 import claims. Eighty pairs were identical. Twenty pairs differed. The
 review presented 120 decisions, a 40% reduction for this fixture. It retained
 all 200 sources. Reopening and replaying the exports preserved the tested
 acceptance, rejection and dismissal. No notes or tasks were created.
 
-Run `python3 -m unittest` for regression checks and
+Run `uv run --locked python -m unittest` for regression checks and
 `node benchmarks/review11.cjs` for the isolated browser flow with the
 [Batch 9 driver](BATCH9.md). The browser check saves a detail, dismisses a
 gap and verifies both after server restart. All tests use fictional data.

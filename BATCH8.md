@@ -12,8 +12,8 @@ This is inbound only. No chat reply or outreach is sent.
 Run these in separate terminals with the same local database and the Batch 7
 model setup. Reply directly to the voice or text message with each image.
 
-    python3 -m network_demon telegram
-    python3 -m network_demon process-inbox --watch
+    uv run --locked python -m network_demon telegram
+    uv run --locked python -m network_demon process-inbox --watch
 
 Use telegram --once for one poll. Use process-inbox --capture-only to skip
 interpretation. Inspect inbox, images and reviews locally. Retry a failed item
@@ -25,10 +25,10 @@ Keep the live SQLite file on the Mac, outside synced folders.
 
 Verify the image and identity first. These illustrative IDs are independent.
 
-    python3 -m network_demon images
-    python3 -m network_demon attach-image 5 --contact 3 --name 'Jo Hall'
-    python3 -m network_demon claims --contact 3
-    python3 -m network_demon claim 7 accept --contact 3
+    uv run --locked python -m network_demon images
+    uv run --locked python -m network_demon attach-image 5 --contact 3 --name 'Jo Hall'
+    uv run --locked python -m network_demon claims --contact 3
+    uv run --locked python -m network_demon claim 7 accept --contact 3
 
 Use reject for a pending claim or revoke for an accepted one. Review other
 values before adding --confirm-difference. Use enrich-image ID to revisit
@@ -57,7 +57,7 @@ the public API. No public lookup runs on capture.
   motivated claim citations. [Dong et al.](https://www.vldb.org/pvldb/vol2/vldb09-pvldb47.pdf)
   motivated deduplicating repeated evidence. Re-encoded copies can still differ.
 
-Run python3 -m benchmarks.batch8_enrich against the frozen baseline.
+Run uv run --locked python -m benchmarks.batch8_enrich against the frozen baseline.
 On 16 fictional OCR strings, the old sole candidate gave 3 correct IDs,
 4 wrong suggestions, 4 missed IDs and 5 correct deferrals. The new rule gave
 7 correct IDs and 9 correct deferrals. Neither approach attaches automatically.
@@ -71,7 +71,7 @@ For the local replay with the configured llama server, FFmpeg and macOS tools:
     swift benchmarks/cards.swift
     sips -s format png runs/batch4/card.tiff --out runs/card7.png
     sips -s format png runs/batch4/chat.tiff --out runs/chat7.png
-    python3 -m benchmarks.inbox8
+    uv run --locked python -m benchmarks.inbox8
 
 Two runs took 4.95 and 4.78 seconds for six simulated deliveries, three
 downloads, one voice review and two linked images across a restart.

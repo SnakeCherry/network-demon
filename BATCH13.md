@@ -2,7 +2,7 @@
 
 ## Try a conversation
 
-Run `python3 -m network_demon ask --explain` in the project directory.
+Run `uv run --locked python -m network_demon ask --explain` in the project directory.
 Use the same interactive session for all turns. Use the Network tab on the
 phone after refreshing the [cached app](BATCH9.md). These examples use
 fictional records.
@@ -45,9 +45,9 @@ leaves ordinary retrieval usable. No generative model is involved. Speech
 transcription is separate. The installed Python environment must have the
 optional dependencies and cached weights to use MiniLM.
 
-    python3 -m network_demon ask --capabilities
-    python3 -m network_demon ask --literal --explain "Who can help with ML?"
-    .venv/bin/python -m network_demon ask --explain "Who can help with photovoltaics?"
+    uv run --locked python -m network_demon ask --capabilities
+    uv run --locked python -m network_demon ask --literal --explain "Who can help with ML?"
+    uv run --locked python -m network_demon ask --explain "Who can help with photovoltaics?"
 
 --literal disables embedding. --semantic requests an explicit error if
 an encoder is needed but unavailable. --explain reports the route and actual
@@ -60,7 +60,7 @@ This step is optional. Use a private UTF-8 text file with one positive
 expertise topic per line, for example photovoltaics or town planning.
 Do not place private exports or topic lists in the public repository.
 
-    .venv/bin/python -m network_demon mobile-export ~/Downloads/nd-people-13.json --topics ~/Downloads/topics.txt
+    uv run --locked python -m network_demon mobile-export ~/Downloads/nd-people-13.json --topics ~/Downloads/topics.txt
 
 Choose a new filename and load the JSON via Files on the phone. Literal
 matches and initials are checked first. On a miss, the phone can reuse
@@ -113,11 +113,11 @@ accuracy estimates.
 
 ## Reproduce
 
-    python3 -m unittest
-    python3 -m benchmarks.dialogue13
+    uv run --locked python -m unittest
+    uv run --locked python -m benchmarks.dialogue13
     node benchmarks/dialogue13.mjs
     node benchmarks/mobile9.mjs
-    .venv/bin/python -m benchmarks.routing13
+    uv run --locked python -m benchmarks.routing13
     ND_TEST_ENCODER=1 node benchmarks/phone9.cjs
 
 The final two commands use cached MiniLM. The last also requires the

@@ -107,15 +107,15 @@ and the vision option when descriptions matter. See [intake results](benchmarks/
 ## Reproduction
 
 Run the following from the repository root. Use commit 3dc53ab for the
-original baseline with python3 -m benchmarks.batch7. The current check
+original baseline with uv run --locked python -m benchmarks.batch7. The current check
 requires the optional local environment and cached all-MiniLM-L6-v2.
 The original local model revision was 1110a243fdf4706b3f48f1d95db1a4f5529b4d41.
 Use the README prerequisites for macOS image and speech trials.
 
 ```sh
-python3 -m unittest
-.venv/bin/python -m benchmarks.check7
+uv run --locked python -m unittest
+uv run --locked python -m benchmarks.check7
 mkdir -p runs/batch4
 swift benchmarks/cards.swift
-python3 -m benchmarks.intake7 runs/qwen7-mmproj-F16.gguf
+uv run --locked python -m benchmarks.intake7 runs/qwen7-mmproj-F16.gguf
 ```

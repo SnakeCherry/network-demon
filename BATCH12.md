@@ -6,10 +6,10 @@ The Mac can answer typed questions over accepted records with no inference
 server or model installed. These commands show supported patterns and report
 which models actually ran during the current question.
 
-    python3 -m network_demon ask --capabilities
-    python3 -m network_demon ask --explain
-    python3 -m network_demon ask --explain "Who worked at Oak in 2020?"
-    python3 -m network_demon ask --semantic --explain "Who can help with photovoltaics?"
+    uv run --locked python -m network_demon ask --capabilities
+    uv run --locked python -m network_demon ask --explain
+    uv run --locked python -m network_demon ask --explain "Who worked at Oak in 2020?"
+    uv run --locked python -m network_demon ask --semantic --explain "Who can help with photovoltaics?"
 
 Use interactive mode for follow-ups. Add --db before ask to select another
 ledger. The mobile app retains its [Batch 9 subset](BATCH9.md). This release
@@ -96,11 +96,11 @@ development. No real-world precision or relationship-strength claim follows.
 
 ## Reproduce
 
-    python3 -m unittest
-    python3 -m benchmarks.batch12
-    for n in 1000 10000 100000; do python3 -m benchmarks.batch12 "$n"; done
-    python3 -m benchmarks.models12
-    .venv/bin/python -m benchmarks.models12 --semantic
+    uv run --locked python -m unittest
+    uv run --locked python -m benchmarks.batch12
+    for n in 1000 10000 100000; do uv run --locked python -m benchmarks.batch12 "$n"; done
+    uv run --locked python -m benchmarks.models12
+    uv run --locked python -m benchmarks.models12 --semantic
 
 The last command requires the cached local encoder. No personal contact
 exports, production ledger or remote model service are needed.
