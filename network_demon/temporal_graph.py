@@ -26,7 +26,10 @@ def snapshot(db, cutoff=None):
         where = 'recorded_at < ? AND (retired_at IS NULL OR retired_at >= ?)'
         args = (cutoff,cutoff)
     records = defaultdict(dict)
-    for row in db.execute(f"""SELECT id,origin,locator,CASE origin            WHEN 'mail_messages' THEN json_object('subject',payload->>'subject','day',payload->>'day')            WHEN 'contact_imports' THEN json_object('contact',payload->>'contact','state',payload->>'state')            ELSE payload END AS payload FROM evidence_versions
+    for row in db.execute(f"""SELECT id,origin,locator,CASE origin
+            WHEN 'mail_messages' THEN json_object('subject',payload->>'subject','day',payload->>'day')
+            WHEN 'contact_imports' THEN json_object('contact',payload->>'contact','state',payload->>'state')
+            ELSE payload END AS payload FROM evidence_versions
             WHERE {where} AND origin IN ('contacts','merges','deleted_contacts',
             'notes','reviews','corrections','contact_imports','mail_messages',
             'mail_recipients','chat_evidence','chat_memories') ORDER BY id""",args):

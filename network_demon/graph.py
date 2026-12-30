@@ -11,7 +11,16 @@ def normal(text):
 def build(db):
     nodes, edges, unresolved = {}, [], []
     names = defaultdict(list)
-    profiles = store.network_profiles(db)
+    db.execute('SAVEPOINT graph_build')
+    try:
+        profiles = store.network_profiles(db)
+        citations = {(r[0],r[1]):r[2] for r in db.execute("""
+            SELECT origin,json_extract(locator,'$[0]'),id FROM current_evidence
+            WHERE origin IN ('claims','notes')""")}
+        links = db.execute("""SELECT person,target,weight,observed_at,evidence_id
+            FROM temporal_edges WHERE retired_at IS NULL AND weight IS NOT NULL""").fetchall()
+    finally:
+        db.execute('RELEASE graph_build')
     for row in profiles.values():
         key = str(row['id'])
         names[normal(row['name'])].append(key)
@@ -26,6 +35,8 @@ def build(db):
                        quote=item['quote'], corrected=item.get('corrected', False))
             if item.get('claim'):
                 ref.update(claim=item['claim'], citation=item['citation'])
+            ref['evidence_id'] = citations.get(('claims',item['claim']) if item.get('claim')
+                                                else ('notes',item['note']))
             if item.get('periods'):
                 ref['periods'] = item['periods']
             if kind in ('employer', 'former', 'affiliation', 'education', 'met', 'likes', 'specialism'):
@@ -44,9 +55,11 @@ def build(db):
                 continue
             edges.append(dict(ref, target=target))
     from .friendships import LEVELS
-    for a,b,w,stamp in db.execute('SELECT * FROM active_friendships'):
+    for a,b,w,stamp,eid in links:
+        if a not in profiles or b not in profiles:
+            continue
         edges.append(dict(source=str(a),target=str(b),kind='connection',weight=w,
-                          quote=LEVELS[w-1],date=stamp[:10],note=0,corrected=False))
+                          evidence_id=eid,quote=LEVELS[w-1],date=stamp[:10],note=0,corrected=False))
     return dict(nodes=nodes, edges=edges, unresolved=unresolved)
 
 
