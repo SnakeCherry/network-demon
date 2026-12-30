@@ -25,8 +25,14 @@ def normal(value):
 
 def role_key(value):
     """Search aliases, not replacements for source wording."""
-    value = re.sub(r'\bprof(?=\.|\b)\.?', 'professor', normal(value))
+    value = re.sub(r'\bprof(?:essor)?s?\b\.?', 'professor', normal(value))
     return re.sub(r'\basst\b\.?', 'assistant', value)
+
+
+def latest_checks(entries):
+    checked = [e for e in entries if e['kind']=='employer' and e.get('citation','').startswith('workcheck:')]
+    latest = max((e['created'][:10] for e in checked),default=None)
+    return [e for e in checked if e['created'][:10]==latest]
 
 
 def is_student(value):

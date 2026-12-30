@@ -16,7 +16,9 @@ Use all for AND, any for OR. Use unsupported for mixed logic, exclusions, orderi
 Return a separate filter for EVERY condition. Copy exact short terms from question, no dates, verbs or punctuation.
 person = specific full name. friend = confirmed friend of named person (term is their name).
 education = studied at school. student = currently studying. employer = worked at company.
-role = job or society role. interest = likes. skill = expertise.
+role = job or society role. For a title at an organisation use BOTH role and employer.
+Who is an assistant prof at Elm? all role assistant prof, employer Elm
+interest = likes. skill = expertise.
 whatsapp = chat topic either direction. incoming = they wrote on WhatsApp. outgoing = I wrote on WhatsApp.
 email = sent email subject or body. reply = their quoted email reply. message = topic on either platform.
 Use empty term for any communication. A topic shared by two channels must be repeated in both filters.
@@ -39,6 +41,9 @@ def compound(text):
     q = text.casefold()
     if re.fullmatch(r'who did i email in \d{4}(?:-\d\d)?[?.!]?',q):
         return False
+    from .affiliations import FACULTY, role_key
+    if re.match(r'^(?:who|which|show|find|list|anyone|how many)\b',q) and FACULTY.search(role_key(q)) and re.search(r'\b(?:at|for)\b',q):
+        return True
     return bool(re.search(r'\b(?:who|which|show|find|list|anyone|people|contacts|what|how many|did|has|have)\b',q)
                 and (re.search(r'\b(?:and|or|also|both|but|whom|whose|friends? of|how many)\b',q)
                      or len(re.findall(r'\b(?:who|studied|studying|works?|worked|whatsapp|e-?mails?|emailed|messaged|discussed|likes?)\b',q))>=3

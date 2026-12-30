@@ -17,7 +17,7 @@ def records(db,profiles,today):
                 continue
             span=next(iter(e.get('periods',[])),None)
             day=e['created'][:10]
-            current=e.get('citation','').startswith('current-study:')
+            current=e.get('citation','').startswith(('current-study:', 'workcheck:'))
             if span:
                 point=today.year*12+today.month
                 current=temporal.bounds(span['start'])[1]<=point<=temporal.bounds(span['end'])[0]

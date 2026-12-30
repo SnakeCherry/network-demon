@@ -19,7 +19,9 @@ LABELS = {
     'discussion': 'Discussed', 'promise': 'You promised or offered',
 }
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former', 'affiliation')
+CURRENT_WORK = re.compile(r'^who (?:currently works?|works? now|still works?|is currently employed) (?:at|for) ',re.I)
 QUESTIONS = [
+    (r"(?:currently works?|works? now|still works?|is currently employed) (?:at|for)", ('employer',)),
     (r'shared memories about', ('memory',)),
     (r"runs|leads|heads", ("role",)),
     (r'(?:can|could|might) help(?: me)? (?:with|on)|can advise me on', HELP),
@@ -154,6 +156,8 @@ def parse(question):
             kinds = fields
             text = text[prefix.end():]
             break
+    if kinds == ('role',):
+        text = affiliations.role_key(text)
     groups = []
     for alternative in re.split(r'\s+or\s+', text, flags=re.I):
         words = re.findall(r'[\w+#]+', alternative.casefold())
@@ -192,9 +196,17 @@ def find(db, question, *, scope=None):
         if actionable and person['status']:
             continue
         candidates = []
-        for item in person['entries']:
+        entries = person['entries']
+        if CURRENT_WORK.match(question.strip()):
+            entries = affiliations.latest_checks(entries)
+        for item in entries:
             if item['kind'] in kinds:
-                tokens = set(re.findall(r'[\w+#]+', item['value'].casefold()))
+                value = item['value']
+                if item['kind']=='role':
+                    value = affiliations.role_key(value)
+                elif 'position' in item:
+                    value += ' '+item['position']['name']
+                tokens = set(re.findall(r'[\w+#]+', value.casefold()))
                 candidates.append((item, tokens))
         terms = set().union(*(words for _, words in candidates))
         satisfied = [group for group in groups if group <= terms]
