@@ -84,6 +84,13 @@ def validate(text, result):
             return None
         if term and not re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',q):
             return None
+        if period and kind in KINDS[8:]:
+            # Models sometimes repeat an explicit calendar constraint as a topic.
+            suffix = (month_name[months[0]].lower()+' '+period[:4]) if months else period
+            if term in (period,period[:4],suffix,'in '+suffix,'during '+suffix):
+                term = ''
+            elif term.endswith(' in '+suffix):
+                term = term[:-len(' in '+suffix)].strip()
         if kind=='education' and re.search(r'\b(?:studying|enrolled|students?)\b',q) and 'studied' not in q:
             kind = 'student'
         if kind=='whatsapp' and re.search(r'who .*mentioned|who mentioned',q) and 'i mentioned' not in q:

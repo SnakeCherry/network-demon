@@ -87,3 +87,10 @@ class Verified(TestCase):
         self.assertIsNone(query_plan.validate(q.replace('glider','glider and tax'),result))
         self.assertIsNone(query_plan.validate(q.replace('October 2026','2026-14'),result))
         self.assertIsNone(query_plan.validate(q,dict(join='all',filters=[None])))
+
+    def test_calendar_is_not_required_in_message_body(self):
+        result = dict(join='all',filters=[dict(kind='student',term='Elm'),dict(kind='email',term='2026')])
+        plan = query_plan.validate('Which students at Elm did I email in 2026?',result)
+        self.assertEqual(plan.filters[-1],('email',''))
+        self.assertEqual(self.ask(plan.filters[-1],period=plan.period)['subject'],1)
+        self.assertIsNone(query_plan.validate('Which students at Elm did I email about glider in 2026?',result))
