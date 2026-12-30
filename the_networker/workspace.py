@@ -165,7 +165,7 @@ def action(server,item,*,planned=None):
             return result
         from . import friendships
         related=[]
-        direct=friendships.query(db,text,related=related)
+        direct=friendships.query(db,text,related=related,private=server.desktop)
         if direct is not None:
             sessions[session].clear()
             return dict(answer=direct,rows=[],related=related,subject=None,trace=dict(models=[],route='relationships'))

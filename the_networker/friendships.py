@@ -62,7 +62,7 @@ def add_phone(db,name,number,receipt=None):
 QUESTION=re.compile(r"(?:who knows (.+)|who does (.+) know|who (?:are|is) (.+?)(?:'s|’s) (close friends|friends)|who is (close friends|friends) with (.+))",re.I)
 
 
-def query(db,text,*,related=None):
+def query(db,text,*,related=None,private=False):
     """Keep explicit acquaintance questions separate from context exploration."""
     match=QUESTION.fullmatch(text.strip().rstrip('?.!'))
     if not match:
@@ -98,6 +98,12 @@ def query(db,text,*,related=None):
                 found[str(contact)]=(weight,value)
     if not minimum:
         from . import photo_faces
+        if private:
+            for (a,b),row in statuses.items():
+                if row.get('dating')==social.DATING:
+                    other=str(b if a==ids[0] else a)
+                    weight,label=found.get(other,(0,''))
+                    found[other]=(max(weight,1),' · '.join(filter(None,(social.DATING,label))))
         for pair in photo_faces.pairs(db,ids[0]):
             other=str(pair['right'] if pair['left']==ids[0] else pair['left'])
             if other in ended:
