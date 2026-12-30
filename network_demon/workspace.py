@@ -46,19 +46,25 @@ def status(db):
                             (intake.TURBO.is_file() or (intake.CACHE/'whisper-models/ggml-base.bin').is_file())))
 
 
+def transcribe_upload(path):
+    from . import voice
+    with path.open('rb') as audio:
+        header=audio.read(12)
+    if not (header.startswith((b'OggS',b'\x1aE\xdf\xa3',b'RIFF',b'ID3',b'\xff\xfb')) or header[4:8]==b'ftyp'):
+        raise ValueError('Choose a supported audio recording.')
+    model=intake.TURBO if intake.TURBO.is_file() else intake.CACHE/'whisper-models/ggml-base.bin'
+    text=voice.transcribe(path,model).strip()
+    if not text:
+        raise ValueError('No speech detected. Try recording again.')
+    return dict(transcript=text)
+
+
 def upload(db,raw,source,confirmation=None):
     with tempfile.TemporaryDirectory() as folder:
         path=Path(folder)/'transfer'
         path.write_bytes(raw)
         if source=='chat-voice':
-            from . import voice
-            if not 0<len(raw)<=15_000_000 or not (raw.startswith((b'OggS',b'\x1aE\xdf\xa3',b'RIFF',b'ID3',b'\xff\xfb')) or raw[4:8]==b'ftyp'):
-                raise ValueError('Use a voice recording smaller than 15 MB.')
-            model=intake.TURBO if intake.TURBO.is_file() else intake.CACHE/'whisper-models/ggml-base.bin'
-            text=voice.transcribe(path,model).strip()
-            if not text:
-                raise ValueError('No speech detected. Try recording again.')
-            return dict(transcript=text)
+            return transcribe_upload(path)
         if source=='outbox':
             return mobile.receive(db,path)
         if source not in ('apple','samsung','linkedin','google'):
@@ -285,31 +291,35 @@ class Handler(import_review.Handler):
         route=self.path[len(self.server.prefix):]
         recap=False
         try:
-            if route=='upload' and self.headers.get('X-Source')=='photo-faces':
-                if not self.server.desktop or self.headers.get('Content-Type')!='application/octet-stream':
+            source=self.headers.get('X-Source')
+            if route=='upload' and source in ('photo-faces','outbox','sent-mail','chat-voice'):
+                if (source in ('photo-faces','sent-mail') and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
                     return self.reply(b'',status=403)
-                size=int(self.headers.get('Content-Length','0'))
-                if not 0<size<=15000000:
-                    raise ValueError('Choose a photo up to 15 MB.')
-                from . import photo_faces
-                result=photo_faces.inspect(self.server,self.rfile.read(size))
-                return self.reply(json.dumps(result).encode())
-            if route=='upload' and self.headers.get('X-Source')=='sent-mail':
-                if not self.server.desktop or self.headers.get('Content-Type')!='application/octet-stream':
-                    return self.reply(b'',status=403)
-                from . import sent_mail
                 remaining=int(self.headers.get('Content-Length','0'))
-                if not 0<remaining<=2*1024**3:
+                if remaining<=0:
+                    raise ValueError('Choose a nonempty file.')
+                if source=='sent-mail' and remaining>2*1024**3:
                     raise ValueError('Choose a nonempty sent MBOX up to 2 GiB.')
                 with tempfile.TemporaryDirectory() as folder:
-                    path=Path(folder)/'mbox'
+                    path=Path(folder)/('mbox' if source=='sent-mail' else 'transfer')
                     with path.open('wb') as out:
                         while remaining:
                             chunk=self.rfile.read(min(remaining,1024**2))
                             if not chunk:
-                                raise ValueError('The upload was interrupted. Choose the export again.')
+                                raise ValueError('The upload was interrupted. Choose the file again.')
                             out.write(chunk)
                             remaining-=len(chunk)
+                    if source=='chat-voice':
+                        return self.reply(json.dumps(transcribe_upload(path)).encode())
+                    if source=='photo-faces':
+                        from . import photo_faces
+                        result=photo_faces.inspect(self.server,path.read_bytes())
+                        return self.reply(json.dumps(result).encode())
+                    if source=='outbox':
+                        with self.server.lock:
+                            result=mobile.receive(self.server.db,path)
+                        return self.reply(json.dumps(result).encode())
+                    from . import sent_mail
                     token=self.headers.get('X-Preview')
                     result=sent_mail.run(self.server.db,path,bool(token),confirmation=token,lock=self.server.lock)
                     return self.reply(json.dumps(result).encode())
@@ -352,10 +362,8 @@ class Handler(import_review.Handler):
                 size=int(self.headers.get('Content-Length','0'))
                 uploading=route=='upload'
                 limit=MAX_UPLOAD if uploading else 16384
-                if self.headers.get('X-Source')=='outbox':
-                    limit=32_000_000
                 if not 0<size<=limit:
-                    raise ValueError('Request too large. Contacts up to 128 MiB, capture files up to 32 MB.')
+                    raise ValueError('Request too large. Contacts up to 128 MiB.')
                 if uploading and self.headers.get('Content-Type')=='application/octet-stream':
                     source=self.headers.get('X-Source','')
                     raw=self.rfile.read(size)
