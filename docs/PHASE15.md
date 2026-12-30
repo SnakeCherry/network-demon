@@ -1,10 +1,10 @@
-# Phase 15 · Network Demon on Mac and phone
+# Phase 15 · The Networker on Mac and phone
 
 ## Start on Mac
 
-Open **Network Demon** from your Applications folder. It opens your default
-browser and leaves a Network Demon menu in the macOS menu bar. Use **Open
-Network Demon** to reopen the page, or **Quit Network Demon** to stop the
+Open **The Networker** from your Applications folder. It opens your default
+browser and leaves a The Networker menu in the macOS menu bar. Use **Open
+The Networker** to reopen the page, or **Quit The Networker** to stop the
 local service. Closing a browser tab leaves the service running.
 
 The menu offers **Live contacts** and **Saved review**. Each has its own
@@ -80,7 +80,7 @@ Mac. Rebuild if those move. It is not a portable installer.
     node benchmarks/review11.cjs
     node benchmarks/phone9.cjs
     uv run --locked python mac/build.py
-    uv run --locked python mac/smoke.py 'runs/Network Demon.app'
+    uv run --locked python mac/smoke.py 'runs/The Networker.app'
 
 The browser checks use the [Batch 9 driver](BATCH9.md). The build uses the
 macOS developer tools and produces a local application under ignored runs.

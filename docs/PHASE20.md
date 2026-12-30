@@ -1,6 +1,6 @@
 # Phase 20 · Ask or speak
 
-Open Network Demon and type a question. For a voice message, tap the microphone, speak, then tap **Stop**. The recording appears in chat. Whisper on the Mac produces a transcript. Recognised questions get an answer in the same conversation.
+Open The Networker and type a question. For a voice message, tap the microphone, speak, then tap **Stop**. The recording appears in chat. Whisper on the Mac produces a transcript. Recognised questions get an answer in the same conversation.
 
 * Try “Tell me about Jo”, “What does she do?” and “What did we speak about last?”
 * Use **Save as note** on a transcript to put it in the existing capture queue. A spoken question by itself does not change a profile.

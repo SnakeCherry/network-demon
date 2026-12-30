@@ -12,8 +12,8 @@ This is inbound only. No chat reply or outreach is sent.
 Run these in separate terminals with the same local database and the Batch 7
 model setup. Reply directly to the voice or text message with each image.
 
-    uv run --locked python -m network_demon telegram
-    uv run --locked python -m network_demon process-inbox --watch
+    uv run --locked python -m the_networker telegram
+    uv run --locked python -m the_networker process-inbox --watch
 
 Use telegram --once for one poll. Use process-inbox --capture-only to skip
 interpretation. Inspect inbox, images and reviews locally. Retry a failed item
@@ -25,10 +25,10 @@ Keep the live SQLite file on the Mac, outside synced folders.
 
 Verify the image and identity first. These illustrative IDs are independent.
 
-    uv run --locked python -m network_demon images
-    uv run --locked python -m network_demon attach-image 5 --contact 3 --name 'Jo Hall'
-    uv run --locked python -m network_demon claims --contact 3
-    uv run --locked python -m network_demon claim 7 accept --contact 3
+    uv run --locked python -m the_networker images
+    uv run --locked python -m the_networker attach-image 5 --contact 3 --name 'Jo Hall'
+    uv run --locked python -m the_networker claims --contact 3
+    uv run --locked python -m the_networker claim 7 accept --contact 3
 
 Use reject for a pending claim or revoke for an accepted one. Review other
 values before adding --confirm-difference. Use enrich-image ID to revisit

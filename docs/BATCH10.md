@@ -6,7 +6,7 @@ The source repository is public. Never put contact data in it.
 
 ## Prepare the files
 
-Create a private directory with `mkdir -p -m 700 ~/.network-demon/imports`.
+Create a private directory with `mkdir -p -m 700 ~/.the-networker/imports`.
 Save one or more exports there. These are example filenames.
 
 | Flag | File | Supported fields |
@@ -28,14 +28,14 @@ not every vCard extension or language. Split files larger than 128 MiB.
 Run in the repository root. In zsh or Bash, omit lines for sources you lack.
 
 ```sh
-folder="$HOME/.network-demon/imports"
+folder="$HOME/.the-networker/imports"
 files=(
   --linkedin "$folder/Connections.csv"
   --apple "$folder/Apple-Contacts.vcf"
   --google "$folder/Google-Contacts.csv"
   --samsung "$folder/Samsung-Contacts.vcf"
 )
-uv run --locked python -m network_demon import-contacts "${files[@]}"
+uv run --locked python -m the_networker import-contacts "${files[@]}"
 ```
 
 Preview rolls back the contact transaction. The CLI can initialise an empty
@@ -49,15 +49,15 @@ Back up the database before applying. For example, with the default database
 after preview, create a new private backup using SQLite.
 
 ```sh
-(umask 077; sqlite3 "$HOME/.network-demon/notes.sqlite3" "VACUUM INTO '$HOME/.network-demon/pre-import.sqlite3'")
+(umask 077; sqlite3 "$HOME/.the-networker/notes.sqlite3" "VACUUM INTO '$HOME/.the-networker/pre-import.sqlite3'")
 ```
 
 Check the backup succeeded. Choose a fresh filename for another backup.
 When satisfied, explicitly approve the unambiguous rows.
 
 ```sh
-uv run --locked python -m network_demon import-contacts "${files[@]}" --apply
-uv run --locked python -m network_demon import-review
+uv run --locked python -m the_networker import-contacts "${files[@]}" --apply
+uv run --locked python -m the_networker import-review
 ```
 
 Each invocation is transactional. Invalid individual records are reported
@@ -81,10 +81,10 @@ Choose one decision per pending row using actual IDs from import-review.
 These examples use three different rows.
 
 ```sh
-uv run --locked python -m network_demon resolve-import 12 --contact 3
-uv run --locked python -m network_demon resolve-import 13 --new
-uv run --locked python -m network_demon resolve-import 14 --skip
-uv run --locked python -m network_demon claims --contact 3
+uv run --locked python -m the_networker resolve-import 12 --contact 3
+uv run --locked python -m the_networker resolve-import 13 --new
+uv run --locked python -m the_networker resolve-import 14 --skip
+uv run --locked python -m the_networker claims --contact 3
 ```
 
 Linking confirms the identity and adds new nonconflicting facts. Differing
@@ -99,10 +99,10 @@ The graph is built from accepted evidence on demand. Replace the fictional
 names and company with your own. Choose a fresh path for each snapshot.
 
 ```sh
-uv run --locked python -m network_demon contacts
-uv run --locked python -m network_demon ask 'Who do I know at Oak?'
-uv run --locked python -m network_demon links 'Jo Hall' 'Ben May'
-uv run --locked python -m network_demon graph --html "$HOME/.network-demon/network.html"
+uv run --locked python -m the_networker contacts
+uv run --locked python -m the_networker ask 'Who do I know at Oak?'
+uv run --locked python -m the_networker links 'Jo Hall' 'Ben May'
+uv run --locked python -m the_networker graph --html "$HOME/.the-networker/network.html"
 ```
 
 Organisation labels are compared ignoring case and repeated spaces.

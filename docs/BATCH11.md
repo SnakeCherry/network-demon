@@ -5,20 +5,20 @@
 From the CLI project directory, substitute your export paths. Any subset of
 the four [Batch 10 sources](BATCH10.md) works.
 
-    uv run --locked python -m network_demon import-contacts --trial --apple /path/to/apple.vcf --samsung /path/to/phone.vcf
+    uv run --locked python -m the_networker import-contacts --trial --apple /path/to/apple.vcf --samsung /path/to/phone.vcf
 
 Open the printed loopback URL in a private browser window on the Mac.
 Keep the URL private. Stop the server with Control-C. Each confirmed decision is saved immediately.
 Open the same queue later without selecting any files.
 
-    uv run --locked python -m network_demon review-contacts --trial
+    uv run --locked python -m the_networker review-contacts --trial
 
 Rerunning the original import command also resumes the queue. Previously
 linked, created and skipped records stay resolved. Accepted and rejected facts
 keep their decisions. Unresolved cards, different sources and changed facts
 may need attention. Decisions from older, closed in-memory trials cannot be recovered.
 
-The default saved review is `~/.network-demon/notes.sqlite3.review.sqlite3`.
+The default saved review is `~/.the-networker/notes.sqlite3.review.sqlite3`.
 If you use --db, the review file sits beside that database with the suffix
 .review.sqlite3. Use the same --db path each time. This file contains private
 contacts and photos. Protect it and include it in your backups.
@@ -35,11 +35,11 @@ Trial and live queues are separate. Switching to --apply against another
 database does not transfer decisions. To use your reviewed database directly,
 pass its path to ordinary commands without --trial. For example,
 
-    uv run --locked python -m network_demon --db ~/.network-demon/notes.sqlite3.review.sqlite3 contacts
+    uv run --locked python -m the_networker --db ~/.the-networker/notes.sqlite3.review.sqlite3 contacts
 
 For a direct live import, back up the live database, preview without --trial,
 then add --apply to save.
-Run `uv run --locked python -m network_demon review-contacts` to review persistent decisions.
+Run `uv run --locked python -m the_networker review-contacts` to review persistent decisions.
 Use one reviewer at a time. The web interface rejects stale queue versions.
 Nothing here sends messages or contacts an external service.
 

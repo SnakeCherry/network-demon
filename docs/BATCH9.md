@@ -27,7 +27,7 @@ cache the shell. Keep profile and transfer files outside the served directory.
 
 ## Move approved facts to the phone
 
-    uv run --locked python -m network_demon mobile-export ~/Downloads/nd-profiles-1.json
+    uv run --locked python -m the_networker mobile-export ~/Downloads/nd-profiles-1.json
 
 Choose a new filename for each export. Transfer privately, then select Files
 and load the JSON. Replacing profiles clears conversation context and retains
@@ -49,11 +49,11 @@ Save a note, stop a recording or select a file in Capture. Each item is
 independent. Wait for confirmation and check Files. Tap Stop to finish recording. Photos and audio have no configured file size limit. Use JPEG, PNG, HEIC or supported audio such as WebM,
 Ogg, M4A or WAV. Export all or individual items, then transfer the JSON privately.
 
-    uv run --locked python -m network_demon mobile-import ~/Downloads/nd-123.json
-    uv run --locked python -m network_demon inbox
-    uv run --locked python -m network_demon process-inbox
-    uv run --locked python -m network_demon queue
-    uv run --locked python -m network_demon images
+    uv run --locked python -m the_networker mobile-import ~/Downloads/nd-123.json
+    uv run --locked python -m the_networker inbox
+    uv run --locked python -m the_networker process-inbox
+    uv run --locked python -m the_networker queue
+    uv run --locked python -m the_networker images
 
 Replace the example filename with the download. Only import files you trust.
 Processing follows [Batch 8](BATCH8.md) and drains the shared inbox, including

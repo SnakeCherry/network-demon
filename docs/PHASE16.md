@@ -1,6 +1,6 @@
 # Phase 16 · Using a real contact network
 
-Open Network Demon from Applications. If an older tab still shows claim numbers, close all Network Demon tabs and reopen it from the menu bar.
+Open The Networker from Applications. If an older tab still shows claim numbers, close all The Networker tabs and reopen it from the menu bar.
 
 - **Network** lets you filter the entire directory by name. Open a person for a short introduction. Expand **Sources and dates** to check the record. A conversation topic alone says nothing about someone's expertise or preferences.
 - **Files → Profile gaps** on Mac groups missing, dated, undated and multiple values. Check the underlying sources before assuming a job is current. Several values can reflect a change over time.

@@ -2,7 +2,7 @@
 
 ## Try a conversation
 
-Run `uv run --locked python -m network_demon ask --explain` in the project directory.
+Run `uv run --locked python -m the_networker ask --explain` in the project directory.
 Use the same interactive session for all turns. Use the Network tab on the
 phone after refreshing the [cached app](BATCH9.md). These examples use
 fictional records.
@@ -45,9 +45,9 @@ leaves ordinary retrieval usable. No generative model is involved. Speech
 transcription is separate. The installed Python environment must have the
 optional dependencies and cached weights to use MiniLM.
 
-    uv run --locked python -m network_demon ask --capabilities
-    uv run --locked python -m network_demon ask --literal --explain "Who can help with ML?"
-    uv run --locked python -m network_demon ask --explain "Who can help with photovoltaics?"
+    uv run --locked python -m the_networker ask --capabilities
+    uv run --locked python -m the_networker ask --literal --explain "Who can help with ML?"
+    uv run --locked python -m the_networker ask --explain "Who can help with photovoltaics?"
 
 --literal disables embedding. --semantic requests an explicit error if
 an encoder is needed but unavailable. --explain reports the route and actual
@@ -60,7 +60,7 @@ This step is optional. Use a private UTF-8 text file with one positive
 expertise topic per line, for example photovoltaics or town planning.
 Do not place private exports or topic lists in the public repository.
 
-    uv run --locked python -m network_demon mobile-export ~/Downloads/nd-people-13.json --topics ~/Downloads/topics.txt
+    uv run --locked python -m the_networker mobile-export ~/Downloads/nd-people-13.json --topics ~/Downloads/topics.txt
 
 Choose a new filename and load the JSON via Files on the phone. Literal
 matches and initials are checked first. On a miss, the phone can reuse
