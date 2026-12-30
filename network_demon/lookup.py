@@ -4,6 +4,7 @@ import re
 from . import store
 
 LABELS = {
+    'detail':'Profile note',
     'contact_note': 'Imported note',
     'invitation': 'LinkedIn invitation', 'exchange': 'Exchanged messages',
     'connected_on': 'Connected on LinkedIn',
@@ -19,6 +20,7 @@ LABELS = {
 }
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former', 'affiliation')
 QUESTIONS = [
+    (r"runs|leads|heads", ("role",)),
     (r'(?:can|could|might) help(?: me)? (?:with|on)|can advise me on', HELP),
     (r'studied at|attended', ('education',)),
     (r'likes?|loves?|enjoys?|is interested in', ('likes',)),
@@ -29,6 +31,8 @@ QUESTIONS = [
 
 
 def citation(item):
+    if item.get('weight'):
+        return 'Confirmed by you'
     if item.get('claim'):
         return f"claim {item['claim']} · {item['citation']}"
     return f"note {item['note']}"

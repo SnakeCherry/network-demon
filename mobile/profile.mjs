@@ -4,9 +4,16 @@ const unique=values=>[...new Set(values)]
 export function describe(person){
   const first=person.name.split(' ')[0]
   const checks=person.entries.filter(e=>e.ref?.includes('workcheck:'))
-  const entries=person.entries.filter(e=>!checks.includes(e))
+  const defaults=person.entries.filter(e=>e.ref?.includes('import:durham-default'))
+  const mail=person.entries.filter(e=>e.ref?.includes('import:sent-mail:')&&e.kind==='role')
+  const entries=person.entries.filter(e=>!checks.includes(e)&&!defaults.includes(e)&&!mail.includes(e))
   const values=kind=>unique(entries.filter(e=>e.kind===kind).map(e=>e.value))
   const paragraphs=[]
+  if(defaults.length&&!checks.some(e=>e.kind==='employer'))paragraphs.push('Current employer — Durham University (Durham default)')
+  for(const e of mail){
+    const source=e.ref.includes(':signature:')?'Email signature':e.ref.includes(':directory:')?'Recipient label':'Email'
+    paragraphs.push(source+' ('+e.date+') — '+e.value)
+  }
   const seen=new Set()
   for(const job of checks.filter(e=>e.kind==='employer').sort((a,b)=>b.date.localeCompare(a.date))){
     const role=checks.find(r=>r.kind==='role'&&r.ref.split('workcheck:')[1]===job.ref.split('workcheck:')[1])
@@ -65,7 +72,7 @@ export function describe(person){
   if(values('affiliation').length)paragraphs.push(first+' is listed with '+join(values('affiliation'))+'.')
   const phrases={
     relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
-    role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
+    detail:'Notes',role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
     former:'Previous employers',likes:'Interests',dislikes:'Dislikes',past_interest:'Past interests',
     offer:'Offered help',introduction:'Introductions',connection:'Connections',promise:'You offered'
   }

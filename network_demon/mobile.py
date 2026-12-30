@@ -14,10 +14,14 @@ def snapshot(db, *, topics=()):
     people = []
     profiles = store.network_profiles(db)
     activity={}
-    for contact,summary in db.execute("""SELECT contact,json_extract(data,'$.activity') FROM contact_imports
+    histories={}
+    for receipt,label,first,last,days in db.execute("""SELECT receipt,label,first_day,last_day,days
+            FROM chat_topic_history h JOIN chat_topics t ON t.id=h.topic"""):
+        histories.setdefault(receipt,{})[label]=dict(first=first,last=last,days=days)
+    for receipt,contact,summary in db.execute("""SELECT id,contact,json_extract(data,'$.activity') FROM contact_imports
             WHERE source='whatsapp' AND state='attached' AND json_extract(data,'$.activity') IS NOT NULL
             ORDER BY json_extract(data,'$.activity.last'),json_extract(data,'$.activity.days')"""):
-        activity[contact]=json.loads(summary)
+        activity[contact]=dict(json.loads(summary),topics=histories.get(receipt,{}))
     suggested = {}
     if topics:
         from . import semantic
@@ -29,10 +33,17 @@ def snapshot(db, *, topics=()):
                     if e.get('match')=='related':
                         key = (match['id'],e['kind'],e['value'])
                         suggested.setdefault(key,{})[topic.lower()] = e['similarity']
+    from .friendships import LEVELS
+    links={}
+    for a,b,w,stamp in db.execute('SELECT * FROM active_friendships ORDER BY weight DESC,a,b'):
+        for key,other in ((a,b),(b,a)):
+            links.setdefault(key,[]).append(dict(kind='connection',target=other,value=profiles[other]['name'],
+                weight=w,label=LEVELS[w-1],date=stamp[:10],ref='Confirmed by you'))
     for person in profiles.values():
         entries = [dict(kind=e['kind'], value=e['value'], date=e['created'][:10],
                         ref=lookup.citation(e)) for e in lookup.evidence(person)
-                   if e['kind'] not in ('email', 'phone', 'website', 'contact_note')]
+                   if e['kind'] not in ('email', 'phone', 'website', 'contact_note', 'detail')]
+        entries.extend(links.get(person['id'],[]))
         for entry in entries:
             related = suggested.get((person['id'],entry['kind'],entry['value']))
             if related:

@@ -22,10 +22,11 @@ const topics = [
   [/^who speciali[sz]es in (.+)$/, skills]
 ]
 function links(people, a, b) {
-  const evidence = []
+  const pair=a.entries.find(e=>e.target===b.id&&e.weight)
+  const evidence = pair?[{...pair,kind:'Relationship',value:pair.label}]:[]
   for (const [p,q] of [[a,b],[b,a]]) {
     for (const e of p.entries) {
-      if (['connection','introduction'].includes(e.kind) && same(e.value,q.name)
+      if (!e.target && ['connection','introduction'].includes(e.kind) && same(e.value,q.name)
           && people.filter(r=>same(r.name,q.name)).length===1)
         evidence.push({...e, kind:p.name+' · '+e.kind})
     }
@@ -130,7 +131,7 @@ export function answer(people, question, previous=null, original=question) {
     if (a.length!==1) return clarify(a)
     const others = pair ? resolve(pair[2] || pair[4]) : people
     if (pair && others.length!==1) return clarify(others)
-    const rows = others.filter(b=>b!==a[0]).map(b=>({...b, entries:links(people,a[0],b)})).filter(b=>b.entries.length)
+    const rows = others.filter(b=>b!==a[0]).map(b=>({...b, entries:links(people,a[0],b)})).filter(b=>b.entries.length&&(!q.startsWith('who knows ')||b.entries.some(e=>e.kind==='Relationship'||e.kind.endsWith(' · connection'))))
     return rows.length ? {rows, subject:null, message:'Links to '+a[0].name+'. Shared organisations alone don’t establish that people met.'} : empty()
   }
   for (const [pattern,kinds] of topics) {
