@@ -469,3 +469,34 @@ Appearing only in separate files adds no link. Explicit relationship
 labels stay unchanged. The Mac discards the temporary video and saves its digest,
 confirmed contacts and sampled frame numbers. Saving face vectors is optional.
 Deleting the video memory removes its evidence for everyone tagged in that clip.
+
+## Drop an export into Chat on your Mac
+
+Use the + button or drop a file onto Chat. The Mac checks the contents before
+choosing an importer. vCards, Google contact CSVs, LinkedIn connections and
+archives, paired WhatsApp archives and sent MBOX files use their existing
+preview and approval screens. Check the preview for what each importer retains.
+For a conversation summary from LinkedIn, drop messages.csv separately.
+
+The local language model can also read UTF-8 CSV, JSON, JSON Lines, plain text,
+Markdown, iCalendar and ZIPs containing CSV, JSON, TXT or ICS files. It reads
+up to 60 records or 6,000 characters at once. Single records over 6,000
+characters need splitting. Text files can be up to 128 MiB and the selected
+contents of a generic ZIP up to 32 MiB uncompressed. Large exports can take
+time. Try one conversation first. The model can miss details across batches.
+
+Open a finding to see an excerpt. Check the people, edit the wording and select
+only the findings you trust. Add missing contacts in Chat before retrying.
+Skip outdated facts or keep both values with their sources. An explicit source
+date is used when supported and consistent across cited records. Otherwise
+the saved date is the import date. A shared memory suggests a connection
+without assigning a friendship. A calendar invitation does not prove attendance.
+
+Select a repeated fact to attach another source. Matching ignores case, spacing
+and trailing sentence punctuation within the same category and people.
+Paraphrases may still need review. The Mac keeps a file fingerprint, filename,
+source label and record numbers for approved AI findings. Keep the original
+file if you need the complete text. Drafts expire after 30 minutes.
+
+Ask Chat about a person to see conversation summaries, shared memories and
+any proposed follow-up. Expand Edit details to check the supporting records.
