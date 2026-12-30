@@ -65,7 +65,7 @@ def analyse(planner,groups):
 def candidates(db,name):
     ids=chat_people.matches(db,name)
     if '@' in name:
-        ids=[k for k, in db.execute("""SELECT DISTINCT contact FROM claims JOIN active_contacts ON id=contact
+        ids=[k for k, in db.execute("""SELECT DISTINCT contact FROM claims JOIN active_contacts ON active_contacts.id=claims.contact
             WHERE kind='email' AND state='accepted' AND lower(value)=lower(?)""",(name,))]
     return [dict(id=k,name=store.contact(db,k)['name']) for k in ids]
 
@@ -145,13 +145,13 @@ def save(server,item):
                 raise ValueError('Check the proposed text.')
             value=value.strip()
             ref,previous=existing(db,ids,kind,value)
-            if previous and not choice.get('keepBoth'):
+            if previous and choice.get('keepBoth') is not True:
                 raise ValueError('Review the existing values before adding another.')
             source=f"{filename} · {row['source']} · records "+', '.join(map(str,row['rows']))
             if ref:
                 repeated+=1
             elif kind=='memory':
-                event=db.execute('INSERT INTO shared_events(value,quote,speaker) VALUES(?,?,1)',(value,source)).lastrowid
+                event=db.execute('INSERT INTO shared_events(value,quote,speaker) VALUES(?,?,0)',(value,source)).lastrowid
                 db.executemany('INSERT INTO event_members VALUES(?,?)',[(event,k) for k in ids])
                 ref=-event
             else:
