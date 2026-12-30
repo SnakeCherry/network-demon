@@ -21,6 +21,11 @@ const topics = [
   [/^who (?:likes|enjoys|is interested in) (.+)$/, ['likes']],
   [/^who speciali[sz]es in (.+)$/, skills]
 ]
+function latestChecks(person){
+  const checks=person.entries.filter(e=>e.kind==='employer'&&e.ref.includes('workcheck:'))
+  const latest=checks.map(e=>e.date).sort().at(-1)
+  return checks.filter(e=>e.date===latest)
+}
 function links(people, a, b) {
   const pair=a.entries.find(e=>e.target===b.id&&e.weight)
   const evidence = pair?[{...pair,kind:'Relationship',value:pair.label}]:[]
@@ -53,7 +58,7 @@ export function memory(people,question,focus){
   }
   const workplace=q.match(/^who (?:currently works|works now|is currently) (?:at|for) (.+)$/)
   if(workplace){
-    const rows=people.map(p=>({...p,entries:p.entries.filter(e=>e.kind==='employer'&&e.ref.includes('workcheck:')&&same(e.value,workplace[1]))})).filter(p=>p.entries.length)
+    const rows=people.map(p=>({...p,entries:latestChecks(p).filter(e=>same(e.value,workplace[1])||same(e.position?.name||e.value,workplace[1]))})).filter(p=>p.entries.length)
     return rows.length?{rows,subject:rows.length===1?rows[0].id:null,message:'These are dated checks. Their roles may have changed.'}:empty('No verified workplace matches in your saved profiles.')
   }
   const rules=[
@@ -89,7 +94,7 @@ export function memory(people,question,focus){
     if(p.restricted&&kinds.includes('offer'))return empty('Outreach is on hold.')
     let entries=p.entries.filter(e=>!kinds.length||kinds.includes(e.kind))
     if(kinds[0]==='current'){
-      entries=p.entries.filter(e=>e.kind==='employer'&&e.ref.includes('workcheck:'))
+      entries=latestChecks(p)
       if(!entries.length&&!/\b(now|currently|current|these days|at the moment)\b/.test(q)){
         const history=p.entries.filter(e=>jobs.includes(e.kind))
         if(history.length)return {rows:[{...p,entries:history}],subject:p.id,message:'I can’t confirm their current workplace. Here’s what you’ve recorded.'}
