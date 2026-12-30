@@ -66,7 +66,15 @@ def change(db,key,item):
                 raise ValueError('That detail is already saved.')
             if fact.get('claim'):
                 source=fact['citation']
-                if new and source.startswith('workcheck:'):
+                if kind=='memory':
+                    event=-fact['claim']
+                    for member, in db.execute('SELECT contact FROM event_members WHERE event=?',(event,)):
+                        identity.invalidate(db,(member,member))
+                    if new:
+                        db.execute('UPDATE shared_events SET value=?,version=version+1 WHERE id=?',(new,event))
+                    else:
+                        db.execute('DELETE FROM shared_events WHERE id=?',(event,))
+                elif new and source.startswith('workcheck:'):
                     # Keep the pairing with the other field of this dated workplace check.
                     db.execute('UPDATE claims SET value=?,quote=?,decided=CURRENT_TIMESTAMP WHERE id=?',
                                (new,'Corrected by you · '+new,fact['claim']))
