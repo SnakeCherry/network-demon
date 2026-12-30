@@ -359,7 +359,7 @@ class Handler(import_review.Handler):
                             raise ValueError('Paste a conversation.')
                         result=pasted_chat.attribute(self.server.planner,item['text'])
                     else:
-                        result=pasted_chat.recap(self.server,item.get('turns'))
+                        result=pasted_chat.recap(self.server,item.get('turns'),item.get('linkedin') is True)
                 elif item.get('action')=='interpret' and hasattr(self.server,'planner'):
                     from . import chat_route
                     result=chat_route.route(self.server,item)

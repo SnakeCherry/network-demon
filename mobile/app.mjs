@@ -21,7 +21,10 @@ function transaction(store,action,write=false) {
     tx.oncomplete=()=>resolve(request.result)
   })
 }
+let pasted=false
 function clearChat() {
+  pasted=false
+  $('#query').rows=1
   for(const box of document.querySelectorAll('.photoReview[data-token]')){
     bridge?.cancelPhoto(box.dataset.token).catch(()=>{})
   }
@@ -506,7 +509,6 @@ async function saveDetail(person,value,field){
   }catch(error){notify(error.message)}
   finally{field.disabled=false}
 }
-let pasted=false
 $('#query').addEventListener('paste',()=>{pasted=true})
 $('#query').addEventListener('input',e=>{
   if(!e.target.value)pasted=false

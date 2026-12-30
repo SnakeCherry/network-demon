@@ -79,7 +79,11 @@ export function renderExport(box,preview,people,post,sync){
   }
 }
 
-export async function renderConversation(box,turns,people,post,sync){
+export async function renderConversation(box,{turns,check},people,post,sync,text){
+  const linkedin=/linkedin\.com\/|Options for the message from /i.test(text)
+  const original=add(box,'details')
+  add(original,'summary','Original paste')
+  add(original,'p',text)
   const editor=add(box,'details')
   add(editor,'summary','Check who said what')
   add(editor,'p','Use You for your own messages. Enter a saved name for each other speaker.')
@@ -121,13 +125,18 @@ export async function renderConversation(box,turns,people,post,sync){
     for(const control of controls)control.disabled=true
     status.textContent='Preparing your recap locally…'
     try{
-      const draft=await post({action:'recap-paste',turns:messages})
+      const draft=await post({action:'recap-paste',turns:messages,linkedin})
       token=draft.token
       status.textContent=''
-      renderExport(preview,draft,people,post,async force=>{editor.remove();await sync(force)})
+      renderExport(preview,draft,people,post,async force=>{editor.remove();original.remove();await sync(force)})
+      const discard=preview.querySelector('button.bare')
+      if(discard)discard.addEventListener('click',()=>{editor.remove();original.remove()})
       editor.open=!draft.findings.length
     }catch(e){status.textContent=e.message;editor.open=true}
     finally{for(const control of controls)control.disabled=false}
   }
-  await build.onclick()
+  if(check){
+    editor.open=true
+    status.textContent='Check these message boundaries and names before preparing your recap.'
+  }else await build.onclick()
 }

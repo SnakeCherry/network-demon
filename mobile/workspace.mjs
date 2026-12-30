@@ -874,7 +874,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     if(result.ordinary)return false
     const {renderConversation}=await import('./export.mjs')
     box.replaceChildren()
-    await renderConversation(box,result.turns,profiles().people,post,sync)
+    await renderConversation(box,result,profiles().people,post,sync,text)
     return true
   }
   return {reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){

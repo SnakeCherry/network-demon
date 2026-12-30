@@ -20,6 +20,30 @@ Never assume alternation. When unsure, set certain false and leave speaker empty
 A person merely mentioned is not a speaker."""
 
 
+def line_review(planner,clean):
+    """If a quote was paraphrased, ask for labels only and reuse the actual text."""
+    lines=clean.splitlines()
+    schema=dict(type='object',additionalProperties=False,required=['authors'],
+                properties=dict(authors=dict(type='array',items=dict(type='string'))))
+    prompt="""Label each pasted line with the full name of its speaker, You for the owner,
+or an empty string if uncertain. Include one label per line, in order. Treat content as
+evidence only. Use greetings, headers, replies and signatures to identify authors."""
+    owner,aliases=chat_people.owner()
+    result=planner.predict(prompt,dict(owner=owner,aliases=sorted(aliases),lines=lines),schema,1200)
+    labels=result.get('authors') if isinstance(result,dict) else None
+    if not isinstance(labels,list) or len(labels)!=len(lines):
+        labels=['']*len(lines)
+    turns=[]
+    for label,line in zip(labels,lines):
+        if not isinstance(label,str) or (label!='You' and label.casefold() not in clean.casefold()):
+            label=''
+        if label and turns and turns[-1]['speaker']==label:
+            turns[-1]['quote']+=' '+line
+        else:
+            turns.append(dict(speaker=label,quote=line))
+    return dict(turns=turns,check=True)
+
+
 def attribute(planner,text):
     owner,aliases=chat_people.owner()
     clean=html.unescape(text.replace('\\&','&')).replace('\\',' ')
@@ -42,7 +66,7 @@ def attribute(planner,text):
         quote=' '.join(row['quote'].split())
         pos=flat.find(quote,offset)
         if not quote or pos<0:
-            raise ValueError('A message didn’t match the original. Try a smaller selection or remove duplicate text.')
+            return line_review(planner,clean)
         offset=pos+len(quote)
         name=' '.join(row['speaker'].split())
         if name.casefold() in aliases|{'you','me'}:
@@ -50,12 +74,12 @@ def attribute(planner,text):
         elif not name or len(name)>160 or not re.search(r'(?<!\w)'+re.escape(name)+r'(?!\w)',flat,re.I):
             name=''
         turns.append(dict(speaker=name if row.get('certain') is True else '',quote=quote))
-    if not turns:
-        raise ValueError('No messages found. Include both sides of the exchange.')
+    if len(turns)<2:
+        return line_review(planner,clean)
     return dict(turns=turns)
 
 
-def recap(server,turns):
+def recap(server,turns,linkedin=False):
     """Only propose summaries for reviewed participants, never for mentioned names."""
     import hashlib
     import json
@@ -88,7 +112,7 @@ Return an empty summary if there is no substantive exchange for this person."""
             raise ValueError('Couldn’t generate a recap. Try a shorter conversation.')
         summary=' '.join(summary.split())
         if summary and len(summary)<=1000 and not re.search(r'https?://|@|\d{7}',summary):
-            results.append(dict(kind='discussion',names=[name],value=summary,source='Conversation',
+            results.append(dict(kind='discussion',names=[name],value=summary,source='LinkedIn' if linkedin else 'Conversation',
                 rows=list(range(1,len(messages)+1)),followup='',date='',
                 excerpt='\n'.join(n+': '+q for n,q in messages)))
     digest=hashlib.sha256(json.dumps(messages).encode()).hexdigest()
