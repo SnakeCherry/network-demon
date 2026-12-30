@@ -19,6 +19,10 @@ def connect(path, *, uri=False, check_same_thread=True):
         PRAGMA foreign_keys=ON;
         CREATE TABLE IF NOT EXISTS contacts(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, blocked INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS friendships(
+            a INTEGER NOT NULL REFERENCES contacts,b INTEGER NOT NULL REFERENCES contacts,
+            weight INTEGER NOT NULL CHECK(weight IN (1,2,3)),updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(a,b),CHECK(a<b));
         CREATE TABLE IF NOT EXISTS profile_dismissals(
             contact INTEGER REFERENCES contacts, fingerprint TEXT NOT NULL,
             decided TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(contact,fingerprint));
@@ -39,8 +43,13 @@ def connect(path, *, uri=False, check_same_thread=True):
         CREATE TABLE IF NOT EXISTS merges(
             old INTEGER PRIMARY KEY REFERENCES contacts, kept INTEGER REFERENCES contacts,
             created TEXT DEFAULT CURRENT_TIMESTAMP);
-        CREATE VIEW IF NOT EXISTS active_contacts AS
-            SELECT * FROM contacts WHERE id NOT IN (SELECT old FROM merges);
+        CREATE TABLE IF NOT EXISTS cleanup_kept(
+            contact INTEGER PRIMARY KEY REFERENCES contacts, fingerprint TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS deleted_contacts(
+            contact INTEGER PRIMARY KEY REFERENCES contacts, deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE VIEW IF NOT EXISTS active_friendships AS
+            SELECT * FROM friendships WHERE a NOT IN (SELECT contact FROM deleted_contacts)
+            AND b NOT IN (SELECT contact FROM deleted_contacts);
         CREATE TABLE IF NOT EXISTS corrections(
             id INTEGER PRIMARY KEY, note INTEGER REFERENCES notes, kind TEXT NOT NULL,
             old TEXT NOT NULL, new TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -85,10 +94,20 @@ def connect(path, *, uri=False, check_same_thread=True):
             AND state <> 'dismissed';
     """)
     with db:
+        definition=db.execute("SELECT sql FROM sqlite_master WHERE type='view' AND name='active_contacts'").fetchone()
+        if not definition or 'deleted_contacts' not in definition[0]:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('DROP VIEW IF EXISTS active_contacts')
+            db.execute("""CREATE VIEW active_contacts AS SELECT * FROM contacts
+                          WHERE id NOT IN (SELECT old FROM merges)
+                          AND id NOT IN (SELECT contact FROM deleted_contacts)""")
+            db.execute('DROP VIEW IF EXISTS contact_memories')
         if db.execute("PRAGMA user_version").fetchone()[0] == 0:
             # Pre-interlock ledgers may contain drafts created by substring matching.
             db.execute("UPDATE tasks SET state='paused' WHERE kind='draft' AND state='pending'")
             db.execute("PRAGMA user_version=1")
+    from . import conversation_store
+    conversation_store.migrate(db)
     return db
 
 
@@ -280,7 +299,7 @@ def decide(db, key, accept, *, link=None, confirm_new=True):
 
 def search(db, words):
     for row in db.execute("""SELECT contacts.name, notes.* FROM notes
-                             JOIN contacts ON contacts.id=notes.contact
+                             JOIN active_contacts contacts ON contacts.id=notes.contact
                              JOIN reviews ON reviews.note=notes.id
                              WHERE reviews.state='accepted' ORDER BY notes.id DESC"""):
         text = (row["name"] + " " + row["body"]).casefold()
@@ -336,15 +355,15 @@ def network_profiles(db):
                                        blocked=row['blocked'], history=[], claims=[]))
             if row['id'] is not None:
                 person['claims'].append(dict(row))
-        holds = {row[0] for row in db.execute("SELECT contact FROM effective_holds")}
-        holds.update(row[0] for row in db.execute("""
+        holds = {row[0] for row in db.execute("""
+            SELECT contact FROM effective_holds UNION ALL
             SELECT contact FROM notes JOIN tasks ON tasks.note=notes.id
-            WHERE kind='draft' AND state='paused' AND contact IS NOT NULL"""))
+            WHERE kind='draft' AND state='paused' AND contact IS NOT NULL""")}
         changes = {}
         for row in db.execute("SELECT * FROM corrections ORDER BY id"):
             changes.setdefault(row["note"], []).append(dict(row))
         for row in db.execute("""SELECT id,created,body,data,contact FROM notes
-                JOIN reviews ON note=id WHERE state='accepted' ORDER BY id"""):
+                JOIN reviews ON note=id WHERE state='accepted' AND contact IN (SELECT id FROM active_contacts) ORDER BY id"""):
             person = people[row["contact"]]
             event = _encounter(row, person, changes.get(row["id"], []))
             event.pop("contact")
@@ -419,7 +438,7 @@ def reconnect(db, days, today=None):
         raise ValueError("Days must be non-negative")
     today = today or date.today()
     rows = db.execute("""SELECT contacts.id, contacts.name, date(max(created),'localtime') AS latest
-                         FROM contacts JOIN notes ON notes.contact=contacts.id
+                         FROM active_contacts contacts JOIN notes ON notes.contact=contacts.id
                          JOIN reviews ON reviews.note=notes.id
                          WHERE reviews.state='accepted' AND NOT blocked
                          GROUP BY contacts.id ORDER BY latest, contacts.id""")
@@ -433,7 +452,7 @@ def reconnect(db, days, today=None):
 def introductions(db):
     """Surface offered introductions. A name alone never establishes identity."""
     for row in db.execute("""SELECT contacts.id,contacts.name,notes.id AS source, reviews.data
-                             FROM notes JOIN contacts ON contacts.id=notes.contact
+                             FROM notes JOIN active_contacts contacts ON contacts.id=notes.contact
                              JOIN reviews ON reviews.note=notes.id
                              WHERE reviews.state='accepted' AND NOT blocked
                              ORDER BY notes.id DESC"""):

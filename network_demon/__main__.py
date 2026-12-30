@@ -17,7 +17,7 @@ VIEWS = {
                        note,image,digest,error FROM tg_inbox ORDER BY id""",
     "images": "SELECT * FROM images",
     "paused": """SELECT t.id,n.contact,c.name,n.body,(SELECT max(id) FROM notes) AS through_note
-                 FROM tasks t JOIN notes n ON n.id=t.note JOIN contacts c ON c.id=n.contact
+                 FROM tasks t JOIN notes n ON n.id=t.note JOIN active_contacts c ON c.id=n.contact
                  WHERE t.kind='draft' AND t.state='paused' ORDER BY t.id""",
     "holds": "SELECT outreach_holds.*,body FROM outreach_holds JOIN notes ON notes.id=outreach_holds.note",
     "queue": """SELECT notes.*,reviews.data FROM notes JOIN reviews ON reviews.note=notes.id

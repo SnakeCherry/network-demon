@@ -1,4 +1,4 @@
-"""Read paired WhatsApp TXT/Markdown exports. Never persist message bodies."""
+"""Read paired WhatsApp TXT/Markdown exports. Message bodies stay out of structured records."""
 from collections import Counter, defaultdict
 from datetime import datetime
 import hashlib
@@ -7,7 +7,7 @@ import json
 import re
 import zipfile
 
-from . import enrichment, identity, store
+from . import enrichment, identity, store, conversation_store
 
 LINE = re.compile(r'^\[(\d+/\d+/\d+, \d+:\d+:\d+ [AP]M)\] ([^:\n]{1,120}): (.+)$')
 TOPICS = {
@@ -44,7 +44,7 @@ FACTS = {
 }
 
 
-def parse(raw, *, allow_sparse=False, outgoing=None):
+def parse(raw, *, allow_sparse=False, outgoing=None, full_text=False):
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             def part(ext):
@@ -58,17 +58,28 @@ def parse(raw, *, allow_sparse=False, outgoing=None):
         raise ValueError('Choose an unencrypted WhatsApp ZIP') from exc
     author = heading.partition(': ')[2]
     senders, messages = set(), []
+    current=None
     for number,line in enumerate(text.splitlines(),1):
         match = LINE.fullmatch(line.replace('\u202f',' ').lstrip('\u200e'))
         if not match:
+            if full_text and current is not None and line.strip():
+                if re.match(r'^\[?\d+/\d+/\d+,',line.lstrip('\u200e')):
+                    current=None
+                else:
+                    current.append(line)
             continue
         stamp, sender, body = match.groups()
         senders.add(sender)
         if sender == author or outgoing is not None:
             day = datetime.strptime(stamp,'%m/%d/%y, %I:%M:%S %p').date().isoformat()
-            (messages if sender==author else outgoing).append((day,number,body))
+            current=[body] if full_text else body
+            (messages if sender==author else outgoing).append((day,number,current))
+    if full_text:
+        for turns in (messages,outgoing):
+            if turns is not None:
+                turns[:]=[(day,n,' '.join(parts)) for day,n,parts in turns]
     if allow_sparse and len(senders)<=1 and author:
-        return author,[]
+        return author,messages if full_text else []
     if len(senders)!=2 or not messages or not author:
         raise ValueError('Expected a two-person chat with a matching sender and US timestamps')
     return author, messages
@@ -117,12 +128,30 @@ def ingest(db,raw,target=None,confirmation=None):
     with db:
         db.execute('BEGIN IMMEDIATE')
         person = store.contact(db,target)
-        facts = whole_chat(messages,outgoing)
+        timeline={}
+        facts = whole_chat(messages,outgoing,timeline)
         counts = Counter()
         digest = hashlib.sha256(raw+json.dumps([target,person['name'],list(facts.items())]).encode()).hexdigest()
         if confirmation and confirmation!=digest:
             raise ValueError('Preview changed. Check sender and profile again.')
+        archive=hashlib.sha256(raw).hexdigest()
+        receipt=db.execute("SELECT * FROM contact_imports WHERE source='whatsapp' AND digest=?",(archive,)).fetchone()
+        if receipt and (receipt['state']=='skipped' or receipt['contact'] not in (None,target)):
+            raise ValueError('This chat was skipped or linked elsewhere. Check its identity in Review.')
         apply_facts(db,target,facts,counts)
+        if confirmation and not receipt:
+            from . import chat_identity,chat_memory
+            item=dict(name=author,facts=[],anchors=chat_identity.signature(messages),
+                      activity=chat_memory.summary(messages,outgoing),
+                      observations=[[k,v,*details] for (k,v),details in facts.items()])
+            if timeline:
+                item['activity']['topics']=timeline
+            created=db.execute('''INSERT INTO contact_imports(source,digest,occurrence,data,state,contact)
+                       VALUES('whatsapp',?,0,?,'attached',?)''',(archive,json.dumps(item),target))
+            conversation_store.index_topics(db,created.lastrowid,item)
+        elif confirmation and receipt['state']=='pending':
+            from . import importer
+            importer.attach(db,importer.Index(db),receipt,json.loads(receipt['data']),target)
         if not confirmation:
             db.rollback()
         elif counts['accepted'] or counts['updated']:
@@ -159,6 +188,8 @@ def apply_facts(db,target,facts,counts):
             VALUES(?,?,?,?,?,?,?,?,CASE WHEN ?='accepted' THEN CURRENT_TIMESTAMP END)""",
             (target,kind,value,summary,source,stamp,state,day,state))
         counts[state if inserted.rowcount else 'repeated'] += 1
+    from . import workplace
+    workplace.durham_default(db,target)
 
 
 def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
@@ -231,9 +262,15 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
                       chat_clues=hints,deep_facts=deep_facts,proposals=suggested,activity=activity,
                       observations=[[k,v,*details] for (k,v),details in facts.items()])
             if old:
-                if old['state']!='skipped':
+                if old['state']!='skipped' and (not old['contact'] or old['contact'] in index.names):
                     previous.update(activity=activity,chat_clues=hints,deep_facts=deep_facts,proposals=suggested,anchors=item['anchors'],observations=item['observations'])
                     db.execute('UPDATE contact_imports SET data=? WHERE id=?',(json.dumps(previous),old['id']))
+                    conversation_store.index_topics(db,old['id'],previous)
+                    if old['state']=='pending':
+                        target=importer.automatic_target(index,'whatsapp',previous)
+                        if target:
+                            importer.attach(db,index,dict(id=old['id'],source='whatsapp'),previous,target)
+                            counts['linked']+=1
                     if old['state']=='attached':
                         changes=Counter()
                         apply_facts(db,old['contact'],facts,changes)
@@ -245,10 +282,12 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
             number=chat_identity.phone(item)
             if number and messages and digest not in confirmed:
                 matched=index.by_key['phone',number]
-                if len(matched)==1 and (not target or target in matched):
+                if importer.automatic_target(index,'whatsapp',item) and (not target or target in matched):
                     target=next(iter(matched))
                 elif matched:
                     target=None
+            if not target and not number:
+                target=importer.automatic_target(index,'whatsapp',item)
             if target and digest not in confirmed and not chat_identity.supports(index,item,target):
                 target=None
             created=db.execute("""INSERT OR IGNORE INTO contact_imports(source,digest,occurrence,data)
@@ -256,6 +295,7 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
             if not created.rowcount:
                 counts['repeated']+=1
                 continue
+            conversation_store.index_topics(db,created.lastrowid,item)
             if not messages:
                 counts['sparse']+=1
             if target:
