@@ -21,7 +21,7 @@ export function renderExport(box,preview,people,post,sync){
     const header=add(section,'label')
     const checked=add(header,'input')
     checked.type='checkbox'
-    header.append(' '+item.kind+' · '+item.names.join(', '))
+    header.append((item.date?' '+item.date+' · ':' ')+item.kind+' · '+item.names.join(', '))
     const selectors=item.options.map((options,i)=>{
       const select=add(section,'select')
       select.setAttribute('aria-label','Match '+item.names[i])
@@ -52,7 +52,7 @@ export function renderExport(box,preview,people,post,sync){
       const known=item.previous||person?.entries.filter(e=>e.kind===item.kind).map(e=>e.value)||[]
       keep.checked=false
       conflict.hidden=!known.length||!['role','location','education','relationship','employer'].includes(item.kind)
-      conflict.replaceChildren(keep,' Keep both. Already recorded: '+known.join(', '))
+      conflict.replaceChildren(keep,' Keep both on record. Existing details: '+known.join(', '))
     }
     compare()
     selectors[0].onchange=compare

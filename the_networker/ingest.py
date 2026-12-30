@@ -1,7 +1,6 @@
 """Chat import drafts. The model can propose observations but cannot select IDs or write."""
-from collections import OrderedDict
+from datetime import date
 import hashlib
-import json
 import re
 import secrets
 import time
@@ -27,6 +26,20 @@ Do not give a status report. Return an empty findings array if nothing is suppor
 
 def normal(s):
     return ' '.join(s.casefold().split()).rstrip('.!?')
+
+
+def recorded_date(records):
+    """Use explicit source timestamps only, never a date mentioned in prose."""
+    dates=set()
+    for text in records:
+        match=re.search(r'(?i)(?:\bDTSTART[^:]*:|"(?:date|created_at|timestamp|sent_at)"\s*:\s*")(\d{4})-?(\d{2})-?(\d{2})(?!\d)',text)
+        if not match:
+            return ''
+        try:
+            dates.add(date(*map(int,match.groups())).isoformat())
+        except ValueError:
+            return ''
+    return dates.pop() if len(dates)==1 else ''
 
 
 def analyse(planner,groups):
@@ -58,11 +71,13 @@ def analyse(planner,groups):
                 continue
             results.append(dict(kind=f['kind'],names=names,value=value,source=label,
                 rows=sorted(set(nums)),followup=question if question.endswith('?') and len(question)<=200 else '',
-                excerpt=evidence[:420]))
+                date=recorded_date(batch[n] for n in nums),excerpt=evidence[:420]))
     return results
 
 
 def candidates(db,name):
+    if name.lstrip('#').isdigit():
+        return []
     ids=chat_people.matches(db,name)
     if '@' in name:
         ids=[k for k, in db.execute("""SELECT DISTINCT contact FROM claims JOIN active_contacts ON active_contacts.id=claims.contact
@@ -85,7 +100,7 @@ def existing(db,ids,kind,value):
         if normal(row['value'])==normal(value):
             return row.get('claim') or 'note:'+str(row['note']),[]
         if kind in ('employer','location','role','relationship','education'):
-            previous.append(row['value'])
+            previous.append(row['value']+' ('+row['created'][:10]+')')
     return None,previous
 
 
@@ -148,16 +163,22 @@ def save(server,item):
             if previous and choice.get('keepBoth') is not True:
                 raise ValueError('Review the existing values before adding another.')
             source=f"{filename} · {row['source']} · records "+', '.join(map(str,row['rows']))
+            if row['date']:
+                source+=' · '+row['date']
             if ref:
                 repeated+=1
             elif kind=='memory':
                 event=db.execute('INSERT INTO shared_events(value,quote,speaker) VALUES(?,?,0)',(value,source)).lastrowid
                 db.executemany('INSERT INTO event_members VALUES(?,?)',[(event,k) for k in ids])
+                if row['date']:
+                    db.execute('UPDATE shared_events SET created=? WHERE id=?',(row['date'],event))
                 ref=-event
             else:
                 ref=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                    VALUES(?,?,?,?,?,?,'accepted',CURRENT_TIMESTAMP)""",
                    (ids[0],kind,value,source,'export:'+secrets.token_hex(8),enrichment.revision(db,ids[0]))).lastrowid
+                if row['date']:
+                    db.execute('UPDATE claims SET created=? WHERE id=?',(row['date'],ref))
             db.execute('INSERT OR IGNORE INTO export_sources VALUES(?,?,?,?)',
                        (str(ref),digest,source,row['followup'] if value==row['value'] else ''))
             for k in ids:
