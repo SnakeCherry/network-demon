@@ -32,7 +32,9 @@ export function describe(person){
   for(const role of checks.filter(e=>e.kind==='role'&&!checks.some(j=>j.kind==='employer'&&j.ref.split('workcheck:')[1]===e.ref.split('workcheck:')[1]))){
     paragraphs.push('Recorded role — '+role.value+' ('+role.date+')')
   }
-  const schools=values('education')
+  const activeStudies=entries.filter(e=>e.kind==='education'&&e.ref?.includes('current-study:'))
+  for(const e of activeStudies)paragraphs.push('You recorded that '+first+' was studying at '+e.value+' on '+e.date+'.')
+  const schools=values('education').filter(name=>!activeStudies.some(e=>e.value===name))
   const uni=schools.find(v=>/university/i.test(v))
   const college=schools.find(v=>/college/i.test(v))
   if(uni&&college&&schools.length===2)paragraphs.push(first+' studied at '+college+', '+uni+'.')

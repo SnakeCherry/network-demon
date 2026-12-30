@@ -275,8 +275,9 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
   if(!q)return
   if(!snapshot)return notify('Import a profile file in Files first.')
   let result
-  if(bridge&&snapshot){
+  if(bridge){
     $('#search button').disabled=true
+    const waiting=setTimeout(()=>{ $('#sendQuestion').textContent='Searching…' },450)
     try {
       if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
       const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
@@ -301,7 +302,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
         session.ids=result.rows.map(p=>p.id)
       }
     }
-    finally {$('#search button').disabled=false}
+    finally {clearTimeout(waiting);$('#sendQuestion').textContent='Send';$('#search button').disabled=false}
   }
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
