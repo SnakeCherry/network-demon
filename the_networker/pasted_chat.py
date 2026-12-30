@@ -48,7 +48,7 @@ def attribute(planner,text):
     owner,aliases=chat_people.owner()
     clean=html.unescape(text.replace('\\&','&')).replace('\\',' ')
     clean=re.sub(r'https?://[^\s)]+',' ',clean)
-    clean=' '.join(line.strip()+'\n' for line in clean.splitlines() if line.strip() not in ('','-','svg'))
+    clean='\n'.join(line.strip() for line in clean.splitlines() if line.strip() not in ('','-','svg'))
     clean=re.sub(r'[^\S\n]+',' ',clean).strip()
     if not clean or len(clean)>6000:
         raise ValueError('Paste a shorter exchange, up to 6,000 characters after removing links.')
