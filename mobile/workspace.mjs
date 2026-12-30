@@ -60,7 +60,7 @@ export function draw(people,ask,focus,pairEditor){
       const reasons=new Set()
       const pair=p.entries.find(e=>e.target===other.id&&e.weight)
       const photo=p.photos?.find(e=>e.id===other.id)
-      if(photo)reasons.add(photo.count+(photo.count===1?' shared photo':' shared photos'))
+      if(photo)reasons.add(photo.evidence||photo.count+(photo.count===1?' shared photo':' shared photos'))
       const personal=(p.primarySelf?other:other.primarySelf?p:null)?.entries.find(e=>e.kind==='relationship'&&['Friend','Close friend'].includes(e.value))
       let direct=!!personal||!!pair||names.has(other.id)
       for(const e of other.entries){
@@ -864,7 +864,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     const result=await post({...data,action:'check-work'})
     await sync()
     return result
-  },photo:file=>upload(file,'photo-faces'),
+  },photo:(file,video)=>upload(file,video?'video-faces':'photo-faces'),
   cancelPhoto:token=>post({action:'cancel-photo',token}),
   async savePhoto(token,tags,remember){
     const saved=await post({action:'save-photo',token,tags,remember})
