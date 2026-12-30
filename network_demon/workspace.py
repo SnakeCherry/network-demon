@@ -46,19 +46,25 @@ def status(db):
                             (intake.TURBO.is_file() or (intake.CACHE/'whisper-models/ggml-base.bin').is_file())))
 
 
+def transcribe_upload(path):
+    from . import voice
+    with path.open('rb') as audio:
+        header=audio.read(12)
+    if not (header.startswith((b'OggS',b'\x1aE\xdf\xa3',b'RIFF',b'ID3',b'\xff\xfb')) or header[4:8]==b'ftyp'):
+        raise ValueError('Choose a supported audio recording.')
+    model=intake.TURBO if intake.TURBO.is_file() else intake.CACHE/'whisper-models/ggml-base.bin'
+    text=voice.transcribe(path,model).strip()
+    if not text:
+        raise ValueError('No speech detected. Try recording again.')
+    return dict(transcript=text)
+
+
 def upload(db,raw,source,confirmation=None):
     with tempfile.TemporaryDirectory() as folder:
         path=Path(folder)/'transfer'
         path.write_bytes(raw)
         if source=='chat-voice':
-            from . import voice
-            if not 0<len(raw)<=15_000_000 or not (raw.startswith((b'OggS',b'\x1aE\xdf\xa3',b'RIFF',b'ID3',b'\xff\xfb')) or raw[4:8]==b'ftyp'):
-                raise ValueError('Use a voice recording smaller than 15 MB.')
-            model=intake.TURBO if intake.TURBO.is_file() else intake.CACHE/'whisper-models/ggml-base.bin'
-            text=voice.transcribe(path,model).strip()
-            if not text:
-                raise ValueError('No speech detected. Try recording again.')
-            return dict(transcript=text)
+            return transcribe_upload(path)
         if source=='outbox':
             return mobile.receive(db,path)
         if source not in ('apple','samsung','linkedin','google'):
@@ -286,8 +292,8 @@ class Handler(import_review.Handler):
         recap=False
         try:
             source=self.headers.get('X-Source')
-            if route=='upload' and source in ('photo-faces','outbox','sent-mail'):
-                if (source!='outbox' and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
+            if route=='upload' and source in ('photo-faces','outbox','sent-mail','chat-voice'):
+                if (source in ('photo-faces','sent-mail') and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
                     return self.reply(b'',status=403)
                 remaining=int(self.headers.get('Content-Length','0'))
                 if remaining<=0:
@@ -303,6 +309,8 @@ class Handler(import_review.Handler):
                                 raise ValueError('The upload was interrupted. Choose the file again.')
                             out.write(chunk)
                             remaining-=len(chunk)
+                    if source=='chat-voice':
+                        return self.reply(json.dumps(transcribe_upload(path)).encode())
                     if source=='photo-faces':
                         from . import photo_faces
                         result=photo_faces.inspect(self.server,path.read_bytes())
