@@ -1,0 +1,14 @@
+# Local evidence and time
+
+Keep one [SQLite database](https://www.sqlite.org/whentouse.html) while a single laptop owns writes. Take an [online backup](https://sqlite.org/backup.html) before upgrading. Open through store.connect, run evidence.audit, integrity_check and foreign_key_check, then repeat the import on a copy. Restore the backup with all writers stopped if verification fails. Reconcile any newer writes before restoring.
+
+The source tables retain their original IDs. Each evidence_versions row identifies one version by origin, ordered primary key tuple and local ID. SQLite triggers capture inserts, changes and withdrawals in the source transaction. current_evidence selects the live versions, including pending items. Access must filter review state and contact visibility separately. Only domain records enter the journal. Operational queues, cursors and previews stay in place. Binary assets and external WhatsApp archives remain at their original locations. Keep them with database backups. A digest alone cannot restore lost bytes.
+
+Treat the database and backups as sensitive. Edits and deletions retire versions and retain prior text locally. This is not secure erasure. Do not expose the journal to the phone or model wholesale. Before enabling sync, design explicit retention and purge policies covering backups. Add new domain tables via a schema migration and audit their key mappings. Avoid REPLACE on secondary unique keys, which can silently delete a different row.
+
+## Design basis
+
+- [W3C PROV](https://www.w3.org/TR/prov-sem/) motivates explicit links from derived statements to source entities. Next record parser versions and import runs for reproducible derivations.
+- [Zep](https://arxiv.org/abs/2501.13956) separates event validity from system history. A baseline starts at migration. Never infer a historical database snapshot from message dates. Use version IDs to distinguish writes within the same millisecond.
+- [Temporal QA research](https://aclanthology.org/2021.acl-long.520/) motivates evaluating simple date filters, ordering, overlapping intervals and multi-hop reasoning separately. Before expanding model access, measure citation correctness and abstention on ambiguous and contradicted evidence. Use a validated read-only plan and enforce visibility before retrieval.
+- Benchmark local query latency and write contention before moving to a server database. Keep source IDs stable and rebuild any future search or vector index from permitted evidence.
