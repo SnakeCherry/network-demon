@@ -73,7 +73,7 @@ Reproduce with Python 3.13.10 and SQLite 3.50.4. Run
 The intermediate counter includes WITH queries. Each ledger has three
 accepted notes and one synthetic image per person, with periodic edits
 and paused drafts. Each operation has one traced warm-up and 25 timed
-runs. p95 is the nearest-rank statistic. See [raw results](benchmarks/scale_results.json).
+runs. p95 is the nearest-rank statistic. See [raw results](../benchmarks/scale_results.json).
 
 ## Experiment 2 · Which possible connection appears first?
 
@@ -106,7 +106,7 @@ people. MRR averages reciprocal rank, giving zero to unreachable targets.
 Queries within a network are correlated. This tests the assumed structure,
 not real friendships. The random control showed no useful gain.
 
-Run `uv run --locked python -m benchmarks.ranking`. See [paired results](benchmarks/ranking_results.json).
+Run `uv run --locked python -m benchmarks.ranking`. See [paired results](../benchmarks/ranking_results.json).
 The next useful evaluation would collect independently confirmed connections
 with consent, hide the direct ties and split by time. Measure mistaken
 identity links, top-five recall, unanswered questions, review time and how

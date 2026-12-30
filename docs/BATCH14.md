@@ -32,7 +32,7 @@ are ordered by what you can verify, without assigning probability scores.
    or sending a message. Use **Dismiss this check** to hide a suggestion
    with the same evidence. Dismissal leaves the facts untouched.
 
-For incorrect evidence use the existing [note correction](README.md#resolve-identity-and-correct-a-profile)
+For incorrect evidence use the existing [note correction](GUIDE.md#resolve-identity-and-correct-a-profile)
 or [claim revocation](BATCH8.md) workflow against the same database. For
 saved trials the default database file is
 `~/.network-demon/notes.sqlite3.review.sqlite3`. A fresh mobile export is

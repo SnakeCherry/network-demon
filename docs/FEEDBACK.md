@@ -82,7 +82,7 @@ development material. No live outreach took place.
 
 ### How to interpret the scores
 
-The [case file](benchmarks/batch4.py) uses new synthetic English examples.
+The [case file](../benchmarks/batch4.py) uses new synthetic English examples.
 The same author wrote the cases and the fixes. This is a separate test set
 with no independent human review. The cancellation rubric originally required
 a save action. It was corrected to check stopping before scoring the reported
@@ -125,8 +125,8 @@ contact details. Before enabling any external delivery, test provider
 timeouts before and after acceptance, reconciliation and duplicate suppression
 in an isolated test account. Keep LinkedIn manual.
 
-See the [checked results](benchmarks/batch4_results.json) and
-[reproduction instructions](README.md#batch-4-evaluation).
+See the [checked results](../benchmarks/batch4_results.json) and
+[reproduction instructions](EVALUATIONS.md#batch-4-evaluation).
 
 ---
 
@@ -195,7 +195,7 @@ of model actions, flags and review decisions.
   failures or delivery. Zero observed errors on this small sample cannot
   establish a real-world failure rate.
 - **Upgrade behaviour.** Existing active drafts pause on first open after
-  upgrade. Review the original text and use the [hold commands](README.md#review-outreach-holds)
+  upgrade. Review the original text and use the [hold commands](GUIDE.md#review-outreach-holds)
   to resolve each case. Never dismiss a possible opt-out for convenience.
 
 ### Original recommendations (local work completed in PRs #29–31)

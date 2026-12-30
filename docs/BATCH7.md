@@ -55,8 +55,8 @@ session. Only start it when needed.
 | Introduction decision, including abstention | 5/12 | 12/12 | 12/12 |
 | Expertise, correct first result or correct abstention | 8/19 | 16/19 | 17/19 |
 
-The [baseline](benchmarks/batch7_before.json), [first results](benchmarks/batch7_after.json)
-and [replay](benchmarks/batch7_replay.json) use [fixed synthetic cases](benchmarks/batch7.py).
+The [baseline](../benchmarks/batch7_before.json), [first results](../benchmarks/batch7_after.json)
+and [replay](../benchmarks/batch7_replay.json) use [fixed synthetic cases](../benchmarks/batch7.py).
 The same developer created the cases and implementation. Test inputs were
 visible before coding. There is no independent human ground truth here.
 Use new examples for future accuracy claims.
@@ -102,7 +102,7 @@ Both transcripts matched and neither run created a task from the screenshot.
 Description presence was scored, not accuracy. This small trial establishes
 neither a quality advantage nor peak memory savings. Microphone recording,
 parallel invocations and real photographs were not tested. Use OCR for text
-and the vision option when descriptions matter. See [intake results](benchmarks/intake7_results.jsonl).
+and the vision option when descriptions matter. See [intake results](../benchmarks/intake7_results.jsonl).
 
 ## Reproduction
 

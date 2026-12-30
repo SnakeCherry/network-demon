@@ -89,15 +89,15 @@ not train a classifier or send contact information to a remote model.
 | Mac expertise | 9/19 literal | 17/19 automatic |
 | Offline mobile expertise | 9/19 ordinary | 17/19 with prepared topics |
 
-The [fixed dialogue](benchmarks/dialogue13.json) uses five synthetic profiles,
+The [fixed dialogue](../benchmarks/dialogue13.json) uses five synthetic profiles,
 including a restricted contact and an out-of-group match. It checks exact
 ordered IDs and a required text fragment, including five expected deferrals.
-[Before](benchmarks/dialogue13_before.jsonl) and [after](benchmarks/dialogue13_after.jsonl)
+[Before](../benchmarks/dialogue13_before.jsonl) and [after](../benchmarks/dialogue13_after.jsonl)
 measure the Mac and mobile JS engines. The final app also passed all 26
 turns in network-disabled Brave at 390 × 844, with a simulated microphone.
 No physical phone or personal contact data was tested.
 
-The [expertise workload](benchmarks/routing13.jsonl) repeats Batch 12's 13
+The [expertise workload](../benchmarks/routing13.jsonl) repeats Batch 12's 13
 positive and six unrelated questions. Both automatic Mac and prepared mobile
 returned 11 correct top results and all six correct abstentions. Language
 technology and bookkeeping remained unanswered. Mac made 16 embedding calls,
