@@ -434,3 +434,19 @@ in place while using this build. Normal syncs leave it untouched.
 The installer verifies OpenCV Zoo YuNet and SFace ONNX files and their licenses. The build copies them into the app. Recognition runs offline. Drag up to 12 JPEG, PNG or HEIC/HEIF photos into Chat or use the attachment button. Uploads preserve the original file without a photo size cap. Available memory and storage still apply. After upload, check the suggested names and leave unknown faces blank. Choose the document option for business cards. Only use photos you have permission to process.
 
 A reference comes from a single detected face in an attached contact import or an explicitly remembered face. Only confirmed tags contribute to shared photo counts. The local database retains the photo digest, participant links and optional SFace vectors. The face review does not retain the uploaded original. Deleting that shared memory removes its tags and optional vectors for everyone. Imported contact photos remain in their original records. Matching uses a conservative cosine score and a separation check, not a probability or guarantee of identity. Chat and the map treat each confirmed pair as a likely connection. More distinct shared photos strengthen the suggestion, below a confirmed acquaintance. Explicit friendship labels take precedence.
+
+## Names and conversation recaps in Chat
+
+Ask to change a first name or surname. Chat shows the proposed full name before saving.
+For a compound surname or a different name order, check the editable full name.
+
+Ask what you discussed with someone on LinkedIn. The archive importer keeps topic labels
+and dates. For a more detailed recap, paste a two-person LinkedIn thread into Mac Chat
+with the copied “Options for the message from” speaker labels. The owner name must be
+configured. Add a separate confirmation before the paste, for example
+`My note: We spoke by phone. | ` followed by the messages.
+Edit the proposed recap, select it and choose **Save selected**. The saved profile
+contains the approved recap. The original thread stays out of the saved claim.
+
+The [Networker Recall skill](../mobile/skills/networker-recall/SKILL.md) guides local
+summaries and prepares the profile text. Expand **Sources and dates** for timing.
