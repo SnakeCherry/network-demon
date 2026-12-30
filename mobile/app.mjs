@@ -190,7 +190,7 @@ function renderNetwork(frame,result){
     p.hits.forEach((hit,j)=>{
       const parent=j?extra:section
       if(hit.question)parent.append(create('strong',hit.question))
-      if(hit.original)parent.append(create('strong',hit.speaker+' wrote'))
+      if(hit.original)parent.append(create('strong',hit.attribution||hit.speaker+' wrote'))
       parent.append(create('p',hit.original?'“'+hit.text+'”':hit.text))
       source(parent,hit)
     })

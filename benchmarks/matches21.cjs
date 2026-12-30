@@ -119,6 +119,8 @@ async function run(){
       await page.getByText('Apply import',{exact:true}).click()
       await page.locator('#report').filter({hasText:'1 message summarised'}).waitFor({timeout:120000})
       await page.click('nav [data-page=ask]')
+      await ask('Search original emails for "academic adviser"')
+      await page.locator('#chat article').last().locator('.networkHit').getByText(/You are my academic adviser/).waitFor()
       await ask('Tell me about Jo Hall')
       await page.locator('#chat article').last().getByText(/Email summary .*robotics/).waitFor()
     }
