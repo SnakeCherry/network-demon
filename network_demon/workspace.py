@@ -73,7 +73,7 @@ def upload(db,raw,source,confirmation=None):
         return dict(preview,confirmation=digest)
 
 
-def action(server,item):
+def action(server,item,*,planned=None):
     db=server.db
     name=item.get('action')
     if server.desktop and name in ('phone-usb','phone-on','phone-off','phone-status','open-tailscale'):
@@ -115,6 +115,18 @@ def action(server,item):
             if len(sessions)>=8:
                 sessions.popitem(last=False)
             sessions[session]=conversation.Session(db)
+        if planned and planned[0]=='compound':
+            from . import verified_search
+            if not server.desktop:
+                return dict(answer='Open the desktop app to search private originals.',rows=[],subject=None,
+                            trace=dict(route='desktop only',models=[]))
+            result=verified_search.search(db,planned[1])
+            current=sessions[session]
+            current.clear()
+            current.ids=result['trace']['ids']
+            current.focus=result['subject']
+            current.version=current.revision()
+            return result
         from . import friendships
         direct=friendships.query(db,text)
         if direct is not None:
@@ -262,7 +274,11 @@ class Handler(import_review.Handler):
                     plan=self.server.planner.plan(question)
                     item['question']=query_model.rewrite(question,plan)
                     with self.server.lock:
-                        result=action(self.server,item)
+                        if not plan and query_model.query_plan.compound(question):
+                            from . import verified_search
+                            result=verified_search.answer([], 'The local planner is unavailable. Try again or search one source at a time.')
+                        else:
+                            result=action(self.server,item,planned=plan)
                     trace=result['trace']
                     if plan:
                         trace['models'].append('Mistral Nemo')

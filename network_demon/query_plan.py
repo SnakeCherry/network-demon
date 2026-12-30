@@ -22,6 +22,8 @@ Use empty term for any communication. A topic shared by two channels must be rep
 Who studied at Elm and did I email about boats in 2025? all education Elm, email boats
 Which friends of Jo Hall discussed art on WhatsApp and by email? all friend Jo Hall, whatsapp art, email art
 Who did I email about tax or travel? any email tax, email travel
+Who is studying at Elm and mentioned art on WhatsApp? all student Elm, incoming art
+Who did I discuss travel with on WhatsApp and email? all whatsapp travel, email travel
 Question:"""
 
 
@@ -45,6 +47,9 @@ def validate(text, result):
     q = text.casefold()
     join = result['join']
     items = result['filters']
+    shared = re.fullmatch(r'who (?:did i|have i) (?:discuss(?:ed)?|talk(?:ed)? about) ([^?]+?) with on (?:both )?whatsapp and (?:by )?email[?.!]?',q)
+    if shared and not re.search(r'\b(?:and|or|not|except|without)\b|\d{4}',shared[1]):
+        return Plan('all',(('whatsapp',shared[1]),('email',shared[1])))
     if join not in ('all','any') or not isinstance(items,list) or not 1<=len(items)<=6:
         return None
     if re.search(r"\b(?:not|never|except|without|excluding|before|after|between|then|last|since|only|earliest|latest|first|most|them|those)\b|n't",q):
@@ -56,7 +61,10 @@ def validate(text, result):
         return None
     period = next(iter(periods),'')
     if period:
-        date.fromisoformat(period+'-01-01'[len(period)-4:])
+        try:
+            date.fromisoformat(period+{4:'-01-01',7:'-01',10:''}[len(period)])
+        except ValueError:
+            return None
         if re.search(r'\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b',q):
             return None
     filters = []
@@ -66,6 +74,10 @@ def validate(text, result):
             return None
         if term and not re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',q):
             return None
+        if kind=='education' and re.search(r'\b(?:studying|enrolled|students?)\b',q) and 'studied' not in q:
+            kind = 'student'
+        if kind=='whatsapp' and re.search(r'who .*mentioned|who mentioned',q) and 'i mentioned' not in q:
+            kind = 'incoming'
         if (kind,term) not in filters:
             filters.append((kind,term))
     kinds = {kind for kind,_ in filters}
@@ -79,6 +91,10 @@ def validate(text, result):
             return None
     if len(filters)<2 and re.search(r'\b(?:and|or|also|both)\b',q):
         return None
-    if period and not kinds.intersection(KINDS[8:]):
+    if re.search(r'\b(?:close friends|currently works?|currently employed|still works?)\b',q):
+        return None
+    if any(not term for kind,term in filters) and re.search(r'\b(?:about|mention\w*|discuss\w*)\b',q):
+        return None
+    if period and ('reply' in kinds or not kinds.intersection(KINDS[8:])):
         return None
     return Plan(join,tuple(filters),period)
