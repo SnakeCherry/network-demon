@@ -869,7 +869,15 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     const {renderExport}=await import('./export.mjs')
     renderExport(box,preview,profiles().people,post,sync)
   }
-  return {previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+  async function reviewPaste(text,box){
+    const result=await post({action:'attribute-paste',text})
+    if(result.ordinary)return false
+    const {renderConversation}=await import('./export.mjs')
+    box.replaceChildren()
+    await renderConversation(box,result.turns,profiles().people,post,sync)
+    return true
+  }
+  return {reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
   },async detail(data){

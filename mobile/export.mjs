@@ -78,3 +78,56 @@ export function renderExport(box,preview,people,post,sync){
     }catch(e){status.textContent=e.message;save.disabled=cancel.disabled=false}
   }
 }
+
+export async function renderConversation(box,turns,people,post,sync){
+  const editor=add(box,'details')
+  add(editor,'summary','Check who said what')
+  add(editor,'p','Use You for your own messages. Enter a saved name for each other speaker.')
+  const preview=add(box,'div')
+  let token
+  function invalidate(){
+    if(token)post({action:'cancel-export',token}).catch(()=>{})
+    token=null
+    preview.replaceChildren()
+  }
+  const rows=turns.map(({speaker,quote},i)=>{
+    const section=add(editor,'section')
+    const name=add(section,'input')
+    name.value=speaker
+    name.placeholder='Who said this?'
+    name.setAttribute('aria-label','Speaker '+(i+1))
+    name.maxLength=160
+    const message=add(section,'textarea')
+    message.value=quote
+    message.rows=3
+    message.setAttribute('aria-label','Message '+(i+1))
+    const remove=add(section,'button','Remove message')
+    remove.onclick=()=>{invalidate();section.remove()}
+    return ()=>section.isConnected?{speaker:name.value.trim(),quote:message.value.trim()}:null
+  })
+  editor.oninput=invalidate
+  const build=add(editor,'button','Prepare recap')
+  const status=add(box,'p')
+  status.setAttribute('role','status')
+  build.onclick=async()=>{
+    const messages=rows.map(read=>read()).filter(Boolean)
+    if(!messages.length||messages.some(m=>!m.speaker||!m.quote)){
+      editor.open=true
+      status.textContent='Check the missing speakers and messages first.'
+      return
+    }
+    invalidate()
+    const controls=editor.querySelectorAll('input,textarea,button')
+    for(const control of controls)control.disabled=true
+    status.textContent='Preparing your recap locally…'
+    try{
+      const draft=await post({action:'recap-paste',turns:messages})
+      token=draft.token
+      status.textContent=''
+      renderExport(preview,draft,people,post,async force=>{editor.remove();await sync(force)})
+      editor.open=!draft.findings.length
+    }catch(e){status.textContent=e.message;editor.open=true}
+    finally{for(const control of controls)control.disabled=false}
+  }
+  await build.onclick()
+}

@@ -193,3 +193,4 @@ dialog.newProfile::backdrop{background:#12393266}
 .exportReview input[type=checkbox]{width:18px;height:18px;accent-color:var(--green)}
 .exportReview small{display:block;line-height:1.5}
 .recallHeading{display:block;margin-top:.85em;font-size:1rem}
+#query{resize:none}.exportReview details p{white-space:pre-wrap}

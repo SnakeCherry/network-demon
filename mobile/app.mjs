@@ -506,10 +506,46 @@ async function saveDetail(person,value,field){
   }catch(error){notify(error.message)}
   finally{field.disabled=false}
 }
-$('#search').onsubmit=e=>{
+let pasted=false
+$('#query').addEventListener('paste',()=>{pasted=true})
+$('#query').addEventListener('input',e=>{
+  if(!e.target.value)pasted=false
+  e.target.rows=Math.min(5,e.target.value.split('\n').length)
+})
+$('#query').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+    e.preventDefault()
+    $('#search').requestSubmit()
+  }
+})
+$('#search').onsubmit=async e=>{
   e.preventDefault()
   const field=$('#query'),text=field.value.trim()
-  if(!$('#sendQuestion').disabled)ask(text,null,null,true)
+  const send=$('#sendQuestion')
+  if(send.disabled||!text)return
+  if(bridge?.desktop()&&(pasted||text.includes('\n')||text.length>2000)){
+    const frame=create('article','')
+    const box=create('section','Checking speakers locally…','exportReview')
+    frame.append(create('h2','Pasted conversation'),box)
+    $('#chat').append(frame)
+    frame.scrollIntoView()
+    send.disabled=field.disabled=true
+    try{
+      if(await bridge.reviewPaste(text,box)){
+        field.value=''
+        field.rows=1
+        pasted=false
+        $('#start').hidden=true
+        return
+      }
+      frame.remove()
+    }catch(error){
+      frame.remove()
+      return notify(error.message)
+    }finally{send.disabled=field.disabled=false;field.focus({preventScroll:true})}
+  }
+  await ask(text,null,null,true)
+  if(!field.value){pasted=false;field.rows=1}
 }
 function profiles(data,keepChat=false) {
   if(!keepChat)clearChat()
