@@ -275,6 +275,19 @@ function detailEditor(person,entry,refresh){
   return row
 }
 
+function showOnGraph(focus,target){
+  const panel=$('#map')
+  if(!panel.closest('#chat')){
+    const frame=create('article','')
+    const box=create('div','')
+    frame.append(box)
+    box.append(panel)
+    $('#chat').append(frame)
+  }
+  draw(snapshot?.people||[],ask,focus,bridge?.pairEditor,bridge?.network(),target)
+  panel.scrollIntoView({block:'start'})
+}
+
 async function chatAction({tool,term},text){
   if(tool==='queue'){
     try{
@@ -322,7 +335,7 @@ async function chatAction({tool,term},text){
       $('#filterPeople').oninput()
     }else{
       $('#newPhone').open=phone
-      draw(snapshot?.people||[],ask,focus,bridge?.pairEditor)
+      draw(snapshot?.people||[],ask,focus,bridge?.pairEditor,bridge?.network())
     }
   }}
 }
@@ -564,6 +577,7 @@ function profiles(data,keepChat=false) {
   // Older offline copies can still contain the discontinued employer default.
   for(const person of data?.people||[])person.entries=person.entries.filter(e=>!e.ref?.includes('import:durham-default'))
   snapshot=data
+  if($('#map').closest('#chat'))draw(data?.people||[],ask,Number($('#diagram').dataset.focus),bridge?.pairEditor,bridge?.network())
   const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
   $('#stamp').textContent=$('#summary').textContent=label
   $('#welcome').hidden=!!data?.people.length
@@ -1001,7 +1015,7 @@ try {
   profiles(await transaction('profiles',s=>s.get(1)))
   await refresh()
   if(connectedApp){
-    bridge=workspace({ask,notify,replace,refresh,transaction,profiles:()=>snapshot,resumeVoice})
+    bridge=workspace({ask,notify,replace,refresh,transaction,profiles:()=>snapshot,resumeVoice,showOnGraph})
     for(const clip of (await transaction('voices',s=>s.getAll())).sort((a,b)=>a.sent-b.sent))displayClip(clip)
     bridge.sync()
   }
