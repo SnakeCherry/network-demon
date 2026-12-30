@@ -11,16 +11,7 @@ def normal(text):
 def build(db):
     nodes, edges, unresolved = {}, [], []
     names = defaultdict(list)
-    db.execute('SAVEPOINT graph_build')
-    try:
-        profiles = store.network_profiles(db)
-        citations = {(r[0],r[1]):r[2] for r in db.execute("""
-            SELECT origin,json_extract(locator,'$[0]'),id FROM current_evidence
-            WHERE origin IN ('claims','notes')""")}
-        links = db.execute("""SELECT person,target,weight,observed_at,evidence_id
-            FROM temporal_edges WHERE retired_at IS NULL AND weight IS NOT NULL""").fetchall()
-    finally:
-        db.execute('RELEASE graph_build')
+    profiles,citations,links = store.network_profiles(db,include_edges=True)
     for row in profiles.values():
         key = str(row['id'])
         names[normal(row['name'])].append(key)
