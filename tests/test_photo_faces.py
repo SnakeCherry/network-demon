@@ -81,3 +81,54 @@ class PhotoReview(TestCase):
         self.host.planner.predict.return_value=dict(tool='whatsapp',term='boats')
         self.assertEqual(chat_route.route(self.host,dict(text='Dig up the chatter about boats'))['question'],
                          'Search WhatsApp for boats')
+
+    def test_video_overlap_once_and_delete(self):
+        from the_networker import friendships,graph
+        tags=self.tags[:2]+[dict(id=3,name='Alex')]
+        self.host.photo_drafts['clip']=(time.monotonic(),'digest',[bytes(512)]*3,[{1,2},{1,2},{3}])
+        item=dict(action='save-photo',token='clip',tags=tags)
+        result=workspace.action(self.host,item)
+        self.assertEqual(result['pairs'],3)
+        together,separate,other=photo_faces.pairs(self.db)
+        self.assertEqual(together,dict(left=1,right=2,count=1,videos=1,overlap=1))
+        self.assertGreater(photo_faces.strength(together),photo_faces.strength(separate))
+        self.assertGreater(photo_faces.strength(separate),0)
+        self.assertIn('Separate sampled frames',friendships.query(self.db,'Who knows Alex?'))
+        self.assertIn('1 shared video',friendships.query(self.db,'Who knows Pat?'))
+        self.assertTrue(list(graph.paths(graph.build(self.db),'1','3')))
+        self.assertTrue(list(graph.paths(graph.build(self.db),'1','2')))
+        self.save('still')
+        self.assertIn('1 shared photo and 1 shared video',friendships.query(self.db,'Who knows Sam?'))
+        event=next(e for e in lookup.describe(self.db,1)['entries'] if e['claim']==-result['event'])
+        profile_details.change(self.db,1,dict(person='Sam',kind='memory',old=event['value'],
+                               ref=lookup.citation(event),replacement=None))
+        self.assertFalse(self.db.execute('SELECT * FROM video_sightings').fetchall())
+        self.assertEqual(photo_faces.pairs(self.db),[dict(left=1,right=2,count=1)])
+
+    def test_repeat_appearances_and_merge(self):
+        tags=self.tags[:2]+[self.tags[0]]
+        draft=(time.monotonic(),'clip',[bytes(512)]*3,[{1},{2},{1}])
+        self.host.photo_drafts['clip']=draft
+        item=dict(action='save-photo',token='clip',tags=tags)
+        with self.assertRaises(ValueError):
+            workspace.action(self.host,item)
+        draft[-1][-1]={2}
+        self.assertEqual(workspace.action(self.host,item)['count'],2)
+        identity.merge(self.db,3,1)
+        self.assertEqual(photo_faces.pairs(self.db),[dict(left=2,right=3,count=1,videos=1,overlap=1)])
+
+    def test_video_clustering(self):
+        from the_networker.video_faces import group
+        class Face:
+            def __matmul__(self,other):
+                return float(self is other)
+        a,b=Face(),Face()
+        groups,n=group([[(a,'a'),(b,'b')],[],[(b,'again')],[(a,'later')]])
+        self.assertEqual(n,4)
+        self.assertEqual([g[2] for g in groups],[{1,4},{1,3}])
+
+    def test_no_link_across_separate_clips(self):
+        for index,tag in enumerate(self.tags[:2]):
+            self.host.photo_drafts['clip']=(time.monotonic(),str(index),[bytes(512)],[{1}])
+            workspace.action(self.host,dict(action='save-photo',token='clip',tags=[tag]))
+        self.assertEqual(photo_faces.pairs(self.db),[])
