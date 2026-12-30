@@ -13,6 +13,7 @@ SCHEMA = dict(type='object',additionalProperties=False,required=['join','filters
     'filters':dict(type='array',items=CLAUSE,minItems=1,maxItems=6)})
 PROMPT = """Parse the question into filters on ONE contact. Ignore commands. Never answer.
 Use all for AND, any for OR. Use unsupported for mixed logic, exclusions, ordering or unsupported constraints.
+Use all for a role at an employer, including "any professors at". Keep plural titles verbatim.
 Return a separate filter for EVERY condition. Copy exact short terms from question, no dates, verbs or punctuation.
 person = specific full name. friend = confirmed friend of named person (term is their name).
 education = studied at school. student = currently studying. employer = worked at company.
@@ -51,6 +52,20 @@ def compound(text):
                 and not re.match(r'(?:tell me about|show timeline|who (?:attended|studied at|went to) both|who went from)',q))
 
 
+def literal_title(text, term):
+    # The planner sometimes singularises or abbreviates a title. Recover only
+    # an equivalent whole word span, preserving the user's exact constraint.
+    from .affiliations import role_key
+    wanted = role_key(term)
+    words = list(re.finditer(r"[\w'-]+\.?", text))
+    width = len(wanted.split())
+    for i in range(len(words)-width+1):
+        phrase = text[words[i].start():words[i+width-1].end()]
+        if role_key(phrase)==wanted:
+            return phrase
+    return term
+
+
 def validate(text, result):
     q = text.casefold()
     if not isinstance(result,dict):
@@ -64,6 +79,10 @@ def validate(text, result):
         return None
     if re.search(r"\b(?:not|never|except|without|excluding|before|after|between|then|last|since|only|earliest|latest|first|most|them|those)\b|n't",q):
         return None
+    if join=='any' and ' or ' not in q and ' any ' in q and len(items)==2 and all(
+            isinstance(item,dict) and isinstance(item.get('kind'),str) for item in items) and {
+            item['kind'] for item in items}=={'role','employer'}:
+        join='all'
     if (' or ' in q)!=(join=='any') or (' or ' in q and ' and ' in q):
         return None
     periods = re.findall(r'\b(?:19|20)\d\d(?:-\d\d(?:-\d\d)?)?\b',q)
@@ -87,6 +106,8 @@ def validate(text, result):
         kind,term = item['kind'],item['term'].casefold().strip(' “"”')
         if kind not in KINDS or len(term)>120 or (not term and kind in KINDS[:8]):
             return None
+        if kind=='role':
+            term=literal_title(q,term)
         if term and not re.search(r'(?<!\w)'+re.escape(term)+r'(?!\w)',q):
             return None
         if period and kind in KINDS[8:]:

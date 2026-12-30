@@ -58,7 +58,8 @@ def search(db,org,today=None):
         if members:
             groups.append(dict(category='',title=title,members=members))
     count=sum(rank==0 for rank,_ in best.values())
-    answer=f'{count} contacts with student evidence at {org} since September {start[:4]}. Current enrolment may have changed.'
+    noun='contact' if count==1 else 'contacts'
+    answer=f'{count} {noun} with student evidence at {org} since September {start[:4]}. Current enrolment may have changed.'
     if not rows:
         answer='No student or education evidence found for '+org+'.'
     return dict(answer=answer,groups=groups,rows=rows,subject=None,

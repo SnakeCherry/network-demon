@@ -26,6 +26,7 @@ def normal(value):
 def role_key(value):
     """Search aliases, not replacements for source wording."""
     value = re.sub(r'\bprof(?:essor)?s?\b\.?', 'professor', normal(value))
+    value = re.sub(r'\b(lecturer|fellow|teacher|researcher)s\b', r'\1', value)
     return re.sub(r'\basst\b\.?', 'assistant', value)
 
 
