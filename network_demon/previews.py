@@ -9,7 +9,7 @@ from . import store
 def source(db, task):
     row = db.execute("""SELECT t.id AS task,n.id AS note,n.contact,c.name,n.body,
         (SELECT max(id) FROM notes) AS revision FROM tasks t
-        JOIN notes n ON t.note=n.id JOIN contacts c ON n.contact=c.id
+        JOIN notes n ON t.note=n.id JOIN active_contacts c ON n.contact=c.id
         JOIN reviews r ON r.note=n.id WHERE t.id=? AND t.kind='draft'
         AND t.state='pending' AND r.state='accepted' AND NOT c.blocked""", (task,)).fetchone()
     if not row or store.held(db, row["contact"]):

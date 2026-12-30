@@ -43,6 +43,10 @@ def build(db):
             else:
                 continue
             edges.append(dict(ref, target=target))
+    from .friendships import LEVELS
+    for a,b,w,stamp in db.execute('SELECT * FROM active_friendships'):
+        edges.append(dict(source=str(a),target=str(b),kind='connection',weight=w,
+                          quote=LEVELS[w-1],date=stamp[:10],note=0,corrected=False))
     return dict(nodes=nodes, edges=edges, unresolved=unresolved)
 
 
@@ -154,7 +158,7 @@ def explain(graph, first, second=None, depth=None, order='count'):
     if any(e['source'] in (start, end) for e in graph['unresolved']):
         lines.append('Some named connections lack a unique contact match. See graph for details.')
     if any(line.startswith('Possible link') for line in lines):
-        lines.append('Shared workplaces, meeting contexts and offers do not prove acquaintance.')
+        lines.append('Shared workplaces, schools, meeting contexts and offers do not prove acquaintance.')
     return '\n'.join(lines)
 
 
@@ -191,7 +195,8 @@ def rank(graph, routes, mode='count'):
                                           for e in route['evidence'][0])
         target = path[-1]
         period = min(temporal.assess(route), default=(1, 0))
-        return (0 if explicit else len(path), -period[0], -period[1], -scores.get(target, 0),
+        weight=max(e.get("weight",0) for e in route["evidence"][0]) if explicit else 0
+        return (0 if explicit else len(path), -weight, -period[0], -period[1], -scores.get(target, 0),
                 normal(graph['nodes'][target]['label']), target, path[1])
     return sorted(routes, key=priority)
 
@@ -214,6 +219,8 @@ def recommend(data, target, today=None, depth=3):
         if not edge.get('date') or date.fromisoformat(edge['date']) > today:
             continue
         incoming[edge['target']].append(edge)
+        if edge.get('weight'):
+            incoming[edge['source']].append(dict(edge,source=edge['target'],target=edge['source']))
 
     def preference(route):
         return (len(route), -min(strength(e) for e in route),
@@ -221,6 +228,8 @@ def recommend(data, target, today=None, depth=3):
 
     def strength(e):
         # Evidence priority, not an estimate of trust. One year is a product heuristic.
+        if e.get('weight'):
+            return e['weight']
         age = (today - date.fromisoformat(e['date'])).days
         return (2 if e['kind'] == 'introduction' else 1) / (1 + age/365)
 

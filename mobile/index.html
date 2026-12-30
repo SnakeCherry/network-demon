@@ -14,26 +14,37 @@
 <div class="line"><h1>Who’s on your mind?</h1><button id="reset" class="bare">New chat</button></div>
 <p id="stamp"></p>
 <div id="chat" aria-live="polite"></div>
-<form id="search"><input type="search" id="query" aria-label="Ask about your network" placeholder="Ask about someone…" required><button id="sendQuestion">Ask</button>
+<form id="search"><input type="search" id="query" aria-label="Ask about your network" placeholder="Ask about someone…" required><button id="sendQuestion">Send</button>
 <button id="talk" type="button" aria-label="Record voice message" title="Record voice message"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg><span hidden>Stop</span></button></form>
-<div id="start">
-<article id="welcome"><h2>Bring your network offline</h2><p>Load an approved profile file from your Mac. Questions stay on this device.</p>
-<button data-page="files">Import profiles</button></article>
-<details id="directory"><summary>Browse people and connections</summary><div id="atlas" hidden></div><h2 id="peopleTitle">People</h2><input type="search" id="filterPeople" aria-label="Filter people" placeholder="Find a person" hidden><div id="people"></div></details></div>
-</section>
-<section id="capture" hidden><h1>New capture</h1><p>Save a note, voice memo or image for review on your Mac.</p>
+<details id="capture"><summary>Capture</summary><p>Save a note, voice memo or image for review on your Mac.</p>
 <form id="note"><textarea rows="5" maxlength="10000" placeholder="Who did you meet? What stood out?" aria-label="New note" required></textarea><button>Save note</button></form>
 <article><h2>Voice memo</h2><button id="mic">Start recording</button>
 <label>Or choose an audio file<input type="file" id="voice" accept="audio/*"></label></article>
 <article><h2>Card or photo</h2><label>Choose a JPEG or PNG<input type="file" id="image" accept="image/jpeg,image/png"></label></article>
-<p>Choosing a file saves it locally. Maximum 15 MB each.</p></section>
-<section id="map" hidden>
-<h1>Connections</h1>
-<p>Choose a person to explore shared organisations and recorded links.</p>
+<p>Choosing a file saves it locally. Maximum 15 MB each.</p></details>
+<details id="map"><summary>Connections</summary>
+<details id="newPhone" hidden><summary>Add contact by phone</summary>
+<form id="phoneForm"><select id="phonePick" aria-label="Unlinked WhatsApp number" hidden></select>
+<input id="phoneNumber" type="tel" placeholder="Phone number with country code" aria-label="Phone number" required>
+<input id="phoneName" placeholder="Contact name" aria-label="Contact name" maxlength="160" required>
+<button>Save contact</button><small id="phoneError" role="alert"></small></form></details>
+<label><input type="checkbox" id="showContexts"> Include shared schools, workplaces and topics</label>
 <input id="centre" type="search" placeholder="Find a person…" aria-label="Find a person for the map">
-<div id="matches"></div><div id="diagram"></div></section>
+<div id="matches"></div><div id="diagram"></div></details>
+<div id="start">
+<article id="welcome"><h2>Bring your network offline</h2><p>Load an approved profile file from your Mac. Questions stay on this device.</p>
+<button data-page="files">Import profiles</button></article>
+<details id="networkExamples" hidden><summary>Search across conversations</summary>
+<button class="bare">Search WhatsApp for photography</button>
+<button class="bare">Who have I discussed startups with?</button>
+<button class="bare">Who recommended career resources?</button>
+<button class="bare">What conversations should I follow up on?</button>
+<button class="bare">What interests do multiple contacts share?</button></details>
+<details id="directory"><summary>Browse people and connections</summary><div id="atlas" hidden></div><h2 id="peopleTitle">People</h2><input type="search" id="filterPeople" aria-label="Filter people" placeholder="Find a person" hidden><div id="people"></div></details></div>
+</section>
 <section id="reviewPage" hidden>
 <div class="line"><h1>Review</h1><button id="reloadReview" class="bare">Refresh</button></div>
+<details id="cleanup" hidden></details>
 <div id="queue"></div><iframe hidden id="reviewFrame" title="Profile checks and contact review"></iframe></section>
 <section id="files" hidden>
 <div id="bridge" hidden>
@@ -41,16 +52,18 @@
 <p id="syncState"></p><button id="syncNow">Sync now</button>
 <button id="snapshot" class="bare">Export profiles</button>
 <div id="pairing" hidden></div></article>
+<details id="deletedContacts" hidden><summary>Deleted contacts</summary><p>Restore a contact with their saved history and links.</p><div id="deletedList"></div></details>
 <article id="gaps" hidden></article>
 <article><h2>Import to Mac</h2>
 <label>Source<select id="source"><option value="apple">Apple Contacts · vCard</option>
 <option value="samsung">Samsung Contacts · vCard</option><option value="linkedin">LinkedIn · ZIP or CSV</option>
 <option value="linkedin-context" hidden>LinkedIn · invitations and chat topics</option><option value="whatsapp-batch" hidden>WhatsApp · multiple ZIPs for review</option><option value="whatsapp" hidden>WhatsApp · ZIP (Mac)</option><option value="google">Google Contacts · CSV</option><option value="outbox">Network Demon · Outbox JSON</option></select></label>
 <label hidden id="modelOption">Local analysis<select id="chatModel">
-<option value="off">Quick scan · rules only</option>
-<option value="gemma">Gemma · short activity suggestions</option>
-<option value="mistral">Mistral 12B · deeper conversation review</option>
-</select>Model suggestions stay on this Mac until reviewed. Longer chats may take several minutes.</label>
+<option value="recap" selected>Automatic summaries · Mistral 12B</option>
+<option value="off">Quick scan · skip summaries</option>
+<option value="gemma">Summaries + Gemma activity suggestions</option>
+<option value="mistral">Summaries + Mistral profile suggestions</option>
+</select>Summaries appear on linked Mac profiles. Suggested facts still need review. Longer chats may take several minutes.</label>
 <input hidden id="batchContext" maxlength="120" aria-label="Shared context" placeholder="How you know these people (optional)">
 <input type="file" id="importFile" aria-label="Choose contact file" accept=".vcf,.csv,.zip,.json">
 <button id="preview">Preview import</button><div id="report"></div></article>
@@ -61,5 +74,5 @@
 <button id="send">Export outbox</button><div id="items"></div></section>
 </main>
 <aside role="status" hidden></aside>
-<nav aria-label="Sections"><button data-page="ask" aria-current="page">Chat</button><button data-page="map">Links</button><button data-page="capture">Capture</button><button hidden id="reviewTab" data-page="reviewPage">Review</button><button data-page="files">Files <span id="count"></span></button></nav>
+<nav aria-label="Sections"><button data-page="ask" aria-current="page">Chat</button><button hidden id="reviewTab" data-page="reviewPage">Review</button><button data-page="files">Files <span id="count"></span></button></nav>
 </body></html>

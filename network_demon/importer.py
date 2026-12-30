@@ -31,6 +31,12 @@ STRONG = {'email', 'phone', 'linkedin'}
 class Index:
     def __init__(self, db):
         self.names = {}
+        self.pending_names = defaultdict(set)
+        for row in db.execute("SELECT data FROM contact_imports WHERE state='pending' AND source!='whatsapp'"):
+            item = json.loads(row['data'])
+            for token in tokens(item['name'],item['facts']):
+                if token[0] in STRONG:
+                    self.pending_names[token].add(graph.normal(item['name']))
         self.by_key = defaultdict(set)
         self.keys = defaultdict(set)
         self.facts = defaultdict(lambda: defaultdict(set))
@@ -83,8 +89,64 @@ class Index:
                     known = self.facts[key][kind]
                     if known and graph.normal(value) not in known:
                         return 'conflict', [key]
-                return 'match', [key]
+                if automatic_target(self, 'directory', item) == key:
+                    return 'match', [key]
         return 'ambiguous', sorted(matches,key=lambda k:(-self.score(item,k)['score'],k))
+
+
+def automatic_target(index, source, item):
+    """Use accepted identifiers or corroborated chat labels, never fuzzy scores."""
+    if item.get('unnamed'):
+        return None
+    name = graph.normal(item['name'])
+    keys = set(tokens(name, item['facts']))
+    candidates = set().union(*(index.by_key[t] for t in keys))
+    if len(candidates) != 1:
+        return None
+    key = candidates.pop()
+    target = graph.normal(index.names[key])
+    shared = {kind for kind, _ in keys & index.keys[key]}
+    for token in keys:
+        if token[0] in STRONG and index.pending_names.get(token,set()) - {name,target}:
+            return None
+    if source == 'whatsapp':
+        if not item.get('activity') or not chat_identity.supports(index, item, key):
+            return None
+        if chat_identity.phone(item):
+            return key if 'phone' in shared else None
+        # A saved full label plus an independently observed direct greeting or
+        # introduction. A first-name clue must itself identify just one person.
+        if name != target or not re.fullmatch(r"[^\W\d_]{2,}(?:[ '-][^\W\d_]{2,})+", name) or ' ' not in name:
+            return None
+        for kind, clue, *_ in item.get('chat_clues', []):
+            if kind not in ('self_name', 'addressed_name'):
+                continue
+            if clue == name or (clue == name.split()[0] and
+                    sum(graph.normal(n).split()[:1] == [clue] for n in index.names.values()) == 1):
+                return key
+        return None
+    if not shared & STRONG or not (name == target or 'short_name' in shared):
+        return None
+    for kind, value in item['facts']:
+        known = index.facts[key].get(kind)
+        if known and graph.normal(contact_files.normalize(kind,value)) not in known:
+            return None
+    return key
+
+
+def reconcile(db):
+    """Revisit pending imports inside the caller's write transaction."""
+    index = Index(db)
+    linked = []
+    rows = db.execute("""SELECT * FROM contact_imports WHERE state='pending'
+                         ORDER BY source='whatsapp',id""").fetchall()
+    for row in rows:
+        item = json.loads(row['data'])
+        target = automatic_target(index, row['source'], item)
+        if target is not None:
+            attach(db, index, row, item, target)
+            linked.append((row['id'], target))
+    return linked
 
 
 def propose_notes(db, key, source, notes):
@@ -120,6 +182,11 @@ def attach(db, index, row, item, key):
     if row['source']=='whatsapp':
         from . import whatsapp
         whatsapp.apply_facts(db,key,{(k,v):(d,n,state) for k,v,d,n,state in item['observations']},Counter())
+    if row['source']=='sent-mail':
+        from . import sent_mail
+        sent_mail.record(db,key,item['mail'].values())
+    from . import workplace
+    workplace.durham_default(db,key)
     propose_notes(db,key,source,item.get('notes',[]))
     index.add(key, store.contact(db,key)['name'],accepted)
     db.execute("UPDATE contact_imports SET state='attached',contact=? WHERE id=?", (key,row['id']))
@@ -193,6 +260,9 @@ def run(db, files, apply=False, details=False, rules=None):
                     attach(db,index,row,item,candidates[0] if candidates else None)
         if not counts['rows']:
             raise ValueError('No contact rows')
+        linked = reconcile(db)
+        if linked:
+            counts['reconciled'] = len(linked)
         result = graph.build(db)
         companies = Counter()
         pairs = {(e['source'],e['target']) for e in result['edges'] if e['target'].startswith('company:')}
@@ -210,10 +280,14 @@ def pending(db):
     index = Index(db)
     for row in db.execute("SELECT * FROM contact_imports WHERE state='pending' ORDER BY id"):
         item = json.loads(row['data'])
+        item.pop('mail',None)
+        item.pop('recap',None)
         item.pop('anchors',None)
         item.pop('proposals',None)
         item.pop('deep_facts',None)
         reason, ids = index.candidates(item)
+        if row['source']=='sent-mail':
+            ids=list(dict.fromkeys(ids+[k for k in item.pop('possible',[]) if k in index.names]))
         if row['source']=='whatsapp':
             extra,item['suggested']=chat_identity.suggest(index,item)
             ids=list(dict.fromkeys([*ids,*extra]))
@@ -242,4 +316,6 @@ def resolve(db, key, target=None, skip=False):
         item = json.loads(row['data'])
         if item.get('unnamed') and target is None:
             raise ValueError('Attach the unnamed record to a verified contact or skip it')
-        return dict(contact=attach(db,Index(db),row,item,target))
+        contact = attach(db,Index(db),row,item,target)
+        reconcile(db)
+        return dict(contact=contact)

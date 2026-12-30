@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 import threading
 
-from . import (contact_rules, conversation, images, importer, import_review,
+from . import (contact_cleanup, contact_rules, conversation, images, importer, import_review,
                inbox, intake, mobile, phone_link, store, whatsapp, lookup, workplace, linkedin_context, insights)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,12 +33,12 @@ def status(db):
         WHERE state IN ('queued','captured','failed') ORDER BY id""")]
     notes = [dict(id=r['id'],body=r['body'],contact=r['contact'],data=json.loads(r['data']))
              for r in db.execute("""SELECT n.id,n.body,n.contact,r.data FROM notes n JOIN reviews r ON n.id=r.note
-                                    WHERE r.state='pending' ORDER BY n.id""")]
+                                    WHERE r.state='pending' AND (n.contact IS NULL OR n.contact NOT IN (SELECT contact FROM deleted_contacts)) ORDER BY n.id""")]
     pictures = [dict(id=r['id'],text=json.loads(r['data'])['text'])
-                for r in db.execute("SELECT id,data FROM images WHERE state='pending'")]
+                for r in db.execute("SELECT id,data FROM images WHERE state='pending' AND (contact IS NULL OR contact NOT IN (SELECT contact FROM deleted_contacts))")]
     tasks=[dict(r) for r in db.execute("""SELECT t.id,t.kind,t.state,c.name,n.body,
              json_extract(r.data,'$.due') AS due FROM tasks t JOIN notes n ON t.note=n.id
-             JOIN contacts c ON n.contact=c.id JOIN reviews r ON r.note=n.id
+             JOIN active_contacts c ON n.contact=c.id JOIN reviews r ON r.note=n.id
              WHERE t.state IN ('pending','paused') AND r.state='accepted' ORDER BY due,t.id""")]
     return dict(waiting=waiting,notes=notes,pictures=pictures,tasks=tasks,
                 text=bool(intake.TEXT.is_file() and shutil.which(os.environ.get('ND_SERVER','llama-server'))),
@@ -88,6 +88,23 @@ def action(server,item):
         if server.phone.child and server.phone.child.poll() is not None:
             server.phone.stop()
         return dict(url=server.phone.url,usb=bool(server.phone.usb))
+    if server.desktop and name in ('rename-contact','delete-contact','restore-contact'):
+        from . import identity
+        return identity.edit_contact(db,name,item.get('id'),item.get('expected'),item.get('newName'))
+    if server.desktop and name in ('cleanup-delete','cleanup-keep'):
+        return contact_cleanup.decide(db,name,item.get('selected'))
+    if server.desktop and name=='deleted-contacts':
+        return [dict(r) for r in db.execute('''SELECT id,name,deleted_at FROM contacts JOIN deleted_contacts
+                                               ON id=contact ORDER BY deleted_at DESC,id''')]
+    if server.desktop and name in ('pair','add-phone','unlinked-phones'):
+        from . import friendships,chat_identity
+        if name=='pair':
+            return friendships.set_link(db,item.get('left'),item.get('right'),item.get('label'))
+        if name=='add-phone':
+            return friendships.add_phone(db,item.get('name'),item.get('number'),item.get('receipt'))
+        return [dict(receipt=r['id'],number=number) for r in db.execute(
+            "SELECT id,data FROM contact_imports WHERE source='whatsapp' AND state='pending'")
+            if (number:=chat_identity.phone(json.loads(r['data'])))]
     if name=='ask':
         session=item.get('session')
         text=item.get('question')
@@ -98,19 +115,45 @@ def action(server,item):
             if len(sessions)>=8:
                 sessions.popitem(last=False)
             sessions[session]=conversation.Session(db)
+        from . import friendships
+        direct=friendships.query(db,text)
+        if direct is not None:
+            sessions[session].clear()
+            return dict(answer=direct,rows=[],subject=None,trace=dict(models=[],route='relationships'))
+        if server.desktop:
+            from . import network_search
+            request=network_search.intent(text)
+            if request:
+                result=network_search.search(db,request)
+                current=sessions[session]
+                current.ids=result['trace']['ids']
+                current.focus=result['subject']
+                current.version=current.revision()
+                return result
         trace={}
         cards=[]
         answer,subject=sessions[session].answer(text,trace=trace,related='auto',cards=cards)
+        if not server.desktop and any(e['kind'] in ('email_context','email_topic') for p in cards for e in p['entries']):
+            for p in cards:
+                p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic')]
+            answer=lookup.render(cards)
         rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
                    entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
                                  ref=lookup.citation(e)) for e in p['entries']])
               for p in cards]
+        if len(rows)==1 and subject and text.lower().startswith(('tell me about ','who is ','what do i know about ')):
+            for a,b,w,stamp in db.execute('SELECT * FROM active_friendships WHERE a=? OR b=? ORDER BY weight DESC',(subject,subject)):
+                other=store.contact(db,b if a==subject else a)
+                rows[0]['entries'].append(dict(kind='connection',value=other['name']+' ('+friendships.LEVELS[w-1].lower()+')',
+                                               date=stamp[:10],ref='Confirmed by you'))
         return dict(answer=answer,trace=trace,rows=rows,subject=subject)
     if name=='process':
         return dict(results=inbox.drain(db))
     key=item.get('id')
     if type(key) is not int:
         raise ValueError('Select an item')
+    if server.desktop and name=='detail':
+        return insights.detail(db,key,item)
     if name=='remember':
         return insights.remember(db,key,item)
     if name=='check-work':
@@ -154,11 +197,15 @@ class Handler(import_review.Handler):
                 png=subprocess.run([os.environ['ND_QR'],'--qr'],input=self.server.phone.url.encode(),
                                    capture_output=True,timeout=10)
                 return self.reply(png.stdout,'image/png',200 if png.returncode==0 else 500)
+            if route.startswith('recap/') and self.server.desktop and route[6:].isdigit() and len(route)<17:
+                from . import recaps
+                return self.reply(json.dumps(recaps.profile(self.server.db,int(route[6:]))).encode())
             if route=='state':
                 db=self.server.db
                 profiles=mobile.snapshot(db)
                 return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
+                         cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
                          trial=self.server.trial,desktop=self.server.desktop)).encode())
             return super().do_GET()
 
@@ -166,6 +213,7 @@ class Handler(import_review.Handler):
         if (not self.allowed() or self.headers.get('Origin')!=self.server.origin):
             return self.reply(b'',status=403)
         route=self.path[len(self.server.prefix):]
+        recap=False
         try:
             with self.server.lock:
                 if route=='decision':
@@ -193,6 +241,7 @@ class Handler(import_review.Handler):
                             path.write_bytes(raw)
                             from . import chat_model, deep_chat
                             model=self.headers.get('X-Chat-Model')
+                            recap=model!='off'
                             suggestions=chat_model.analyse([path]) if model=='gemma' else None
                             deep=deep_chat.scan(path) if model=='mistral' else None
                             result=whatsapp.stage_batch(self.server.db,[path],context,proposals=suggestions,deep=deep)
@@ -201,8 +250,15 @@ class Handler(import_review.Handler):
                             return self.reply(b'',status=403)
                         target=int(source.partition('-')[2] or 0)
                         result=whatsapp.ingest(self.server.db,raw,target,token)
+                        recap=bool(target and token)
                     else:
                         result=upload(self.server.db,raw,source,token)
+                    if self.server.desktop and (source=='whatsapp-batch' or (source.startswith('whatsapp-') and token)):
+                        from . import originals
+                        try:
+                            originals.retain(self.server.db,raw)
+                        except OSError:
+                            result['archive_failed']=1
                 elif route=='action' and self.headers.get('Content-Type')=='application/json':
                     item=json.loads(self.rfile.read(size))
                     if not isinstance(item,dict):
@@ -210,7 +266,10 @@ class Handler(import_review.Handler):
                     result=action(self.server,item)
                 else:
                     return self.reply(b'',status=404)
-                self.reply(json.dumps(result).encode())
+            if recap:
+                from . import recaps
+                result.update(recaps.automatic(self.server.db,self.server.lock,raw))
+            self.reply(json.dumps(result).encode())
         except (ValueError,sqlite3.Error,subprocess.SubprocessError,OSError,KeyError) as exc:
             self.reply(json.dumps(dict(error=str(exc))).encode(),status=409)
 
@@ -229,6 +288,9 @@ def prefix(path,device):
 
 def serve(db,path,port,trial=False):
     with ThreadingHTTPServer(('127.0.0.1',port),Handler) as server:
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            importer.reconcile(db)
         server.origin='http://127.0.0.1:'+str(server.server_port)
         server.address=server.origin[7:]
         server.db,server.trial,server.desktop=db,trial,True

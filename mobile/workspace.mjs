@@ -12,7 +12,7 @@ function button(parent,text,fn){
   return b
 }
 function normal(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
-export function draw(people,ask,focus){
+export function draw(people,ask,focus,pairEditor){
   const input=$('#centre'), list=$('#matches'), root=$('#diagram')
   const groups={affiliation:'Work',former:'Work',employer:'Work',education:'Education',specialism:'Expertise',discussion:'Discussed',met:'Met',likes:'Interest'}
   const byName=new Map()
@@ -26,32 +26,40 @@ export function draw(people,ask,focus){
     const keys=new Map(), names=new Set()
     for(const e of p.entries){
       if(groups[e.kind])keys.set(groups[e.kind]+normal(e.value),e.value)
-      if(e.kind==='connection')names.add(byName.get(normal(e.value)))
+      if(e.kind==='connection'&&!e.target)names.add(byName.get(normal(e.value)))
     }
     const links=[]
     for(const other of people){
       if(other.id===p.id)continue
       const reasons=new Set()
-      let direct=names.has(other.id)
+      const pair=p.entries.find(e=>e.target===other.id&&e.weight)
+      let direct=!!pair||names.has(other.id)
       for(const e of other.entries){
-        if(e.kind==='connection' && byName.get(normal(e.value))===p.id)direct=true
+        if(e.kind==='connection' && !e.target && byName.get(normal(e.value))===p.id)direct=true
         const group=groups[e.kind],value=keys.get(group+normal(e.value))
         if(group && value)reasons.add(group+' · '+value)
       }
-      if(direct||reasons.size)links.push({other,direct,reasons:[...(direct?['Named connection']:[]),...reasons]})
+      if(direct||($('#showContexts').checked&&reasons.size))links.push({other,direct,weight:pair?.weight||0,
+        reasons:[...(direct?[pair?.label||'Named connection']:['Shared context only']),...reasons]})
     }
-    links.sort((a,b)=>Number(b.direct)-Number(a.direct)||b.reasons.length-a.reasons.length)
-    add(root,'h2',p.name+' · '+links.length+' links')
-    add(root,'p','Shared contexts alone do not establish acquaintance. Select a person to move through the network.')
+    links.sort((a,b)=>b.weight-a.weight||Number(b.direct)-Number(a.direct)||b.reasons.length-a.reasons.length)
+    $('#showContexts').onchange=()=>render(p)
+    add(root,'h2',p.name)
+    pairEditor?.(root,p)
+    add(root,'p',links.length?'Thicker lines show closer relationships. Dashed lines show shared context only.':'No direct links recorded yet.')
+    if(!links.length){
+      button(root,'Open profile',()=>{ $('nav [data-page=ask]').click();ask('Tell me about #'+p.id) })
+      return
+    }
     const canvas=add(root,'canvas'),ctx=canvas.getContext('2d')
     canvas.width=1000;canvas.height=820
-    const nodes=[{x:500,y:410,p},...links.slice(0,8).map(({other,direct},i)=>{
+    const nodes=[{x:500,y:410,p},...links.slice(0,8).map(({other,direct,weight},i)=>{
       const a=i*2*Math.PI/Math.min(links.length,8)-Math.PI/2
-      return {x:500+334*Math.cos(a),y:410+305*Math.sin(a),p:other,direct}
+      return {x:500+334*Math.cos(a),y:410+305*Math.sin(a),p:other,direct,weight}
     })]
     for(const n of nodes.slice(1)){
       ctx.beginPath();ctx.moveTo(500,410);ctx.lineTo(n.x,n.y)
-      ctx.setLineDash(n.direct?[]:[10,10]);ctx.strokeStyle=n.direct?'#256a59':'#a4b8a2';ctx.lineWidth=5;ctx.stroke()
+      ctx.setLineDash(n.direct?[]:[10,10]);ctx.strokeStyle=n.direct?'#256a59':'#a4b8a2';ctx.lineWidth=n.weight?2+n.weight*3:3;ctx.stroke()
     }
     for(const n of nodes){
       ctx.fillStyle=n.p===p?'#143e38':n.direct?'#337460':'#dfedda'
@@ -88,7 +96,7 @@ export function draw(people,ask,focus){
   render(people.find(p=>p.id===focus)||people[0])
 }
 
-export function workspace({notify,navigate,replace,refresh,transaction,profiles,resumeVoice}){
+export function workspace({ask,notify,navigate,replace,refresh,transaction,profiles,resumeVoice}){
   const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
   let online=false, syncing=null, session=crypto.randomUUID(), pending=false
   for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
@@ -110,6 +118,236 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
     const response=await fetch(path,{cache:'no-store',...options})
     if(!response.ok)throw Error((await response.json().catch(()=>({}))).error||'Mac unavailable')
     return response.json()
+  }
+  let cleanupVersion=''
+  function renderCleanup(rows){
+    const box=$('#cleanup')
+    box.hidden=!rows
+    if(!rows)return
+    const version=rows.map(r=>r.stamp).join(',')+'!'
+    if(cleanupVersion===version)return
+    cleanupVersion=version
+    box.replaceChildren()
+    add(box,'summary','Possible non-person contacts · '+rows.length)
+    if(!rows.length){add(box,'p','No more suggestions. New imports are checked automatically.');return}
+    add(box,'p','Check the reasons before deleting. Keep dismisses a suggestion until its details change.')
+    const selected=new Map()
+    const controls=add(box,'div')
+    controls.className='cleanupActions'
+    const list=add(box,'div')
+    const checks=[]
+    const toggle=button(controls,'Select all',()=>{
+      const checked=selected.size!==rows.length
+      for(const check of checks){check.checked=checked;check.onchange()}
+    })
+    const keep=button(controls,'Keep selected',()=>decide('cleanup-keep'))
+    const remove=button(controls,'Delete selected',()=>decide('cleanup-delete'))
+    remove.className='removeSelected'
+    const progress=add(controls,'small')
+    function update(){
+      toggle.textContent=selected.size===rows.length?'Clear selection':'Select all'
+      keep.disabled=remove.disabled=!selected.size
+      progress.textContent=selected.size+' selected'
+    }
+    let caution=false
+    for(const row of rows){
+      if(!caution&&row.context.length){
+        add(list,'h3','Check these carefully')
+        caution=true
+      }
+      const label=add(list,'label')
+      const check=add(label,'input')
+      check.type='checkbox'
+      check.setAttribute('aria-label',row.name)
+      checks.push(check)
+      check.onchange=()=>{
+        if(check.checked)selected.set(row.id,row)
+        else selected.delete(row.id)
+        update()
+      }
+      const info=add(label,'span')
+      add(info,'strong',row.name)
+      add(info,'small',row.reasons.join(' · '))
+      if(row.context.length)add(info,'em',row.context.join(' · '))
+      add(info,'small',[...row.sources,...row.details].join(' · '))
+    }
+    update()
+    async function decide(action){
+      const choice=[...selected.values()]
+      if(!choice.length)return
+      if(action==='cleanup-delete'){
+        const names=choice.slice(0,12).map(r=>'• '+r.name).join('\n')
+        const rest=choice.length>12?'\n… and '+(choice.length-12)+' more':''
+        if(!confirm('Move '+choice.length+' to Deleted contacts?\n\n'+names+rest+'\n\nRestore them from Files. Your original address book stays unchanged.'))return
+      }
+      for(const el of box.querySelectorAll('button,input'))el.disabled=true
+      try{
+        const result=await post({action,selected:choice.map(({id,stamp})=>({id,stamp}))})
+        await sync(true)
+        if(bin.open)refreshBin()
+        if(!frame.hidden)frame.src='review'
+        notify(result.count+(action==='cleanup-delete'?' moved to Deleted contacts':' kept'))
+      }catch(error){
+        for(const el of box.querySelectorAll('button,input'))el.disabled=false
+        update()
+        notify(error.message)
+      }
+    }
+  }
+  const bin=$('#deletedContacts')
+  async function refreshBin(){
+    const list=$('#deletedList')
+    list.replaceChildren()
+    try{
+      const removed=await post({action:'deleted-contacts'})
+      if(!removed.length)add(list,'p','No deleted contacts.')
+      for(const p of removed){
+        const row=add(list,'div')
+        add(row,'span',p.name+' · '+p.deleted_at.slice(0,10))
+        button(row,'Restore',async e=>{
+          e.target.disabled=true
+          try{
+            await post({action:'restore-contact',id:p.id,expected:p.name})
+            await sync(true)
+            await refreshBin()
+            notify('Restored '+p.name)
+          }catch(error){notify(error.message);e.target.disabled=false}
+        })
+      }
+    }catch(error){add(list,'p',error.message)}
+  }
+  bin.ontoggle=()=>{if(bin.open)refreshBin()}
+  function manage(person,frame){
+    const menu=document.createElement('dialog')
+    menu.className='managePerson'
+    const form=add(menu,'form')
+    add(form,'h2','Edit contact')
+    const label=add(form,'label','Name')
+    const name=add(label,'input')
+    name.value=person.name
+    name.maxLength=160
+    name.required=true
+    const status=add(form,'p')
+    status.setAttribute('role','alert')
+    const save=add(form,'button','Save name')
+    const cancel=button(form,'Cancel',()=>menu.close())
+    cancel.type='button'
+    cancel.className='bare'
+    const remove=button(form,'Delete contact',()=>{
+      if(confirm('Move '+person.name+' to Deleted contacts? Their history and links will be kept for restoration in Files.'))apply('delete-contact')
+    })
+    remove.type='button'
+    remove.className='bare danger'
+    async function apply(action){
+      for(const b of form.querySelectorAll('button'))b.disabled=true
+      try{
+        await post({action,id:person.id,expected:person.name,newName:name.value})
+        await sync(true)
+        menu.close()
+        if(bin.open)refreshBin()
+        if(action==='delete-contact'){
+          if(frame){frame.replaceChildren();add(frame,'p','Contact moved to Files → Deleted contacts.')}
+          notify('Moved to Deleted contacts')
+        }else{
+          notify('Name saved')
+          if(frame){frame.remove();await ask('Tell me about #'+person.id)}
+        }
+      }catch(error){
+        status.textContent=error.message
+        for(const b of form.querySelectorAll('button'))b.disabled=false
+      }
+    }
+    form.onsubmit=e=>{e.preventDefault();apply('rename-contact')}
+    menu.onclose=()=>menu.remove()
+    document.body.append(menu)
+    menu.showModal()
+    name.select()
+  }
+  function pairEditor(root,p){
+    if(!online||setup.hidden)return
+    const box=add(root,'details')
+    add(box,'summary','Pair or edit friends')
+    const form=add(box,'form')
+    const other=add(form,'input')
+    other.placeholder='Find another person'
+    other.setAttribute('aria-label','Find another person')
+    other.setAttribute('list','pairOptions')
+    const options=add(form,'datalist')
+    options.id='pairOptions'
+    const choices=new Map()
+    const level=add(form,'select')
+    level.setAttribute('aria-label','How do they know each other?')
+    const action=add(form,'button','Save relationship')
+    const status=add(form,'small')
+    for(const q of profiles().people){
+      if(q.id===p.id)continue
+      const label=q.name+' #'+q.id
+      choices.set(label,q.id)
+      options.append(new Option(label,label))
+    }
+    function change(){
+      const id=choices.get(other.value)
+      const link=p.entries.find(e=>e.target===id&&e.weight)
+      level.replaceChildren(new Option('How do they know each other?',''))
+      for(const name of ['Acquaintances','Friends','Close friends',...(link?['Remove link']:[])])level.append(new Option(name,name))
+      level.value=link?.label||''
+      status.textContent=link?'Currently recorded as '+link.label.toLowerCase()+'.':''
+    }
+    for(const link of p.entries.filter(e=>e.weight&&e.target)){
+      const edit=button(box,'Edit '+link.value+' · '+link.label,()=>{
+        other.value=link.value+' #'+link.target
+        change()
+        level.focus()
+      })
+      edit.className='bare'
+    }
+    other.oninput=change
+    change()
+    level.required=true
+    form.onsubmit=async e=>{
+      e.preventDefault()
+      const right=choices.get(other.value)
+      if(!right){status.textContent='Select a person from the list.';return}
+      action.disabled=true
+      try{
+        await post({action:'pair',left:p.id,right,label:level.value})
+        await sync(true)
+        draw(profiles().people,ask,p.id,pairEditor)
+        notify(level.value==='Remove link'?'Link removed':'Relationship saved')
+      }catch(error){status.textContent=error.message}
+      finally{action.disabled=false}
+    }
+  }
+  const phoneBox=$('#newPhone'),phoneForm=$('#phoneForm'),number=$('#phoneNumber'),pick=$('#phonePick')
+  phoneBox.ontoggle=async()=>{
+    if(!phoneBox.open)return
+    try{
+      const choices=await post({action:'unlinked-phones'})
+      pick.replaceChildren(new Option('Or select an unlinked WhatsApp number',''))
+      for(const c of choices)pick.append(new Option(c.number,c.receipt))
+      pick.hidden=!choices.length
+      number.readOnly=false
+    }catch(error){notify(error.message)}
+  }
+  pick.onchange=()=>{
+    number.readOnly=!!pick.value
+    number.value=pick.value?pick.selectedOptions[0].textContent:''
+    $('#phoneName').focus()
+  }
+  phoneForm.onsubmit=async e=>{
+    e.preventDefault()
+    const submit=phoneForm.querySelector('button')
+    submit.disabled=true
+    try{
+      const saved=await post({action:'add-phone',name:$('#phoneName').value,number:number.value,receipt:Number(pick.value)||null})
+      await sync(true)
+      phoneForm.reset()
+      phoneBox.open=false
+      $('#phoneError').textContent=''
+      draw(profiles().people,ask,saved.id,pairEditor)
+      notify('Contact saved')
+    }catch(error){$('#phoneError').textContent=error.message}
+    finally{submit.disabled=false}
   }
   const post=data=>request('action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const upload=(body,source,confirmation='')=>request('upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Source':source,'X-Preview':confirmation},body})
@@ -193,9 +431,15 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
       }
       if(ids.length)info=await request('state')
       const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
-      if(changed)await replace(info.profiles,true)
-      resumeVoice()
+      const firstDesktop=setup.hidden!==!info.desktop
       setup.hidden=!info.desktop
+      bin.hidden=!info.desktop
+      renderCleanup(info.cleanup)
+      if(changed||firstDesktop)await replace(info.profiles,true)
+      else $('#filterPeople').oninput?.()
+      resumeVoice()
+      phoneBox.hidden=!info.desktop
+      $('#networkExamples').hidden=!info.desktop||!info.profiles.people.length
       $('#source option[value="whatsapp"]').hidden=!info.desktop
       $('#source option[value="linkedin-context"]').hidden=!info.desktop
       $('#source option[value="whatsapp-batch"]').hidden=!info.desktop
@@ -256,6 +500,14 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
     $('#report').replaceChildren()
   }
   $('#importFile').onchange=()=>$('#report').replaceChildren()
+  function recapReport(counts){
+    return [counts.archive_failed&&"Original ZIP unavailable. Reimport to retry message search.",counts.memories&&counts.memories+' conversation summaries saved.',
+      counts.recap_existing&&counts.recap_existing+' existing recaps preserved.',
+      counts.recap_empty&&counts.recap_empty+' chats without supported details.',
+      counts.recap_skipped&&counts.recap_skipped+' skipped.',
+      counts.recap_failed&&counts.recap_failed+' chats saved without summaries. Check the local Mistral installation and reimport to retry.'
+    ].filter(Boolean).join(' ')
+  }
   $('#preview').onclick=async()=>{
     const file=$('#importFile').files[0],source=$('#source').value,report=$('#report')
     if(!file)return notify('Choose an export first.')
@@ -264,18 +516,19 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
       if(source==='whatsapp-batch'){
         const files=[...$('#importFile').files]
         const context=$('#batchContext').value.trim()
-        if(!confirm('Stage '+files.length+' chat archives for identity review'+(context?' with context “'+context+'”':'')+'?')){report.textContent='';return}
+        if(!confirm('Stage '+files.length+' chat archives for identity review'+(context?' with context “'+context+'”':'')+'? Original ZIPs are kept locally for message search.')){report.textContent='';return}
         const model=$('#chatModel').value
         let current=0
-        const counts={linked:0,pending:0,repeated:0,sparse:0,deep_suggestions:0},failed=[]
+        const counts={linked:0,pending:0,repeated:0,sparse:0,deep_suggestions:0,memories:0,archive_failed:0,recap_existing:0,recap_empty:0,recap_failed:0,recap_skipped:0},failed=[]
         for(const item of files){
-          report.textContent='Reading chat '+(++current)+' of '+files.length+(model==='mistral'?' with Mistral 12B…':model==='gemma'?' with Gemma…':'…')
+          report.textContent='Reading chat '+(++current)+' of '+files.length+(model==='mistral'?' with Mistral 12B…':model==='off'?'…':' · summarising locally…')
           try{
             const result=await request('upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Source':source,'X-Chat-Model':model,'X-Context':encodeURIComponent(context)},body:item})
             for(const key in counts)counts[key]+=result[key]||0
+            if(result.recap_failed)failed.push(item.name+' · retry summary')
           }catch(e){failed.push(item.name+' · '+e.message)}
         }
-        report.textContent=counts.linked+' linked · '+counts.pending+' to review · '+counts.repeated+' already seen · '+counts.sparse+' without two-way text.'+(model==='mistral'?' '+counts.deep_suggestions+' deep suggestions.':'')+' Open Review → Identities and search WhatsApp.'+'\n'+failed.join('\n')
+        report.textContent=counts.linked+' linked · '+counts.pending+' to review · '+counts.repeated+' already seen · '+counts.sparse+' without two-way text.'+(model==='mistral'?' '+counts.deep_suggestions+' deep suggestions.':'')+' '+recapReport(counts)+' Open Review → Identities and search WhatsApp.'+'\n'+failed.join('\n')
         return
       }
       const data=await upload(file,source)
@@ -300,11 +553,12 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
             for(const row of preview.summary)add(detail,'p',row)
             add(detail,'p',Object.entries(preview.counts).map(([k,v])=>k+' '+v).join(' · ')||'No supported facts found')
             button(detail,'Apply to '+name,async e=>{
-              if(!confirm('Confirm '+data.author+' is '+name+'?'))return
+              if(!confirm('Confirm '+data.author+' is '+name+'? The original ZIP is kept locally for message search.'))return
               e.target.disabled=true
               try{
-                await upload(file,key,preview.confirmation)
-                report.textContent='Saved. Check Review for suggested interests.'
+                e.target.textContent='Summarising locally…'
+                const saved=await upload(file,key,preview.confirmation)
+                report.textContent='Saved. '+recapReport(saved)+' Check Review for suggested interests.'
                 await sync()
               }catch(err){report.textContent=err.message}
             })
@@ -334,6 +588,61 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
   setInterval(()=>{if(!document.hidden&&!pending&&!syncing&&$('#reviewPage').hidden&&!online)sync()},30000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&$('#reviewPage').hidden)sync()})
   window.addEventListener('message',e=>{if(e.source===frame.contentWindow&&e.origin===location.origin&&e.data==='saved')sync()})
+  async function recap(container,person){
+    if(!online||setup.hidden)return
+    let items
+    try{items=await request('recap/'+person.id)}catch{return}
+    if(!items.length)return
+    add(container,'h3','From your WhatsApp conversations')
+    add(container,'small','AI summaries · Check the original chat for exact wording.')
+    const more=document.createElement('details')
+    add(more,'summary','Earlier conversations')
+    for(const [i,item] of items.entries()){
+      const parent=i<7?container:more
+      const entry=add(parent,'p',item.summary)
+      const day=new Date(item.day+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+      add(entry,'small',day+' · Chat '+item.archive+' · Line '+item.line)
+    }
+    if(items.length>7)container.append(more)
+    const questions=items.map(m=>m.question).filter(Boolean).slice(0,2)
+    if(questions.length){
+      add(container,'h3','Things you could ask')
+      for(const q of questions)add(container,'p',q)
+    }
+  }
+  async function profileMatches(container,person,refreshProfile){
+    if(!online||setup.hidden)return
+    let data
+    try{data=await request('data')}catch{return}
+    const rows=data.pending.filter(r=>r.candidates.some(c=>c.id===person.id))
+      .sort((a,b)=>Number(b.source==='whatsapp')-Number(a.source==='whatsapp'))
+    if(!rows.length)return
+    add(container,'strong',rows.length===1?'Possible match':rows.length+' possible matches')
+    for(const row of rows){
+      const block=add(container,'div')
+      const source=({whatsapp:'WhatsApp',linkedin:'LinkedIn',samsung:'Samsung',apple:'Apple',google:'Google'})[row.source]||row.source
+      const candidate=row.candidates.find(c=>c.id===person.id)
+      add(block,'p','Is “'+row.name+'” from '+source+' the same person as '+person.name+'?')
+      const facts=row.facts.filter(([k])=>['phone','email','website','connected_on'].includes(k)).map(([k,v])=>k==='connected_on'?'Connected '+v:v)
+      if(row.activity)facts.push('Last message '+row.activity.last)
+      if(row.source==='whatsapp'&&!row.activity)facts.push('No conversation details extracted')
+      if(row.candidates.length>1)facts.push(row.candidates.length+' possible people')
+      facts.push(...candidate.signals.filter(s=>s.startsWith('different ')))
+      if(facts.length)add(block,'small',facts.join(' · '))
+      button(block,'Link to '+person.name,async()=>{
+        for(const b of container.querySelectorAll('button'))b.disabled=true
+        try{
+          await request('decision',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'link',contact:person.id,id:row.id,version:data.version})})
+        }catch(e){container.textContent=e.message+' Reopen this profile to check the latest matches.';return}
+        container.textContent='Linked '+source+' record.'
+        await sync()
+        await refreshProfile()
+      })
+      button(block,'Not now',()=>{block.remove();if(!container.querySelector('button'))container.replaceChildren()
+        else container.firstChild.textContent='Possible matches'})
+    }
+  }
   async function chatReview(matches){
     if(!online||setup.hidden)return {rows:[],message:'Open this conversation on your Mac to check WhatsApp suggestions.'}
     const data=await request('data')
@@ -378,7 +687,10 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
     }
     return {rows:[],message:summary,render:show}
   }
-  return {sync,review,transcribe:blob=>upload(blob,'chat-voice'),async remember(data){
+  return {manage,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async detail(data){
+    await post({...data,action:'detail'})
+    await sync()
+  },async remember(data){
     const result=await post({...data,action:'remember'})
     await sync()
     return result
@@ -396,6 +708,7 @@ export function workspace({notify,navigate,replace,refresh,transaction,profiles,
     q=q.replace(/#(\d+)\b/g,'$1')
     try{
       const result=await post({action:'ask',session,question:q})
+      if(result.trace.route==='network search')return {...result,network:true,message:result.answer}
       return {rows:result.rows||[],subject:result.subject,
         method:result.trace.models.length?'Possible matches based on related wording.':'',message:result.rows?.length?'':result.answer}
     }catch(e){
