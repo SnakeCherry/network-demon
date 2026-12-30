@@ -20,7 +20,7 @@ from . import (contact_cleanup, contact_rules, conversation, images, importer, i
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
-ASSETS = {'newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
+ASSETS = {'skills/networker-recall/scripts/prepare.mjs':'text/javascript','newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
@@ -192,9 +192,9 @@ def action(server,item,*,planned=None):
             from . import chat_route
             return dict(read=True,rows=[],answer=str(error),subject=None,trace=trace,
                         choices=[dict(chat_route.candidate(db,k),question=q) for k,q in error.questions.items()])
-        if not server.desktop and any(e['kind'] in ('email_context','email_topic') for p in cards for e in p['entries']):
+        if not server.desktop and any((e['kind'] in ('email_context','email_topic') or e.get('citation','').startswith('chat:linkedin:')) for p in cards for e in p['entries']):
             for p in cards:
-                p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic')]
+                p['entries']=[e for e in p['entries'] if e['kind'] not in ('email_context','email_topic') and not e.get('citation','').startswith('chat:linkedin:')]
             answer=lookup.render(cards)
         rows=[dict(id=p['id'],name=p['name'],restricted=bool(p.get('status')),
                    entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
@@ -325,11 +325,13 @@ class Handler(import_review.Handler):
                     return self.reply(json.dumps(result).encode())
             if route=='action' and self.headers.get('Content-Type')=='application/json':
                 size=int(self.headers.get('Content-Length','0'))
-                if not 0<size<=16384:
+                if not 0<size<=65536:
                     raise ValueError('Invalid request size.')
                 item=json.loads(self.rfile.read(size))
                 if not isinstance(item,dict):
                     raise ValueError('Invalid action')
+                if size>16384 and item.get('action')!='interpret':
+                    raise ValueError('Invalid request size.')
                 if item.get('action')=='interpret' and hasattr(self.server,'planner'):
                     from . import chat_route
                     result=chat_route.route(self.server,item)
