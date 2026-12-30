@@ -26,7 +26,7 @@ def snapshot(db, cutoff=None):
         where = 'recorded_at < ? AND (retired_at IS NULL OR retired_at >= ?)'
         args = (cutoff,cutoff)
     records = defaultdict(dict)
-    for row in db.execute(f"""SELECT id,origin,locator,payload FROM evidence_versions
+    for row in db.execute(f"""SELECT id,origin,locator,CASE origin            WHEN 'mail_messages' THEN json_object('subject',payload->>'subject','day',payload->>'day')            WHEN 'contact_imports' THEN json_object('contact',payload->>'contact','state',payload->>'state')            ELSE payload END AS payload FROM evidence_versions
             WHERE {where} AND origin IN ('contacts','merges','deleted_contacts',
             'notes','reviews','corrections','contact_imports','mail_messages',
             'mail_recipients','chat_evidence','chat_memories') ORDER BY id""",args):
@@ -88,3 +88,65 @@ def snapshot(db, cutoff=None):
         for item in event['observations']:
             add(person,item['kind'],item['value'],note['created'],'Reviewed note',refs)
     return names,edges
+
+
+def search(db, request):
+    # All joins must see the same committed version, including the privacy filter.
+    db.execute('SAVEPOINT graph_read')
+    try:
+        return _search(db,request)
+    finally:
+        db.execute('RELEASE graph_read')
+
+
+def _search(db, request):
+    from datetime import date, timedelta
+    mode,term,stamp = request
+    rows = []
+    def result(message):
+        return dict(answer=message,rows=rows,groups=[],subject=rows[0]['id'] if len(rows)==1 else None,
+                    trace=dict(route='network search',models=[],ids=[r['id'] for r in rows]))
+    cutoff = None
+    if stamp:
+        try:
+            day = date.fromisoformat(stamp)
+            if day > date.today():
+                return result('That date is in the future.')
+            cutoff = (day+timedelta(days=1)).isoformat()+'T00:00:00.000Z'
+        except (ValueError,OverflowError):
+            return result('Use a calendar date in YYYY-MM-DD format.')
+        start = db.execute('SELECT min(recorded_at) FROM evidence_versions').fetchone()[0]
+        if not start or cutoff <= start:
+            return result('No database history for that date.'+(' Recording began on '+start[:10]+'.' if start else ''))
+    names,edges = snapshot(db,cutoff)
+    if mode=='timeline':
+        ids = [i for i,name in names.items() if str(i)==term or name.casefold()==term]
+        if not ids:
+            ids = [i for i,name in names.items() if set(term.split())<=set(name.casefold().split())]
+        if len(ids)>1:
+            return result('Which person did you mean? '+', '.join(names[i]+' #'+str(i) for i in ids))
+        if not ids:
+            return result('No visible contact matched that name at the requested time.')
+    else:
+        ids = sorted(names,key=lambda i:names[i].casefold())
+    for i in ids:
+        hits = []
+        for e in sorted(edges[i],key=lambda e:e['day'],reverse=True):
+            if mode=='emailed' and (e['kind']!='Email' or e['day'][:len(term)]!=term):
+                continue
+            if mode=='links' and e.get('weight',0)<2:
+                continue
+            label = e['kind'].replace('_',' ')
+            text = f"{label} — {e['value']}"
+            if 'valid_from' in e:
+                text += f" ({e['valid_from']} to {e['valid_to']})"
+            refs = ', '.join('E'+str(key) for key in e['evidence'])
+            hits.append(dict(text=text,day=e['day'],ref=e['source']+' · '+refs))
+        if hits:
+            rows.append(dict(id=i,name=names[i],hits=hits))
+    if not rows:
+        return result('No matching evidence for that period.')
+    if mode=='emailed':
+        return result('Linked recipients of sent mail in '+term+'.')
+    return result(('Recorded by the end of '+stamp+' UTC. ' if stamp else '')+
+                  'Dates show source or entry dates. Only explicit periods describe duration.')
