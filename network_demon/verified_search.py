@@ -56,7 +56,8 @@ def execute(db,plan):
     for condition in plan.filters:
         kind,term = condition
         if kind in ('person','friend'):
-            ids = store.matches(db,term) or store.candidates(db,term)
+            ids = ([int(term[1:])] if term.startswith('#') and term[1:].isdigit() and int(term[1:]) in people
+                   else store.matches(db,term) or store.candidates(db,term))
             if len(ids)!=1:
                 return answer([],f'Please give a unique full name for “{term}”.')
             target = ids[0]

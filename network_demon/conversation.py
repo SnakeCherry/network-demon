@@ -48,6 +48,12 @@ PERSON = [
 ]
 
 
+class AmbiguousPerson(ValueError):
+    def __init__(self,people,question,span):
+        super().__init__('Which person? ' + ', '.join(f"{p['name']} (#{p['id']})" for p in people))
+        self.questions={p['id']:question[:span[0]]+str(p['id'])+question[span[1]:] for p in people}
+
+
 class Session:
     """Reuse graph indexes only while the same connection sees an unchanged ledger."""
     def __init__(self, db):
@@ -137,8 +143,12 @@ def answer(db, question, previous=None, *, related=False, trace=None, network=No
                 raise ValueError('Which person do you mean?')
             name = str(previous)
         people = lookup.people(db, name)
+        if len(people)==1 and not name.isdecimal() and len(name.split())==1:
+            alternatives=[k for k,full in db.execute('SELECT id,name FROM active_contacts')
+                          if k!=people[0]['id'] and full.split()[0].casefold()==name.casefold()]
+            people.extend(lookup.describe(db,k) for k in alternatives)
         if len(people) > 1:
-            raise ValueError('Which person? ' + ', '.join(f"{p['name']} (#{p['id']})" for p in people))
+            raise AmbiguousPerson(people,text,match.span(match.lastindex))
         if not people:
             return 'No matching contact.', None
         person = people[0]

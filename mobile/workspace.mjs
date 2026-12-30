@@ -12,6 +12,26 @@ function button(parent,text,fn){
   b.onclick=fn
   return b
 }
+export function portrait(node,person){
+  if(!person)return
+  if(person.selfName) add(node,'small','You · '+person.selfName)
+  if(!connectedApp||!person.avatar||!/^[a-f0-9]{64}$/.test(person.avatar))return
+  const img=document.createElement('img')
+  img.alt=''
+  img.className='contactPortrait'
+  img.loading='lazy'
+  img.onerror=()=>img.remove()
+  img.src='image/'+person.avatar
+  node.prepend(img)
+}
+export function identityLine(parent,person){
+  const line=add(parent,'div')
+  line.className='identityLine'
+  add(line,'strong',person.name+' · #'+person.id)
+  portrait(line,person)
+  if(person.clues?.length)add(line,'small',person.clues.join(' · '))
+  return line
+}
 function normal(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
 export function draw(people,ask,focus,pairEditor){
   const input=$('#centre'), list=$('#matches'), root=$('#diagram')
@@ -34,18 +54,21 @@ export function draw(people,ask,focus,pairEditor){
       if(other.id===p.id)continue
       const reasons=new Set()
       const pair=p.entries.find(e=>e.target===other.id&&e.weight)
-      let direct=!!pair||names.has(other.id)
+      const photo=p.photos?.find(e=>e.id===other.id)
+      if(photo)reasons.add(photo.count+(photo.count===1?' shared photo':' shared photos'))
+      const personal=(p.primarySelf?other:other.primarySelf?p:null)?.entries.find(e=>e.kind==='relationship'&&['Friend','Close friend'].includes(e.value))
+      let direct=!!personal||!!pair||names.has(other.id)
       for(const e of other.entries){
         if(e.kind==='connection' && !e.target && byName.get(normal(e.value))===p.id)direct=true
         const group=groups[e.kind],value=keys.get(group+normal(e.value))
         if(group && value)reasons.add(group+' · '+value)
       }
-      if(direct||($('#showContexts').checked&&reasons.size))links.push({other,direct,weight:pair?.weight||0,
-        reasons:[...(direct?[pair?.label||'Named connection']:['Shared context only']),...reasons]})
+      if(direct||photo||($('#showContexts').checked&&reasons.size))links.push({other,direct,weight:pair?.weight||0,
+        reasons:[...(direct?[pair?.label||personal?.value||'Named connection']:['Shared context only']),...reasons]})
     }
     links.sort((a,b)=>b.weight-a.weight||Number(b.direct)-Number(a.direct)||b.reasons.length-a.reasons.length)
     $('#showContexts').onchange=()=>render(p)
-    add(root,'h2',p.name)
+    portrait(add(root,'h2',p.name),p)
     pairEditor?.(root,p)
     add(root,'p',links.length?'Thicker lines show closer relationships. Dashed lines show shared context only.':'No direct links recorded yet.')
     if(!links.length){
@@ -79,6 +102,7 @@ export function draw(people,ask,focus,pairEditor){
     function more(){
       for(const link of links.slice(offset,offset+30)){
         const el=button(root,link.other.name,()=>{render(link.other);root.scrollIntoView()})
+        portrait(el,link.other)
         el.className='result'
         add(el,'small',link.reasons.join(' • '))
       }
@@ -90,14 +114,14 @@ export function draw(people,ask,focus,pairEditor){
   input.oninput=()=>{
     list.replaceChildren()
     const match=people.filter(p=>normal(p.name+' #'+p.id).includes(normal(input.value)))
-    for(const p of match.slice(0,5))button(list,p.name,()=>render(p))
+    for(const p of match.slice(0,5))portrait(button(list,p.name,()=>render(p)),p)
     if(!match.length)add(list,'p','No matching people.')
   }
   input.value='';input.oninput()
   render(people.find(p=>p.id===focus)||people[0])
 }
 
-export function workspace({ask,notify,navigate,replace,refresh,transaction,profiles,resumeVoice}){
+export function workspace({ask,notify,replace,refresh,transaction,profiles,resumeVoice}){
   const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
   let online=false, syncing=null, session=crypto.randomUUID(), pending=false
   for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
@@ -105,8 +129,6 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
   $('#transfer').textContent='Each capture stays here until your Mac confirms receipt. You can also export a private backup.'
   $('#welcome h2').textContent='Start with your contacts'
   $('#welcome button').textContent='Preview an import'
-  const quick=button($('#welcome'),'Capture a meeting',()=>navigate('capture'))
-  quick.className='bare'
   const setup=add($('#welcome'),'small','To connect your phone, open Files → Enable phone on the Mac.')
   setup.style.marginTop='16px'
   $('#welcome p').textContent='Preview a contact export from Apple, Google, Samsung or LinkedIn before adding it to your Mac.'
@@ -449,7 +471,6 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
       else $('#filterPeople').oninput?.()
       resumeVoice()
       phoneBox.hidden=!info.desktop
-      $('#networkExamples').hidden=!info.desktop||!info.profiles.people.length
       $('#source option[value="sent-mail"]').hidden=!info.desktop
       $('#source option[value="whatsapp"]').hidden=!info.desktop
       $('#source option[value="linkedin-context"]').hidden=!info.desktop
@@ -723,6 +744,86 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     }
     return {rows:[],message:summary,render:show}
   }
+  function identityReview(draft,request){
+    const people=draft.rename||draft.choices
+    const title=people.length>1?'Which person do you mean?':'Check this contact before renaming'
+    return {rows:[],message:title,render:box=>{
+      const error=add(box,'small')
+      error.setAttribute('role','alert')
+      for(const person of people){
+        const card=add(box,'section')
+        card.className='identityChoice'
+        identityLine(card,person)
+        if(!person.clues.length)add(card,'small','No other identifying details saved.')
+        if(person.duplicate)add(card,'small','Another contact already has this name. The profiles will stay separate.')
+        const label=draft.rename?'Rename to '+person.replacement:draft.read?'Show details':'Use this contact'
+        button(card,label,async()=>{
+          for(const b of box.querySelectorAll('button'))b.disabled=true
+          try{
+            if(draft.rename){
+              await post({action:'rename-contact',id:person.id,expected:person.name,newName:person.replacement})
+              box.replaceChildren('Renamed '+person.name+' to '+person.replacement+'.')
+              await sync(true)
+              await ask('Tell me about #'+person.id)
+            }else if(draft.read){
+              box.replaceChildren('Selected '+person.name+' · #'+person.id)
+              await ask(person.question)
+            }else{
+              const choices={...request.choices,[draft.ambiguous]:{id:person.id,name:person.name}}
+              box.replaceChildren('Selected '+person.name+' · #'+person.id)
+              await ask(request.text,null,null,true,choices)
+            }
+          }catch(e){
+            error.textContent=e.message
+            for(const b of box.querySelectorAll('button'))b.disabled=false
+          }
+        })
+        if(!draft.read)button(card,'View profile',()=>ask('Tell me about #'+person.id))
+      }
+      button(box,'Cancel',()=>box.replaceChildren('Cancelled. Nothing saved.'))
+    }}
+  }
+  function captureReview(draft){
+    const current=session
+    return {rows:[],message:'Review before saving',render:box=>{
+      const levels={}
+      const checks=draft.changes.map((change,index)=>{
+        const line=add(box,'label')
+        line.className='captureChoice'
+        const input=add(line,'input')
+        input.type='checkbox'
+        input.checked=!change.inferred
+        const info=add(line,'span')
+        add(info,'strong',change.label+(change.inferred?' · Suggested':''))
+        if(change.before)add(info,'small','Previously · '+change.before.people.join(', ')+' — '+change.before.value)
+        if(change.levels){
+          add(info,'div',change.people.join(', '))
+          const select=add(info,'select')
+          select.setAttribute('aria-label','Relationship level')
+          for(const level of change.levels)select.add(new Option(level,level))
+          select.value=change.value
+          select.onchange=()=>{levels[index]=select.value;input.checked=true}
+        }else add(info,'div',change.people.join(', ')+' — '+change.value)
+        return input
+      })
+      const error=add(box,'small')
+      const actions=add(box,'div')
+      const save=button(actions,'Save selected',async()=>{
+        const selected=checks.flatMap((c,i)=>c.checked?[i]:[])
+        if(!selected.length){error.textContent='Select at least one change.';return}
+        for(const control of box.querySelectorAll('button,input,select'))control.disabled=true
+        try{
+          await post({action:'save-capture',session:current,token:draft.token,selected,levels})
+          box.replaceChildren('Saved '+selected.length+(selected.length===1?' change.':' changes.'))
+          await sync(true)
+        }catch(e){
+          error.textContent=e.message
+          for(const control of box.querySelectorAll('button,input,select'))control.disabled=false
+        }
+      })
+      const cancel=button(actions,'Cancel',()=>box.replaceChildren('Cancelled'))
+    }}
+  }
   return {manage,deleteContact,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
@@ -737,20 +838,38 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     const result=await post({...data,action:'check-work'})
     await sync()
     return result
-  },reset(){session=crypto.randomUUID()},async ask(q){
-    const review=q.trim().toLowerCase().replace(/[?.!]+$/,'')
-    const matches=/^(who needs matching|which chats need matching|who needs identifying|show unmatched chats)$/.test(review)
-    if(matches||/^(what did you learn|what have you learned|what needs review|show suggestions)( from whatsapp)?$/.test(review)){
-      try{return await chatReview(matches)}catch{return {rows:[],message:'Reconnect to your Mac to review suggestions.'}}
+  },photo:file=>upload(file,'photo-faces'),
+  cancelPhoto:token=>post({action:'cancel-photo',token}),
+  async savePhoto(token,tags,remember){
+    const saved=await post({action:'save-photo',token,tags,remember})
+    await sync(true)
+    return saved
+  },reset(){session=crypto.randomUUID()},async ask(q,text,focus,choices){
+    let unavailable=false,identities=[]
+    const request={action:'interpret',session,text,focus,choices}
+    if(text&&online){
+      try{
+        const draft=await post(request)
+        if(draft.rename||draft.choices)return identityReview(draft,request)
+        identities=draft.identities||[]
+        if(draft.token)return {...captureReview(draft),identities}
+        if(draft.tool==='review'||draft.tool==='unmatched')return await chatReview(draft.tool==='unmatched')
+        if(draft.tool)return draft
+        if(draft.question)q=draft.question
+        if(draft.message)return {rows:[],message:draft.message,identities}
+        unavailable=draft.unavailable
+      }catch(e){return {rows:[],message:'Nothing saved. '+e.message}}
     }
     if(!online)return null
     q=q.replace(/#(\d+)\b/g,'$1')
     try{
-      const result=await post({action:'ask',session,question:q})
-      const method=result.trace.planner==='unavailable'?'Local model unavailable · using saved evidence':
+      const result=await post({action:'ask',session,question:q,choices})
+      if(result.choices)return identityReview(result,request)
+      if(!identities.length)identities=result.identities||[]
+      const method=unavailable?'Local interpretation unavailable · searched only, nothing saved':result.trace.planner==='unavailable'?'Local model unavailable · using saved evidence':
         result.trace.rewritten?'Local model · matched to saved evidence':result.trace.models.includes('MiniLM')?'Possible matches based on related wording.':''
-      if(result.trace.route==='network search')return {...result,network:true,method,message:result.answer}
-      return {rows:result.rows||[],subject:result.subject,
+      if(result.trace.route==='network search')return {...result,identities,network:true,method,message:result.answer}
+      return {rows:result.rows||[],identities,related:result.related,subject:result.subject,
         method,message:result.rows?.length?'':result.answer}
     }catch(e){
       if(e instanceof TypeError){online=false;state('Offline · using saved profiles',true);return null}

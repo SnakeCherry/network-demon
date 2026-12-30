@@ -24,6 +24,10 @@ class Queries(TestCase):
         for q in ('Who studied at Elm in 2020?', 'What did Jo say about Elm?', 'Search emails for Elm'):
             self.assertEqual(query_model.rewrite(q,('students_now','Elm')),q)
 
+    def test_specific_question_preserves_subject(self):
+        text='What does Jo Hall like?'
+        self.assertEqual(query_model.rewrite(text,('interest','Jo Hall')),text)
+
     def test_dated_student(self):
         insights.detail(self.db,1,dict(person='Jo Hall',value='is currently studying at Durham University'))
         insights.detail(self.db,2,dict(person='May Bell',value='studied at Durham University'))

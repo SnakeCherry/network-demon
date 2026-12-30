@@ -52,7 +52,6 @@ class Planner:
                     self.timer.daemon=True
                     self.timer.start()
 
-
     def plan(self,text):
         if query_plan.compound(text):
             result=self.predict(query_plan.PROMPT,text,query_plan.SCHEMA,350)
@@ -70,8 +69,11 @@ class Planner:
 
 def rewrite(text,plan):
     """Keep explicit filters, temporal qualifiers and source-specific prompts intact."""
-    from . import network_search, intelligence
+    from . import network_search, intelligence, conversation
     if not plan or plan[0] in ('direct','compound'):
+        return text
+    # Preserve known person-specific reads. A name is not a topic to search across contacts.
+    if any(re.fullmatch(pattern,text.strip().rstrip('?.!'),re.I) for pattern,_ in conversation.PERSON):
         return text
     route,term=plan
     if network_search.intent(text) or re.search(r"\b(?:not|except|without|excluding|before|after|between|both|then|them|those|former|previously|last|\d{4})\b|#",text,re.I):

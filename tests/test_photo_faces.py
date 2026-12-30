@@ -1,0 +1,67 @@
+from collections import OrderedDict
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import Mock
+import time
+import threading
+from network_demon import photo_faces,store,workspace,lookup,profile_details,chat_route,identity
+
+
+class PhotoReview(TestCase):
+    def setUp(self):
+        self.db=store.connect(':memory:')
+        self.addCleanup(self.db.close)
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Sam'),('Pat'),('Alex')")
+        self.host=SimpleNamespace(db=self.db,desktop=True,lock=threading.RLock(),photo_drafts=OrderedDict(),planner=Mock())
+        self.tags=[dict(id=1,name='Sam'),dict(id=2,name='Pat'),None]
+
+    def save(self,digest,remember=False):
+        self.host.photo_drafts['token']=(time.monotonic(),digest,[bytes(512)]*3)
+        return workspace.action(self.host,dict(action='save-photo',token='token',tags=self.tags,remember=remember))
+
+    def test_pair_count_no_friendship_and_remove(self):
+        self.save('one')
+        self.assertFalse(self.db.execute('SELECT * FROM face_samples').fetchall())
+        self.save('two',True)
+        self.assertEqual(photo_faces.pairs(self.db),[dict(left=1,right=2,count=2)])
+        self.assertFalse(self.db.execute('SELECT * FROM friendships').fetchall())
+        self.assertEqual(self.db.execute('SELECT count(*) FROM face_samples').fetchone()[0],2)
+        with self.assertRaises(ValueError):
+            self.save('two')
+        event=next(e for e in lookup.describe(self.db,1)['entries'] if e['claim']==-2)
+        profile_details.change(self.db,1,dict(person='Sam',kind='memory',old=event['value'],
+                               ref=lookup.citation(event),replacement=None))
+        self.assertFalse(self.db.execute('SELECT * FROM face_samples').fetchall())
+        self.assertEqual(photo_faces.pairs(self.db)[0]['count'],1)
+        identity.merge(self.db,3,1)
+        self.assertEqual(photo_faces.pairs(self.db),[dict(left=2,right=3,count=1)])
+
+    def test_reject_stale_duplicate_and_expired(self):
+        for bad in [dict(id=1,name='Sam'),dict(id=2,name='Someone else')]:
+            self.tags[1]=bad
+            with self.assertRaises(ValueError):
+                self.save('one')
+        self.assertFalse(self.db.execute('SELECT * FROM shared_events').fetchall())
+        self.host.photo_drafts['expired']=(time.monotonic()-2000,'photo',[])
+        with self.assertRaises(ValueError):
+            photo_faces.save(self.host,dict(token='expired',tags=[]))
+
+    def test_ambiguous_and_weak_matches(self):
+        class Similarity:
+            def __matmul__(self,score):
+                return score
+        vector=Similarity()
+        self.assertIsNone(photo_faces.suggest(vector,[(1,.35)]))
+        self.assertIsNone(photo_faces.suggest(vector,[(1,.61),(2,.6)]))
+        self.assertEqual(photo_faces.suggest(vector,[(1,.61),(1,.6),(2,.35)]),1)
+
+    def test_route_uses_model_and_checks_terms(self):
+        for tool in ['map','directory','new_contact','review','photos','unmatched']:
+            self.host.planner.predict.return_value=dict(tool=tool,term='')
+            self.assertEqual(chat_route.route(self.host,dict(text='A novel request'))['tool'],tool)
+        self.host.planner.predict.return_value=dict(tool='map',term='Invented')
+        self.assertIn('message',chat_route.route(self.host,dict(text='Draw my network')))
+        self.host.planner.predict.return_value=dict(tool='whatsapp',term='boats')
+        self.assertEqual(chat_route.route(self.host,dict(text='Dig up the chatter about boats'))['question'],
+                         'Search WhatsApp for boats')

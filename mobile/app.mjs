@@ -1,6 +1,6 @@
 import {atlas} from './atlas.mjs'
 import {describe} from './profile.mjs'
-import {workspace,connectedApp,draw} from './workspace.mjs'
+import {workspace,connectedApp,draw,portrait,identityLine} from './workspace.mjs'
 import {Session,memory} from './recall.mjs'
 const session=new Session()
 const $ = s=>document.querySelector(s)
@@ -21,17 +21,18 @@ function transaction(store,action,write=false) {
   })
 }
 function clearChat() {
+  for(const box of document.querySelectorAll('.photoReview[data-token]')){
+    bridge?.cancelPhoto(box.dataset.token).catch(()=>{})
+  }
   session.clear()
   bridge?.reset()
   $('#query').value=''
+  $('#chatTools').append($('#map'),$('#directory'))
   $('#chat').replaceChildren()
   $('#start').hidden=false
   $('#query').placeholder=bridge?.desktop()?'Ask or add a detail, e.g. Jo likes tennis':'Ask about someone…'
 }
 function navigate(page) {
-  const tool=['capture','map'].includes(page)?page:null
-  if(tool)page='ask'
-  for(const id of ['capture','map'])$('#'+id).open=id===tool
   for(const panel of document.querySelectorAll('main > section')) panel.hidden=panel.id!==page
   for(const tab of document.querySelectorAll('nav button')) {
     if(tab.dataset.page===page) tab.setAttribute('aria-current','page')
@@ -40,13 +41,7 @@ function navigate(page) {
 
   if(page==='reviewPage')bridge?.review()
   if(page==='files')bridge?.sync()
-  if(tool)$('#'+tool).scrollIntoView()
-  else scrollTo(0,0)
-}
-for(const id of ['capture','map'])$('#'+id).ontoggle=()=>{
-  if(!$('#'+id).open)return
-  $(id==='map'?'#capture':'#map').open=false
-  if(id==='map')draw(snapshot?.people||[],ask,session.focus,bridge?.pairEditor)
+  scrollTo(0,0)
 }
 for(const button of document.querySelectorAll('[data-page]')) button.onclick=()=>navigate(button.dataset.page)
 $('#reset').onclick=async()=>{
@@ -158,6 +153,7 @@ function renderNetwork(frame,result){
   }
   function open(parent,p){
     const button=create('button',p.name,'result')
+    portrait(button,snapshot.people.find(person=>person.id===p.id))
     button.dataset.person=p.id
     button.onclick=()=>ask('Tell me about #'+p.id)
     if(p.restricted)button.append(create('small','Outreach restricted'))
@@ -222,7 +218,8 @@ function detailEditor(person,entry,refresh){
   error.setAttribute('role','alert')
   row.append(info,buttons,error)
   async function save(replacement){
-    if(replacement===null&&!confirm('Delete this '+label.toLowerCase()+' from '+person.name+'’s profile?\n\n'+entry.value+'\n\nOriginal messages and imports will stay unchanged.'))return
+    if(kind==='memory'&&!confirm('This change applies to everyone in the shared memory. Continue?'))return
+    if(kind!=='memory'&&replacement===null&&!confirm('Delete this '+label.toLowerCase()+' from '+person.name+'’s profile?\n\n'+entry.value+'\n\nOriginal messages and imports will stay unchanged.'))return
     const controls=row.querySelectorAll('button,input,textarea,select')
     for(const b of controls)b.disabled=true
     try{
@@ -264,7 +261,59 @@ function detailEditor(person,entry,refresh){
   return row
 }
 
-async function ask(q,voiceFrame=null,replaceFrame=null) {
+async function chatAction({tool,term},text){
+  if(tool==='queue'){
+    try{
+      await capture('text',text)
+      return {rows:[],message:'Note queued for review on your Mac.'}
+    }catch{return {rows:[],message:'Couldn’t save the note. Check device storage.'}}
+  }
+  const browse=tool==='directory',phone=tool==='new_contact'
+  if(phone&&!bridge?.desktop())return {rows:[],message:'Open Chat on your Mac to add a contact by phone.'}
+  if(!phone&&!snapshot?.people.length)return {rows:[],message:'Import contacts in Files first.'}
+  let focus=session.focus
+  if(tool==='photos'&&!term)focus=null
+  if(tool==='map'&&!term&&!focus)focus=snapshot.people.find(p=>p.primarySelf)?.id
+  if(term){
+    const name=term.toLowerCase()
+    const hits=snapshot.people.filter(p=>[p.name.toLowerCase(),p.name.split(' ')[0].toLowerCase(),'#'+p.id].includes(name))
+    if(hits.length!==1)return {rows:[],message:'Include a unique full name so I can find the right person.'}
+    focus=hits[0].id
+  }
+  if(tool==='photos'){
+    if(!bridge.desktop())return {rows:[],message:'Open Chat on your Mac to explore photos.'}
+    const people=new Map(snapshot.people.map(p=>[p.id,p]))
+    const pairs=snapshot.people.flatMap(p=>(p.photos||[]).filter(e=>focus?p.id===focus:p.id<e.id)
+      .map(e=>({left:p,right:people.get(e.id),count:e.count}))).filter(pair=>pair.right).sort((a,b)=>b.count-a.count)
+    return {rows:[],message:pairs.length?'Confirmed appearances together':'No shared photos found. Attach a group photo to identify people.',render:box=>{
+      for(const {left,right,count} of pairs){
+        const row=create('div','','photoPair')
+        for(const person of [left,right]){
+          const open=create('button',person.name,'bare')
+          open.onclick=()=>ask('Tell me about #'+person.id)
+          portrait(open,person)
+          row.append(open)
+        }
+        row.append(create('small',count+(count===1?' photo':' photos')))
+        box.append(row)
+      }
+    }}
+  }
+  return {rows:[],render:box=>{
+    const panel=$(browse?'#directory':'#map')
+    if(panel.closest('#chat'))panel.parentElement.replaceChildren('Moved to the latest request.')
+    box.append(panel)
+    if(browse){
+      $('#filterPeople').value=''
+      $('#filterPeople').oninput()
+    }else{
+      $('#newPhone').open=phone
+      draw(snapshot?.people||[],ask,focus,bridge?.pairEditor)
+    }
+  }}
+}
+
+async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={}) {
   const original=q.trim()
   q=original.replace(/[\u200B\u200E\u200F\u2060\uFEFF]/g,'').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey|hi|okay|ok|um|uh)[, ]+(?=(?:who|what|why|where|how|do|can|could|would|tell|show|remind|find)\b)/i,'')
@@ -273,15 +322,16 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
   q=q.replace(/^do i know (?:someone|anybody) (at|who) /i,'Do I know anyone $1 ')
     .replace(/^(?:do i know anyone|who do i know) who (?:can|could) help (?:me )?with /i,'Who can help with ')
   if(!q)return
-  if(!snapshot)return notify('Import a profile file in Files first.')
   let result
+  if(!snapshot)return notify('Import a profile file in Files first.')
   if(bridge){
-    $('#search button').disabled=true
-    const waiting=setTimeout(()=>{ $('#sendQuestion').textContent='Searching…' },450)
+    $('#sendQuestion').disabled=true
+    const waiting=setTimeout(()=>{ $('#sendQuestion').textContent='Thinking…' },450)
     try {
       if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
       const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
-      result=await bridge.ask(named)
+      result=await bridge.ask(named,(interpret||voiceFrame)?original:null,session.focus,choices)
+      if(result?.tool)result={...await chatAction(result,original),identities:result.identities}
       if(result&&!result.network&&!result.rows.length&&/^(No matching|Which person)/.test(result.message||'')){
         const local=memory(snapshot.people,q,session.focus)
         if(local?.rows.length)result=local
@@ -302,7 +352,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
         session.ids=result.rows.map(p=>p.id)
       }
     }
-    finally {clearTimeout(waiting);$('#sendQuestion').textContent='Send';$('#search button').disabled=false}
+    finally {clearTimeout(waiting);$('#sendQuestion').textContent='Send';$('#sendQuestion').disabled=false}
   }
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
@@ -315,10 +365,17 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
       'I couldn’t find that in your saved conversations or profiles.':result.message
     frame.append(create('p',reply))
   }
-  if(result.render){
-    const controls=create('div','','inlineReview')
-    frame.append(controls)
-    result.render(controls)
+  const identified=new Map((result.identities||[]).map(p=>[p.id,p]))
+  for(const person of identified.values()){
+    if(result.network||!result.rows.some(p=>p.id===person.id))identityLine(frame,person)
+  }
+  for(const id of result.related||[]){
+    const person=snapshot.people.find(p=>p.id===id)
+    if(!person)continue
+    const open=create('button',person.name,'bare')
+    portrait(open,person)
+    open.onclick=()=>ask('Tell me about #'+id)
+    frame.append(open)
   }
   if(result.network)renderNetwork(frame,result)
   else for(const [i,person] of result.rows.entries()){
@@ -327,6 +384,9 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
     card.onclick=()=>ask('Tell me about #'+person.id)
     if(person.restricted)card.append(create('small','Outreach restricted'))
     const saved=snapshot.people.find(p=>p.id===person.id)
+    portrait(card,saved)
+    const identity=identified.get(person.id)
+    if(identity?.clues?.length)card.append(create('small',identity.clues.join(' · ')))
     const paragraphs=describe({...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
       saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)})
     for(const text of paragraphs)card.append(create('span',text))
@@ -418,12 +478,16 @@ async function ask(q,voiceFrame=null,replaceFrame=null) {
   if(voiceFrame&&!voiceFrame.isConnected)return
   if(voiceFrame)voiceFrame.after(frame)
   else $('#chat').append(frame)
+  if(result.render){
+    const controls=create('div','','inlineReview')
+    frame.append(controls)
+    result.render(controls)
+  }
   $('#query').placeholder=bridge?.desktop()?'Ask or add a detail…':'Ask a follow-up…'
   if(!voiceFrame&&$('#query').value.trim()===original)$('#query').value=''
   frame.scrollIntoView({block:'start'})
   if(!voiceFrame&&matchMedia('(pointer:fine)').matches)$('#query').focus({preventScroll:true})
 }
-for(const example of $('#networkExamples').querySelectorAll('button'))example.onclick=()=>ask(example.textContent)
 async function saveDetail(person,value,field){
   if(field.disabled)return
   field.disabled=true
@@ -440,25 +504,7 @@ async function saveDetail(person,value,field){
 $('#search').onsubmit=e=>{
   e.preventDefault()
   const field=$('#query'),text=field.value.trim()
-  if(snapshot&&bridge?.desktop()&&!text.includes('?')){
-    // Keep the whole shared memory, including the speaker and time qualifiers.
-    const action='(?:studied|worked|played|lived|went|met|took|travelled|traveled|shared|attended|were|used to|built|started|volunteered|trained|learned|learnt|did|had|became|joined|grew up)'
-    const shared=text.match(new RegExp('^(.+?) and I '+action+'\\b','i')) ||
-      text.match(new RegExp('^I and (.+?) '+action+'\\b','i')) ||
-      text.match(new RegExp('^I '+action+' .+? with (.+?)[.!]?$','i'))
-    const together=new RegExp('^we '+action+'\\b','i').test(text)
-    const match=shared||together&&[text,'we']||text.match(/^(.+?)(?::\s*|\s+(?=(?:runs|leads|heads|likes|loves|enjoys|works at|studies at|is (?:currently )?studying at|is a|is an|is interested in)\s))(.+)$/i)
-    if(match){
-      const who=match[1].toLowerCase()
-      const hits=snapshot.people.filter(p=>/^(he|she|they|we)$/.test(who)?p.id===session.focus:
-        [p.name.toLowerCase(),p.name.toLowerCase().split(' ')[0]].includes(who))
-      const person=hits.length===1?hits[0]:hits.find(p=>p.id===session.focus)
-      if(person)return saveDetail(person,shared||together?text:match[2],field)
-      if(hits.length>1)return notify('Several people match. Use their full name or open their profile.')
-      if(together)return notify('Open a profile first or include the person’s name.')
-    }
-  }
-  ask(text)
+  if(!$('#sendQuestion').disabled)ask(text,null,null,true)
 }
 function profiles(data,keepChat=false) {
   if(!keepChat)clearChat()
@@ -489,6 +535,7 @@ function renderPeople(data,query) {
   if(rows.length>100)$('#people').append(create('small','Showing the first 100. Search by name or use Map for everyone.'))
   for(const p of rows.slice(0,100)) {
     const btn=create('button',p.name)
+    portrait(btn,p)
     const preview=['specialism','role','employer','education','discussion']
       .map(kind=>p.entries.filter(e=>e.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0]?.value)
       .filter(Boolean).slice(0,2)
@@ -589,15 +636,6 @@ async function capture(kind,data) {
   refresh()
   if(bridge)await bridge.sync(true)
 }
-$('#note').onsubmit=async e=>{
-  e.preventDefault()
-  const box=$('textarea'), value=box.value.trim()
-  if(!value) return notify('Write a note first.')
-  $('#note button').disabled=true
-  try {await capture('text',value); if(box.value.trim()===value) box.value=''}
-  catch {notify('Not saved. Check device storage and retry.')}
-  finally {$('#note button').disabled=false}
-}
 async function media(kind,file) {
   if(!file.size || file.size>15000000) throw Error('Choose a nonempty file under 15 MB.')
   const bytes=new Uint8Array(await file.arrayBuffer())
@@ -608,10 +646,117 @@ async function media(kind,file) {
   for(let i=0;i<bytes.length;i+=16384) raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
   await capture(kind,btoa(raw))
 }
-for(const kind of ['image','voice']) $('#'+kind).onchange=async e=>{
-  try {await media(kind,e.target.files[0])}
-  catch(err){notify('Not saved. '+err.message)}
-  finally {e.target.value=''}
+$('#attach').onclick=()=>$('#attachment').click()
+async function attachPhoto(file){
+  if(!file.size||file.size>15000000)throw Error('Choose a photo under 15 MB.')
+  const frame=create('article','')
+  const panel=create('div','','photoReview')
+  frame.append(create('h2',file.name),panel)
+  $('#start').hidden=true
+  $('#chat').append(frame)
+  frame.scrollIntoView()
+  const queue=async()=>{
+    await media('image',file)
+    panel.replaceChildren(bridge?'Queued for image review on your Mac.':'Saved to the local outbox.')
+  }
+  if(!bridge?.desktop())return queue()
+  panel.textContent='Looking for faces on this Mac…'
+  let draft
+  const cancel=async()=>{
+    if(draft?.token)await bridge.cancelPhoto(draft.token).catch(()=>{})
+    panel.replaceChildren('Photo discarded.')
+  }
+  const documentButton=create('button','Review as a card or document','bare')
+  documentButton.onclick=async()=>{
+    documentButton.disabled=true
+    try{
+      if(draft?.token)await bridge.cancelPhoto(draft.token)
+      await queue()
+    }catch(e){notify(e.message);documentButton.disabled=false}
+  }
+  const discard=create('button','Discard','bare')
+  discard.onclick=cancel
+  try{
+    draft=await bridge.photo(file)
+    if(!frame.isConnected)return cancel()
+    if(draft.token)panel.dataset.token=draft.token
+    if(!draft.faces.length){
+      panel.replaceChildren('No faces detected. ',documentButton,discard)
+      return
+    }
+  }catch(e){
+    panel.replaceChildren(e.message+' ',documentButton,discard)
+    return
+  }
+  const people=snapshot.people
+  const options=create('datalist','')
+  options.id='people-'+draft.token
+  const contacts=new Map(people.map(p=>[p.name+' #'+p.id,p]))
+  for(const name of contacts.keys())options.append(new Option(name,name))
+  panel.replaceChildren(create('strong','Check each face'),create('p',draft.references+' contacts have local face references. Clear any incorrect suggestions. Leave unknown people blank.'),options)
+  const fields=draft.faces.map((face,i)=>{
+    const line=create('label','','faceTag')
+    const image=create('img','')
+    image.alt='Face '+(i+1)
+    image.src='data:image/jpeg;base64,'+face.jpeg
+    const who=people.find(p=>p.id===face.contact)
+    const info=create('span',who?'Suggested match':'Unknown face')
+    const input=create('input','')
+    input.setAttribute('list',options.id)
+    input.placeholder='Search contacts'
+    input.autocomplete='off'
+    if(who)input.value=who.name+' #'+who.id
+    info.append(input)
+    line.append(image,info)
+    panel.append(line)
+    return input
+  })
+  const remember=create('input','')
+  remember.type='checkbox'
+  const choice=create('label','','captureChoice')
+  choice.append(remember,'Remember confirmed faces on this Mac for future matches')
+  const error=create('small','','factError')
+  const save=create('button','Confirm people')
+  save.onclick=async()=>{
+    const controls=panel.querySelectorAll('input,button')
+    try{
+      const tags=fields.map(input=>{
+        const name=input.value.trim()
+        if(!name)return null
+        const hits=people.filter(p=>p.name.toLowerCase()===name.toLowerCase())
+        const self=people.find(p=>p.primarySelf)
+        const mine=self&&(['me','myself','i'].includes(name.toLowerCase())||hits.some(p=>p.selfName))
+        const person=contacts.get(name)||(mine?self:hits.length===1&&hits[0])
+        if(!person)throw Error('Choose a saved contact from the list or leave the field blank.')
+        return {id:person.id,name:person.name}
+      })
+      for(const control of controls)control.disabled=true
+      const result=await bridge.savePhoto(draft.token,tags,remember.checked)
+      const names=tags.filter(Boolean).map(t=>t.name)
+      panel.replaceChildren(create('p',names.join(', ')+(result.count>1?' appeared together in this photo.':' identified in this photo.')))
+      for(const tag of tags.filter(Boolean)){
+        const open=create('button',tag.name,'bare')
+        open.onclick=()=>ask('Tell me about #'+tag.id)
+        portrait(open,snapshot.people.find(p=>p.id===tag.id))
+        panel.append(open)
+      }
+    }catch(e){
+      error.textContent=e.message
+      for(const control of controls)control.disabled=false
+    }
+  }
+  panel.append(choice,create('small','Only confirmed tags and optional face data are saved. A shared photo does not establish friendship.'),error,save,discard,documentButton)
+}
+$('#attachment').onchange=async e=>{
+  const files=Array.from(e.target.files)
+  e.target.value=''
+  if(files.length>12)return notify('Choose up to 12 attachments at a time.')
+  for(const file of files){
+    try{
+      if(file.type.startsWith('audio/'))await voiceMessage(file)
+      else await attachPhoto(file)
+    }catch(err){notify('Not saved. '+err.message)}
+  }
 }
 const talk=$('#talk')
 const clips=new Map()
@@ -675,7 +820,7 @@ async function resumeVoice(){
         await transaction('voices',s=>s.put(item),true)
         status.textContent=transcript
         save.hidden=false
-        if(snapshot&&transcript.length<=2000&&(/\?$/.test(transcript)||/^(?:(?:hey|hi|um|uh|okay|ok)[, ]+)?(who|where|when|why|what|which|how|can you|could you|would you|do i|did i|tell me|remind me|show me|find)\b/i.test(transcript))){
+        if(snapshot&&transcript.length<=2000){
           await ask(transcript,el)
         }
       }catch(err){
@@ -695,11 +840,10 @@ async function voiceMessage(blob){
   navigator.storage?.persist?.().catch(()=>{})
   await resumeVoice()
 }
-const mic=$('#mic')
 let recorder
-async function record(button){
+async function record(){
   if(recorder?.state==='recording')return recorder.stop()
-  button.disabled=true
+  talk.disabled=true
   let stream
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:true})
@@ -710,13 +854,12 @@ async function record(button){
       clearTimeout(limit)
       clearInterval(ticker)
       stream.getTracks().forEach(t=>t.stop())
-      mic.textContent='Start recording'
       talk.classList.remove('recording')
       talk.querySelector('span').hidden=true
       talk.setAttribute('aria-label','Record voice message')
-      mic.disabled=talk.disabled=false
+      talk.disabled=false
       const blob=new Blob(parts,{type:r.mimeType})
-      try{if(button===talk)await voiceMessage(blob);else await media('voice',blob)}
+      try{await voiceMessage(blob)}
       catch(err){notify('Recording not saved. '+err.message)}
     }
     r.start()
@@ -726,23 +869,16 @@ async function record(button){
       talk.querySelector('span').textContent='Stop '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
     },1000)
     const limit=setTimeout(()=>{if(r.state==='recording')r.stop()},180000)
-    if(button===talk){
-      mic.disabled=true
-      talk.classList.add('recording')
-      talk.querySelector('span').textContent='Stop 0:00'
-      talk.querySelector('span').hidden=false
-      talk.setAttribute('aria-label','Stop voice message')
-    }else{
-      talk.disabled=true
-      mic.textContent='Stop & save · 3 min max'
-    }
+    talk.classList.add('recording')
+    talk.querySelector('span').textContent='Stop 0:00'
+    talk.querySelector('span').hidden=false
+    talk.setAttribute('aria-label','Stop voice message')
   }catch{
     stream?.getTracks().forEach(t=>t.stop())
     notify('Microphone unavailable. Check your browser permissions.')
-  }finally{button.disabled=false}
+  }finally{talk.disabled=false}
 }
-mic.onclick=()=>record(mic)
-talk.onclick=()=>record(talk)
+talk.onclick=record
 try {
   db=await new Promise((resolve,reject)=>{
     const req=indexedDB.open(connectedApp?'nd-phone-'+location.pathname:'nd-phone',2)
@@ -758,7 +894,7 @@ try {
   profiles(await transaction('profiles',s=>s.get(1)))
   await refresh()
   if(connectedApp){
-    bridge=workspace({ask,notify,navigate,replace,refresh,transaction,profiles:()=>snapshot,resumeVoice})
+    bridge=workspace({ask,notify,replace,refresh,transaction,profiles:()=>snapshot,resumeVoice})
     for(const clip of (await transaction('voices',s=>s.getAll())).sort((a,b)=>a.sent-b.sent))displayClip(clip)
     bridge.sync()
   }

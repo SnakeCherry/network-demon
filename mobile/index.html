@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#143e38">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Network Demon</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css"><script type="module" src="app.mjs"></script>
@@ -14,15 +14,10 @@
 <div class="line"><h1>Who’s on your mind?</h1><button id="reset" class="bare">New chat</button></div>
 <p id="stamp"></p>
 <div id="chat" aria-live="polite"></div>
-<form id="search"><input type="search" id="query" aria-label="Ask about your network" placeholder="Ask about someone…" required><button id="sendQuestion">Send</button>
+<form id="search"><button type="button" class="bare" id="attach" aria-label="Attach a photo or audio file" title="Attach a photo or audio file">+</button><input hidden type="file" id="attachment" multiple accept="image/jpeg,image/png,audio/*"><input type="search" id="query" aria-label="Chat about your network" placeholder="Ask or share a memory…" required><button id="sendQuestion">Send</button>
 <button id="talk" type="button" aria-label="Record voice message" title="Record voice message"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg><span hidden>Stop</span></button></form>
-<details id="capture"><summary>Capture</summary><p>Save a note, voice memo or image for review on your Mac.</p>
-<form id="note"><textarea rows="5" maxlength="10000" placeholder="Who did you meet? What stood out?" aria-label="New note" required></textarea><button>Save note</button></form>
-<article><h2>Voice memo</h2><button id="mic">Start recording</button>
-<label>Or choose an audio file<input type="file" id="voice" accept="audio/*"></label></article>
-<article><h2>Card or photo</h2><label>Choose a JPEG or PNG<input type="file" id="image" accept="image/jpeg,image/png"></label></article>
-<p>Choosing a file saves it locally. Maximum 15 MB each.</p></details>
-<details id="map"><summary>Connections</summary>
+<div id="chatTools" hidden>
+<div id="map">
 <details id="newPhone" hidden><summary>Add contact by phone</summary>
 <form id="phoneForm"><select id="phonePick" aria-label="Unlinked WhatsApp number" hidden></select>
 <input id="phoneNumber" type="tel" placeholder="Phone number with country code" aria-label="Phone number" required>
@@ -30,18 +25,12 @@
 <button>Save contact</button><small id="phoneError" role="alert"></small></form></details>
 <label><input type="checkbox" id="showContexts"> Include shared schools, workplaces and topics</label>
 <input id="centre" type="search" placeholder="Find a person…" aria-label="Find a person for the map">
-<div id="matches"></div><div id="diagram"></div></details>
+<div id="matches"></div><div id="diagram"></div></div>
+<div id="directory"><div id="atlas" hidden></div><h2 id="peopleTitle">People</h2><input type="search" id="filterPeople" aria-label="Filter people" placeholder="Find a person" hidden><div id="people"></div></div></div>
 <div id="start">
 <article id="welcome"><h2>Bring your network offline</h2><p>Load an approved profile file from your Mac. Questions stay on this device.</p>
 <button data-page="files">Import profiles</button></article>
-<details id="networkExamples" hidden><summary>Search across conversations</summary>
-<button class="bare">Search WhatsApp for photography</button>
-<button class="bare">Search emails for feedback</button>
-<button class="bare">Who have I discussed startups with?</button>
-<button class="bare">Who recommended career resources?</button>
-<button class="bare">What conversations should I follow up on?</button>
-<button class="bare">What interests do multiple contacts share?</button></details>
-<details id="directory"><summary>Browse people and connections</summary><div id="atlas" hidden></div><h2 id="peopleTitle">People</h2><input type="search" id="filterPeople" aria-label="Filter people" placeholder="Find a person" hidden><div id="people"></div></details></div>
+</div>
 </section>
 <section id="reviewPage" hidden>
 <div class="line"><h1>Review</h1><button id="reloadReview" class="bare">Refresh</button></div>
