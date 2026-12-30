@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from network_demon import store, whatsapp, importer, import_review
+from the_networker import store, whatsapp, importer, import_review
 from tests import test_phase16
 
 
@@ -54,7 +54,7 @@ class ChatIdentity(unittest.TestCase):
         self.assertTrue(next(importer.pending(self.db))['unmatched_phone'])
 
     def test_suggestions_are_local_pending_and_persist(self):
-        from network_demon import chat_model, mobile
+        from the_networker import chat_model, mobile
         from unittest.mock import patch
         import hashlib
         self.stage('Jo','[11/5/26, 9:59:07 AM] Jo: We finished our robotics project.')

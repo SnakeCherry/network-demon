@@ -1,5 +1,5 @@
 import unittest
-from network_demon import importer, import_review, store
+from the_networker import importer, import_review, store
 from tests.test_importer import ImportFixture
 
 

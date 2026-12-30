@@ -1,6 +1,6 @@
 import unittest
 from benchmarks.dialogue13 import setup, measure
-from network_demon import store,conversation
+from the_networker import store,conversation
 
 
 class Dialogue(unittest.TestCase):

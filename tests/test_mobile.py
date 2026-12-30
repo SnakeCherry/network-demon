@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 
 from benchmarks.batch8_baseline import setup
-from network_demon import inbox, mobile, store
+from the_networker import inbox, mobile, store
 
 
 class Mobile(unittest.TestCase):

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 from benchmarks.dialogue13 import setup
-from network_demon import conversation, mobile, semantic, store
+from the_networker import conversation, mobile, semantic, store
 
 
 class Routing(unittest.TestCase):

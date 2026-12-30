@@ -6,7 +6,7 @@ from contextlib import closing
 
 from benchmarks.batch7 import skills
 from benchmarks.batch12 import fixture, CASES
-from network_demon import conversation, store, semantic, graph, identity
+from the_networker import conversation, store, semantic, graph, identity
 
 
 class QuestionModels(unittest.TestCase):

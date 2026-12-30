@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from network_demon import store, evidence
+from the_networker import store, evidence
 
 
 class Journal(unittest.TestCase):

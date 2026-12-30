@@ -2,14 +2,14 @@ import threading
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock,patch
-from network_demon import chat_people,chat_capture,chat_route,store,workspace,query_plan
+from the_networker import chat_people,chat_capture,chat_route,store,workspace,query_plan
 
 
 class People(TestCase):
     def setUp(self):
         self.db=store.connect(':memory:')
         self.addCleanup(self.db.close)
-        config=patch('network_demon.contact_rules.load',return_value={'owner':{'name':'Alex Gray','aliases':['Alex']}})
+        config=patch('the_networker.contact_rules.load',return_value={'owner':{'name':'Alex Gray','aliases':['Alex']}})
         config.start()
         self.addCleanup(config.stop)
         with self.db:

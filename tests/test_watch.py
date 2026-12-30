@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from network_demon import store, watch
+from the_networker import store, watch
 
 
 class Watch(unittest.TestCase):

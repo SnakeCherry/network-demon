@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from network_demon import conversation, graph, identity, importer, lookup, mobile, store
+from the_networker import conversation, graph, identity, importer, lookup, mobile, store
 
 
 class ImportFixture:

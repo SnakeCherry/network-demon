@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import uuid
 
-from network_demon import image_input, mobile
+from the_networker import image_input, mobile
 
 
 class ImageInput(unittest.TestCase):

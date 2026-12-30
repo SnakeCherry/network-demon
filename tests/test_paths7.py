@@ -3,7 +3,7 @@ from random import Random
 import unittest
 
 from benchmarks.batch7 import introductions
-from network_demon import graph
+from the_networker import graph
 
 
 class Paths(unittest.TestCase):

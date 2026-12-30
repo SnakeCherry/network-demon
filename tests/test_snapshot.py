@@ -1,7 +1,7 @@
 import unittest
 
 from benchmarks.scale import fill
-from network_demon import graph, lookup, store
+from the_networker import graph, lookup, store
 
 
 class Snapshot(unittest.TestCase):

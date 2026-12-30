@@ -1,8 +1,8 @@
 import json
 import unittest
 
-from network_demon import store
-from network_demon.relationships import extract
+from the_networker import store
+from the_networker.relationships import extract
 from tests.test_intent import proposal
 
 

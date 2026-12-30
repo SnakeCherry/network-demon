@@ -1,8 +1,8 @@
 """New development cases. No model or benchmark data needed."""
 import unittest
 
-from network_demon import store
-from network_demon.pipeline import interpret
+from the_networker import store
+from the_networker.pipeline import interpret
 from tests.test_intent import proposal
 
 

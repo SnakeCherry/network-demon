@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from benchmarks.batch8_cases import delivery
-from network_demon import inbox, store, telegram
+from the_networker import inbox, store, telegram
 from tests.test_intent import proposal
 from tests.test_interlock import initial_draft
 from tests.test_telegram import media, OGG, PNG

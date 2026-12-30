@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from network_demon import importer, mobile, network_search, sent_mail, store
+from the_networker import importer, mobile, network_search, sent_mail, store
 
 
 class OriginalMail(TestCase):
@@ -16,7 +16,7 @@ class OriginalMail(TestCase):
         folder=tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path=Path(folder.name)/'mbox'
-        mock=patch('network_demon.mail_analysis.analyse',side_effect=lambda jobs:{key:None for key in jobs})
+        mock=patch('the_networker.mail_analysis.analyse',side_effect=lambda jobs:{key:None for key in jobs})
         mock.start()
         self.addCleanup(mock.stop)
 

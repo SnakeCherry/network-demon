@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from network_demon import workspace, phone_link, import_review, store
+from the_networker import workspace, phone_link, import_review, store
 from benchmarks.batch7 import save
 
 
@@ -86,7 +86,7 @@ class Workspace(unittest.TestCase):
         self.assertEqual(ask('What do they like?')['rows'][0]['entries'][0]['value'],'jazz')
 
     def test_concurrent_work_checks(self):
-        from network_demon import workplace, mobile, enrichment
+        from the_networker import workplace, mobile, enrichment
         self.db.execute("insert into contacts(name) values ('Jo')")
         self.db.commit()
         entry=dict(confirmed=True,person='Jo',company='Oak',role='Analyst',source='linkedin')
@@ -104,7 +104,7 @@ class Workspace(unittest.TestCase):
         self.assertEqual({e['value'] for e in mobile.snapshot(self.db)['people'][0]['entries']},{'Pine','Founder'})
 
     def test_add_memory(self):
-        from network_demon import mobile
+        from the_networker import mobile
         self.db.executemany('INSERT INTO contacts(name) VALUES (?)',[('Jo',),('Sam',)])
         self.db.commit()
         server=SimpleNamespace(db=self.db,desktop=True)

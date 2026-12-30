@@ -1,7 +1,7 @@
 import unittest
 
 from benchmarks.batch7 import skills
-from network_demon import semantic, store
+from the_networker import semantic, store
 
 
 class Related(unittest.TestCase):

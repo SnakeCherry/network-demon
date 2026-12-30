@@ -1,5 +1,5 @@
 import unittest
-from network_demon.contact_files import cards, spreadsheet
+from the_networker.contact_files import cards, spreadsheet
 
 
 class Readers(unittest.TestCase):

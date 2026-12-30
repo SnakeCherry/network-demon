@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from benchmarks.batch8_cases import delivery
-from network_demon import store, telegram
+from the_networker import store, telegram
 
 OGG = b'OggS' + bytes(24) + b'OpusHead'
 PNG = b'\x89PNG\r\n\x1a\n' + bytes(16)

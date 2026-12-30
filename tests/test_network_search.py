@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 from collections import OrderedDict
-from network_demon import store, workspace, conversation_store
+from the_networker import store, workspace, conversation_store
 from benchmarks.batch7 import save
 
 

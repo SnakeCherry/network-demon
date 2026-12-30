@@ -6,7 +6,7 @@ from unittest.mock import patch
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
 
-from network_demon import __main__, import_review
+from the_networker import __main__, import_review
 
 
 class SavedReview(unittest.TestCase):

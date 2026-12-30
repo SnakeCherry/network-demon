@@ -1,6 +1,6 @@
 import unittest
 
-from network_demon.pipeline import interpret
+from the_networker.pipeline import interpret
 from tests.test_intent import proposal
 
 
@@ -26,7 +26,7 @@ class Attribution(unittest.TestCase):
                          ['save', 'draft'])
 
     def test_wait_requires_review_without_permanent_block(self):
-        from network_demon import store
+        from the_networker import store
         from tests.test_interlock import initial_draft
         db = store.connect(':memory:')
         self.addCleanup(db.close)

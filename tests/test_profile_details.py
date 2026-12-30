@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import unittest
-from network_demon import workspace,store,workplace,insights,conversation_store,recaps,lookup,friendships
+from the_networker import workspace,store,workplace,insights,conversation_store,recaps,lookup,friendships
 
 
 class ProfileDetails(unittest.TestCase):

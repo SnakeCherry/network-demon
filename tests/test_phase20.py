@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from network_demon import deep_chat as deep, enrichment, importer, mobile, store, whatsapp
+from the_networker import deep_chat as deep, enrichment, importer, mobile, store, whatsapp
 from tests import test_phase16
 
 DAY='2025-01-01'

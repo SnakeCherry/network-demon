@@ -1,5 +1,5 @@
 import unittest
-from network_demon import store,network_search,temporal_graph
+from the_networker import store,network_search,temporal_graph
 
 
 class TemporalGraph(unittest.TestCase):

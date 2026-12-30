@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
-from network_demon import store,workspace,query_plan,query_model,originals,whatsapp,importer
+from the_networker import store,workspace,query_plan,query_model,originals,whatsapp,importer
 from tests import test_phase16
 
 

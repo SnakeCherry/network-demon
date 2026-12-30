@@ -1,5 +1,5 @@
 import unittest
-from network_demon import friendships, graph, identity, mobile, store, importer, conversation_store, recaps
+from the_networker import friendships, graph, identity, mobile, store, importer, conversation_store, recaps
 from benchmarks.batch7 import save
 from tests.test_importer import ImportFixture
 

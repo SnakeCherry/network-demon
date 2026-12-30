@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from network_demon import previews, store
+from the_networker import previews, store
 from tests.test_interlock import initial_draft
 
 

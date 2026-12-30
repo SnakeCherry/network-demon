@@ -2,7 +2,7 @@ import unittest
 from itertools import product
 
 from benchmarks.batch7 import save
-from network_demon import temporal, store, graph, identity, conversation
+from the_networker import temporal, store, graph, identity, conversation
 
 
 class Dates(unittest.TestCase):
