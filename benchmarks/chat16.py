@@ -1,4 +1,4 @@
-"""Synthetic self-report benchmark. Run with python3 -m benchmarks.chat16."""
+"""Synthetic self-report benchmark. Run with uv run --locked python -m benchmarks.chat16."""
 import json, os, subprocess, inspect
 from network_demon import intake
 
@@ -48,5 +48,5 @@ cases = ''' + repr(cases) + '\n'
 os.environ['ND_SERVER']=str(Path.home()/'evidence-kit/llama.cpp/build/bin/llama-server')
 evaluate(Path.home()/'evidence-kit/models/qwen3-vl-4b/Qwen3VL-4B-Instruct-Q8_0.gguf')
 """
-    subprocess.run(['ssh','-o','BatchMode=yes','spark','python3 -B -'],input=remote,text=True,check=True)
+    subprocess.run(['ssh','-o','BatchMode=yes','spark','uv run --no-project --python 3.13 python -B -'],input=remote,text=True,check=True)
     exec(source+'\nevaluate(model)',{'model':intake.TEXT})

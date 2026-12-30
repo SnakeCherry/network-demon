@@ -1,6 +1,6 @@
 """Whole-chat development set, using fictional two-person chats.
 
-Run python3 -m benchmarks.phase19 from mvp. Score current interest state,
+Run uv run --locked python -m benchmarks.phase19 from mvp. Score current interest state,
 individual dated transitions, recurring topics and review-only experiences.
 The date is the date of supporting evidence, not a guessed event date.
 """
