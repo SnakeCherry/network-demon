@@ -276,8 +276,8 @@ class Handler(import_review.Handler):
                     for pair in photo_faces.pairs(db):
                         a,b=pair['left'],pair['right']
                         for key,other in ((a,b),(b,a)):
-                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count'],
-                                    strength=photo_faces.connection_strength(pair['count'])))
+                            people[key].setdefault('photos',[]).append(dict(id=other,count=pair['count'],evidence=photo_faces.evidence(pair),
+                                    strength=photo_faces.strength(pair)))
                 return self.reply(json.dumps(dict(profiles=profiles,queue=status(db),
                          gaps=mobile.gaps(profiles) if self.server.desktop else None,
                          cleanup=contact_cleanup.scan(db) if self.server.desktop else None,
@@ -292,8 +292,8 @@ class Handler(import_review.Handler):
         recap=False
         try:
             source=self.headers.get('X-Source')
-            if route=='upload' and source in ('photo-faces','outbox','sent-mail','chat-voice'):
-                if (source in ('photo-faces','sent-mail') and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
+            if route=='upload' and source in ('video-faces','photo-faces','outbox','sent-mail','chat-voice'):
+                if (source in ('video-faces','photo-faces','sent-mail') and not self.server.desktop) or self.headers.get('Content-Type')!='application/octet-stream':
                     return self.reply(b'',status=403)
                 remaining=int(self.headers.get('Content-Length','0'))
                 if remaining<=0:
@@ -311,9 +311,10 @@ class Handler(import_review.Handler):
                             remaining-=len(chunk)
                     if source=='chat-voice':
                         return self.reply(json.dumps(transcribe_upload(path)).encode())
-                    if source=='photo-faces':
+                    if source in ('photo-faces','video-faces'):
                         from . import photo_faces
-                        result=photo_faces.inspect(self.server,path.read_bytes())
+                        result=(photo_faces.inspect(self.server,video=path) if source=='video-faces'
+                                else photo_faces.inspect(self.server,path.read_bytes()))
                         return self.reply(json.dumps(result).encode())
                     if source=='outbox':
                         with self.server.lock:
