@@ -22,7 +22,7 @@ async function run(){
     await page.fill('#query','Keep my draft')
     const transfer=await page.evaluateHandle(bytes=>{
       const data=new DataTransfer()
-      for(const name of ['first.png','second.PNG'])data.items.add(new File([Uint8Array.from(bytes)],name,{type:'image/png'}))
+      for(const name of ['first.png','second.PNG'])data.items.add(new File([Uint8Array.from(bytes),new Uint8Array(16000000)],name,{type:'image/png'}))
       return data
     },[...fs.readFileSync('mobile/icon.png')])
     const drag=(event,target='#query')=>page.dispatchEvent(target,event,{dataTransfer:transfer})

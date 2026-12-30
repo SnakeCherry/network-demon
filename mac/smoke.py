@@ -1,4 +1,7 @@
 """Exercise the installed runtime with fictional records on an ephemeral port."""
+import base64
+import struct
+import zlib
 import json
 import os
 from pathlib import Path
@@ -44,6 +47,18 @@ with tempfile.TemporaryDirectory() as folder:
         assert note['data']['name']=='Jo Hall'
         action('accept',id=note['id'],new=True)
         assert 'chess' in action('ask',question='What does Jo Hall like?',session='test')['answer']
+        # A real uncompressed 27 MB PNG crosses both former upload limits after base64 encoding.
+        def chunk(kind,data):
+            return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
+        header=struct.pack('>IIBBBBB',3000,3000,8,2,0,0,0)
+        pixels=zlib.compress((b'\0'+b'\xff'*9000)*3000,0)
+        large=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',pixels)+chunk(b'IEND',b'')
+        if info['faces']:
+            assert request('upload',large,**{'X-Source':'photo-faces','Content-Type':'application/octet-stream'})['faces']==[]
+        capture=dict(id=str(uuid.uuid4()),sent=1760000000,kind='image',data=base64.b64encode(large).decode())
+        payload=json.dumps(dict(format='nd-outbox-1',items=[capture])).encode()
+        assert request('upload',payload,**{'Content-Type':'application/octet-stream','X-Source':'outbox'})['queued']==1
+        print('Large image passed',len(large),'bytes, encoded outbox',len(payload),'bytes')
         print('Capture, local interpretation, approval and recall passed')
     finally:
         server.terminate()
