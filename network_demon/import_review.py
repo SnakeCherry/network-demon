@@ -51,7 +51,9 @@ def decide(db, request):
     elif action in ('new','skip','link'):
         if (action=='link') != (target is not None):
             raise ValueError('Check the selected contact')
-        importer.resolve(db,key,target,action=='skip')
+        result=importer.resolve(db,key,target,action=='skip',profile=request.get('profile') if action=='new' else None)
+        if action=='new':
+            return result
     elif action in ('accept','reject'):
         item = next((r for r in data['claims'] if r['id']==key and r['contact']==target),None)
         if not item:
@@ -103,6 +105,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.reply(b'',status=404)
         route = self.path[len(self.server.prefix):]
+        if route=='new-profile.mjs':
+            return self.reply((Path(__file__).resolve().parents[1]/'mobile'/route).read_bytes(),'text/javascript')
         if route in ('','review.js'):
             file = Path(__file__).with_name('review.js' if route else 'review.html')
             return self.reply(file.read_bytes(), 'text/javascript' if route else 'text/html; charset=utf-8')
@@ -126,15 +130,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(b'',status=403)
         try:
             size = int(self.headers.get('Content-Length','0'))
-            if not 0<size<=2048:
+            if not 0<size<=8192:
                 raise ValueError('Invalid request size')
             request = json.loads(self.rfile.read(size))
             if not isinstance(request,dict):
                 raise ValueError('Expected a decision')
-            decide(self.server.db,request)
+            result=decide(self.server.db,request)
         except ValueError as exc:
             return self.reply(json.dumps(dict(error=str(exc))).encode(),status=409)
-        return self.reply(b'{}')
+        return self.reply(json.dumps(result or {}).encode())
 
 
 def serve(db,trial=False):

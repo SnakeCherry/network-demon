@@ -20,7 +20,7 @@ from . import (contact_cleanup, contact_rules, conversation, images, importer, i
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
-ASSETS = {'index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
+ASSETS = {'new-profile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
           'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "

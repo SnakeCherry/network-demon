@@ -18,10 +18,16 @@ article.conflict,article.check{background:#fff0d9}article.age{background:#faf3d8
 #status{z-index:1}article nav{margin-top:10px}
 label{display:flex;align-items:center;gap:12px}label input{width:20px;height:20px;flex:none}
 button:disabled{opacity:.55}details details{margin-left:10px}
+
+dialog.newProfile{border:1px solid #bac9bc;border-radius:20px;padding:24px;width:min(440px,92vw);background:#f6f6ef;color:#183e37}
+dialog.newProfile::backdrop{background:#12393266}
+.newProfile form{display:grid;gap:12px}.newProfile h2,.newProfile p{margin:0}
+.newProfile input,.newProfile textarea{font:inherit;color:inherit;margin:0;border:1px solid #bac9bc;border-radius:12px;padding:12px;width:100%;min-width:0;background:white}
+.newProfile small:empty{display:none}
 </style>
 <header><h1>Contact review</h1><small>Network Demon · On this Mac</small></header>
 <p id="trial" hidden>Saved review · Decisions are saved on this Mac, separately from your live contacts.</p>
 <datalist id="choices"></datalist>
 <nav><button id="pending">Identities</button><button id="claims">Facts</button><button id="insights">Profile checks</button><button id="contacts">Photos & contacts</button></nav>
 <input id="filter" type="search" placeholder="Search names, IDs or WhatsApp" aria-label="Search names or IDs">
-<div id="status" role="status"></div><main></main><script src="review.js"></script></html>
+<div id="status" role="status"></div><main></main><script type="module" src="review.js"></script></html>

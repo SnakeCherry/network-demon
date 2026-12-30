@@ -1,3 +1,4 @@
+import {newProfile} from './new-profile.mjs'
 const $=s=>document.querySelector(s)
 let data, page='pending', busy=false
 function add(parent,tag,text='',cls=''){
@@ -76,7 +77,11 @@ function identity(box,row){
     if(c)button(other,'Link to #'+c.id,{id:row.id,action:'link',contact:c.id},'Confirm '+row.name+' belongs to '+c.name+' #'+c.id+'?')
   }
   const actions=add(left,'nav')
-  if(!row.unnamed)button(actions,'Create separate contact',{id:row.id,action:'new'},'Create a separate profile for '+row.name+'?')
+  add(actions,'button','Create separate profile').onclick=()=>newProfile(row,data.version,async key=>{
+    await load()
+    if(window.parent!==window)window.parent.postMessage('saved',location.origin)
+    $('#status').textContent='Profile #'+key+' saved · '+$('#status').textContent
+  })
   button(actions,'Skip',{id:row.id,action:'skip'},'Skip this record on future imports too?')
 }
 function profile(box,row){

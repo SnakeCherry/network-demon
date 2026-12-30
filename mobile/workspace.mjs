@@ -1,3 +1,4 @@
+import {newProfile} from './new-profile.mjs'
 export const connectedApp=/^\/nd-[\w-]+\/$/.test(location.pathname)
 const $=s=>document.querySelector(s)
 function add(parent,tag,text=''){
@@ -610,6 +611,13 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
       for(const q of questions)add(container,'p',q)
     }
   }
+  function separate(container,row,version){
+    button(container,'Create separate profile',()=>newProfile(row,version,async key=>{
+      container.textContent='Profile saved.'
+      await sync()
+      await ask('Tell me about #'+key)
+    }))
+  }
   async function profileMatches(container,person,refreshProfile){
     if(!online||setup.hidden)return
     let data
@@ -639,6 +647,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         await sync()
         await refreshProfile()
       })
+      separate(block,row,data.version)
       button(block,'Not now',()=>{block.remove();if(!container.querySelector('button'))container.replaceChildren()
         else container.firstChild.textContent='Possible matches'})
     }
@@ -674,6 +683,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         const label=r.name.startsWith('+')?'the number ending in '+r.name.slice(-4):r.name
         add(container,'p',hint?(hint[0]==='self_name'?'They introduced themselves as ':'You addressed them as ')+'“'+hint[1]+'” on '+hint[2]+'.':'Check the name before linking.')
         add(container,'p','Who is '+label+'?')
+        separate(controls,r,data.version)
         for(const c of r.candidates)option('Link to '+c.name+(c.signals.includes('different phone')?' (different number)':''),'link',c.id)
       }else{
         const verbs={likes:'enjoys',past_interest:'used to enjoy',employer:'worked at',former:'previously worked at',specialism:'specialises in',role:'had the role of',discussion:'mentioned',recurring:'repeatedly mentioned',shared_plan:'discussed plans with you for',experience:'joined you for'}

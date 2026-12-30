@@ -149,3 +149,9 @@ nav{gap:0}nav button{font-size:clamp(12px,3.5vw,16px)}
 .cleanupActions button:first-child{background:#e2eedc;color:#143e38}
 .cleanupActions .removeSelected{background:#963728}
 .quickDetail{display:flex;gap:8px;margin:1rem 0}.quickDetail input{min-width:0;flex:1}#capture>summary,#map>summary{padding:.65em 0}
+
+dialog.newProfile{border:1px solid #bac9bc;border-radius:20px;padding:24px;width:min(440px,92vw);background:#f6f6ef;color:#183e37}
+dialog.newProfile::backdrop{background:#12393266}
+.newProfile form{display:grid;gap:12px}.newProfile h2,.newProfile p{margin:0}
+.newProfile input,.newProfile textarea{font:inherit;color:inherit;margin:0;border:1px solid #bac9bc;border-radius:12px;padding:12px;width:100%;min-width:0;background:white}
+.newProfile small:empty{display:none}

@@ -12,6 +12,8 @@ with store.connect(sys.argv[1]) as db:
     db.execute("insert into contacts(name) values ('Jo Hall'),('Reception'),('Apple (中国大陆)'),('Home'),('Morgan'),('Morgan Hart'),('Morgan Finch')")
     db.execute("insert into contact_imports(source,digest,occurrence,data) values ('linkedin','fixture',0,?)",
                (json.dumps(dict(name='Jo Hall',facts=[['connected_on','12 May 2020']])),))
+    db.execute("insert into contact_imports(source,digest,occurrence,data) values ('sent-mail','mail',0,?)",
+               (json.dumps(dict(name='Taylor Green',facts=[['email','taylor@example.org']],mail={})),))
     db.execute("insert into contact_imports(source,digest,occurrence,data,state,contact) values ('whatsapp','chat',0,?,'attached',1)",
                (json.dumps(dict(name='Jo Hall',facts=[],recap=dict(memories=[dict(day='2026-10-27',line=2,summary='They mentioned playing tennis.',question='Still playing?')]))),))
 `,db])
@@ -76,6 +78,17 @@ async function run(){
     await page.click('nav [data-page=ask]')
     await ask('Who knows Jo Hall?')
     await page.getByText(/Casey Jones · Close friends/).waitFor()
+    await page.click('nav [data-page=reviewPage]')
+    const review=page.frameLocator('#reviewFrame')
+    await review.getByText('Create separate profile',{exact:true}).first().click()
+    const editor=review.getByRole('dialog')
+    await editor.getByLabel('Name',{exact:true}).fill('Taylor Grey')
+    await editor.getByLabel('About this person').fill('Met at the astronomy club')
+    await editor.getByText('Save profile').click()
+    await review.locator('#status').filter({hasText:/Profile #.*saved/}).waitFor()
+    await page.click('nav [data-page=ask]')
+    await ask('Tell me about Taylor Grey')
+    await page.locator('#chat article').last().getByText(/Notes .*astronomy club/).waitFor()
     await page.click('nav [data-page=reviewPage]')
     await page.locator('#cleanup summary').click()
     const cleanup=page.locator('#cleanup')
