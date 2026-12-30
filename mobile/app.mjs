@@ -1,3 +1,4 @@
+import {contactLabels} from './newprofile.mjs'
 import {atlas} from './atlas.mjs'
 import {describe} from './profile.mjs'
 import {workspace,connectedApp,draw,portrait,identityLine} from './workspace.mjs'
@@ -640,7 +641,7 @@ async function media(kind,file) {
   if(!file.size || file.size>15000000) throw Error('Choose a nonempty file under 15 MB.')
   const bytes=new Uint8Array(await file.arrayBuffer())
   const head=String.fromCharCode(...bytes.slice(0,12))
-  if(!(kind==='image' ? /^(\x89PNG\r\n\x1a\n|\xff\xd8\xff)/.test(head) :
+  if(!(kind==='image' ? /^(\x89PNG\r\n\x1a\n|\xff\xd8\xff|[\s\S]{4}ftyp(?:heic|heix|hevc|hevx|mif1|msf1))/.test(head) :
     /^(OggS|\x1aE\xdf\xa3|RIFF|ID3|\xff\xfb|[\s\S]{4}ftyp)/.test(head))) throw Error('Unsupported file format.')
   let raw=''
   for(let i=0;i<bytes.length;i+=16384) raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
@@ -676,6 +677,10 @@ async function attachPhoto(file){
   }
   const discard=create('button','Discard','bare')
   discard.onclick=cancel
+  if(!bridge.faces()){
+    panel.replaceChildren('Face matching is off in this build. ',documentButton,discard)
+    return
+  }
   try{
     draft=await bridge.photo(file)
     if(!frame.isConnected)return cancel()
@@ -691,7 +696,8 @@ async function attachPhoto(file){
   const people=snapshot.people
   const options=create('datalist','')
   options.id='people-'+draft.token
-  const contacts=new Map(people.map(p=>[p.name+' #'+p.id,p]))
+  const labels=contactLabels(people)
+  const contacts=new Map(people.map(p=>[labels.get(p.id),p]))
   for(const name of contacts.keys())options.append(new Option(name,name))
   panel.replaceChildren(create('strong','Check each face'),create('p',draft.references+' contacts have local face references. Clear any incorrect suggestions. Leave unknown people blank.'),options)
   const fields=draft.faces.map((face,i)=>{
@@ -705,7 +711,7 @@ async function attachPhoto(file){
     input.setAttribute('list',options.id)
     input.placeholder='Search contacts'
     input.autocomplete='off'
-    if(who)input.value=who.name+' #'+who.id
+    if(who)input.value=labels.get(who.id)
     info.append(input)
     line.append(image,info)
     panel.append(line)

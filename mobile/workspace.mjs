@@ -1,4 +1,4 @@
-import {newProfile} from './newprofile.mjs'
+import {newProfile,contactLabels} from './newprofile.mjs'
 export const connectedApp=/^\/nd-[\w-]+\/$/.test(location.pathname)
 const $=s=>document.querySelector(s)
 function add(parent,tag,text=''){
@@ -27,7 +27,7 @@ export function portrait(node,person){
 export function identityLine(parent,person){
   const line=add(parent,'div')
   line.className='identityLine'
-  add(line,'strong',person.name+' · #'+person.id)
+  add(line,'strong',person.name)
   portrait(line,person)
   if(person.clues?.length)add(line,'small',person.clues.join(' · '))
   return line
@@ -113,7 +113,7 @@ export function draw(people,ask,focus,pairEditor){
   }
   input.oninput=()=>{
     list.replaceChildren()
-    const match=people.filter(p=>normal(p.name+' #'+p.id).includes(normal(input.value)))
+    const match=people.filter(p=>normal(p.name).includes(normal(input.value)))
     for(const p of match.slice(0,5))portrait(button(list,p.name,()=>render(p)),p)
     if(!match.length)add(list,'p','No matching people.')
   }
@@ -123,7 +123,7 @@ export function draw(people,ask,focus,pairEditor){
 
 export function workspace({ask,notify,replace,refresh,transaction,profiles,resumeVoice}){
   const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
-  let online=false, syncing=null, session=crypto.randomUUID(), pending=false
+  let faces=false, online=false, syncing=null, session=crypto.randomUUID(), pending=false
   for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
   $('#forget').closest('article').hidden=true
   $('#transfer').textContent='Each capture stays here until your Mac confirms receipt. You can also export a private backup.'
@@ -306,6 +306,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     other.setAttribute('list','pairOptions')
     const options=add(form,'datalist')
     options.id='pairOptions'
+    const labels=contactLabels(profiles().people)
     const choices=new Map()
     const level=add(form,'select')
     level.setAttribute('aria-label','How do they know each other?')
@@ -313,7 +314,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     const status=add(form,'small')
     for(const q of profiles().people){
       if(q.id===p.id)continue
-      const label=q.name+' #'+q.id
+      const label=labels.get(q.id)
       choices.set(label,q.id)
       options.append(new Option(label,label))
     }
@@ -327,7 +328,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     }
     for(const link of p.entries.filter(e=>e.weight&&e.target)){
       const edit=button(box,'Edit '+link.value+' · '+link.label,()=>{
-        other.value=link.value+' #'+link.target
+        other.value=labels.get(link.target)||''
         change()
         level.focus()
       })
@@ -411,7 +412,8 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     function select(card,placeholder){
       const s=add(card,'select')
       add(s,'option',placeholder).value=''
-      for(const p of profiles().people)add(s,'option',p.name+' #'+p.id).value=p.id
+      const labels=contactLabels(profiles().people)
+      for(const p of profiles().people)add(s,'option',labels.get(p.id)).value=p.id
       return s
     }
     for(const task of info.tasks){
@@ -432,7 +434,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       add(detail,'p',JSON.stringify(d,null,2))
       if(d.clarify)add(card,'p',(d.questions||[]).join(' ')+' Record a clearer note to continue.')
       else{
-        if(d.candidates?.length)add(card,'p','Possible matches · '+d.candidates.map(p=>p.name+' #'+p.id).join(', '))
+        if(d.candidates?.length)add(card,'p','Possible matches · '+d.candidates.map(p=>p.name).join(', '))
         const target=!row.contact&&d.actions.length===1&&d.actions[0]==='save'&&!d.stop?select(card,'Choose a contact or create new'):null
         button(card,'Approve',()=>perform({action:'accept',id:row.id,contact:Number(target?.value)||null,new:!!target&&!target.value},
           target&&!target.value?'Create a new contact for '+d.name+'?':'Approve these local actions for '+(target?.selectedOptions[0]?.textContent||d.name)+'?'))
@@ -453,6 +455,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     try{
       let info=await request('state',{signal:AbortSignal.timeout(10000)})
       online=true
+      faces=!!info.faces
       const ids=await transaction('items',s=>s.getAllKeys())
       for(const id of ids){
         const item=await transaction('items',s=>s.get(id))
@@ -581,8 +584,9 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         const select=add(report,'select')
         select.setAttribute('aria-label','Match chat to profile')
         add(select,'option','Choose profile').value=''
+        const labels=contactLabels(profiles().people)
         for(const p of [...profiles().people].sort((a,b)=>a.name.localeCompare(b.name))){
-          add(select,'option',p.name+' · #'+p.id).value=p.id
+          add(select,'option',labels.get(p.id)).value=p.id
         }
         const detail=add(report,'div')
         select.onchange=async()=>{
@@ -766,11 +770,11 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
               await sync(true)
               await ask('Tell me about #'+person.id)
             }else if(draft.read){
-              box.replaceChildren('Selected '+person.name+' · #'+person.id)
+              box.replaceChildren('Selected '+person.name)
               await ask(person.question)
             }else{
               const choices={...request.choices,[draft.ambiguous]:{id:person.id,name:person.name}}
-              box.replaceChildren('Selected '+person.name+' · #'+person.id)
+              box.replaceChildren('Selected '+person.name)
               await ask(request.text,null,null,true,choices)
             }
           }catch(e){
@@ -824,7 +828,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       const cancel=button(actions,'Cancel',()=>box.replaceChildren('Cancelled'))
     }}
   }
-  return {manage,deleteContact,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+  return {manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
   },async detail(data){
