@@ -48,6 +48,15 @@ def clean(text):
     return ' '.join(' '.join(lines).split())[:1800]
 
 
+def sender_matches(line,recipient):
+    # Outlook writes unquoted "Surname, First" before a single angle address.
+    match=re.fullmatch(r'[^<>@;]*<([^<>\s]+@[^<>\s]+)>',line.strip())
+    if match:
+        return match[1].casefold()==recipient.addr_spec.casefold()
+    senders=getaddresses([line])
+    return len(senders)==1 and senders[0][1].casefold()==recipient.addr_spec.casefold()
+
+
 def evidence(message,recipients):
     part=message.get_body(preferencelist=('plain','html'))
     if not part:
@@ -66,9 +75,9 @@ def evidence(message,recipients):
     match=CUT.search(text)
     if not group and match and match[0].strip().lower()=='from:' and not re.match(r'(?i)^fw(?:d)?:',str(message['subject'])):
         quoted=text[match.end():].lstrip()
-        sender=getaddresses([quoted.split('\n',1)[0]])
+        sender=quoted.split('\n',1)[0]
         parts=re.split(r'(?im)^subject:[^\n]*\n',quoted,maxsplit=1)
-        if (len(sender)==1 and sender[0][1].casefold()==recipients[0].addr_spec.casefold()
+        if (sender_matches(sender,recipients[0])
                 and len(parts)==2 and len(parts[0])<1600 and not CUT.search(parts[0])):
             data['quoted_reply']=clean(parts[1])[:900]
     return data

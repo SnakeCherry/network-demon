@@ -8,7 +8,7 @@ import hashlib
 import json
 import mailbox
 import re
-from . import enrichment, importer, identity
+from . import enrichment, importer, identity, mail_originals
 
 
 def display(label):
@@ -111,7 +111,7 @@ def record(db,key,events):
                 (key,value,quote,source,stamp,state,event['day'],state))
 
 
-def read(path,counts,inputs=None):
+def read(path,counts,inputs=None,originals=None):
     people={}
     with closing(mailbox.mbox(path,create=False)) as box:
         for i in box.iterkeys():
@@ -131,6 +131,8 @@ def read(path,counts,inputs=None):
             subject=' '.join(str(m.get('subject') or '(No subject)').split())[:240]
             mid=str(m.get('message-id') or (str(m['date'])+subject))
             digest=hashlib.sha256(mid.encode()).hexdigest()
+            if originals is not None:
+                originals[digest]=mail_originals.extract(m,recipients,day)
             if inputs is not None:
                 from .mail_analysis import evidence
                 data=evidence(m,recipients)
@@ -177,7 +179,8 @@ def run(db,path,apply=False,*,confirmation=None,lock=None):
     with open(path,'rb') as stream:
         file_hash=hashlib.file_digest(stream,'sha256').hexdigest()
     inputs={}
-    people=read(path,counts,inputs)
+    originals={}
+    people=read(path,counts,inputs,originals)
     counts['recipients']=len(people)
     jobs={}
     with lock:
@@ -189,10 +192,10 @@ def run(db,path,apply=False,*,confirmation=None,lock=None):
         raise ValueError('The export or matches changed. Preview again.')
     results=mail_analysis.analyse(jobs)
     with lock:
-        return _store(db,people,counts,True,inputs,{},results,preview['confirmation'])
+        return _store(db,people,counts,True,inputs,{},results,preview['confirmation'],originals)
 
 
-def _store(db,people,counts,apply,inputs,jobs,results,expected=None):
+def _store(db,people,counts,apply,inputs,jobs,results,expected=None,originals=None):
     plan=[]
     def analyse(events):
         for event in events:
@@ -253,6 +256,8 @@ def _store(db,people,counts,apply,inputs,jobs,results,expected=None):
             raise ValueError('The matches changed during analysis. Preview again.')
         counts['messages_to_analyse']=len(jobs)
         if apply:
+            links={hashlib.sha256(address.encode()).hexdigest():item['mail'] for address,item in people.items()}
+            counts['originals_saved']=mail_originals.retain(db,links,originals)
             counts['analysis_failed']=len(jobs.keys()-results.keys())
             counts['summarised_messages']=sum(bool(v) for v in results.values())
         result=dict(confirmation=token,counts=dict(counts),awaiting_review=db.execute("SELECT count(*) FROM contact_imports WHERE state='pending'").fetchone()[0])

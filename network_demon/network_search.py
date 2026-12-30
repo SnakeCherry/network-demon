@@ -14,6 +14,9 @@ def intent(question):
     follow=re.fullmatch(r'(?:who should i follow[ -]?up with|(?:show|list)(?: me)? follow[ -]?ups) (?:about|for|on) (.+)',q)
     if follow:
         return 'follow',follow[1]
+    recipient=re.fullmatch(r'(?:what did i email|did i email|what have i emailed|search (?:my )?emails? to) (.+?) (?:about|for|mentioning) (.+)',q)
+    if recipient:
+        return 'recipient',recipient.groups()
     speaker=re.fullmatch(r'what did (.+?) (?:say|write|tell me) about (.+)',q)
     if not speaker:
         speaker=re.fullmatch(r'did (.+?) (?:mention|talk about|write about) (.+)',q)
@@ -22,7 +25,8 @@ def intent(question):
             return 'outgoing',speaker[2]
         return 'speaker',speaker.groups()
     patterns=[
-        ('mail',r'(?:who (?:did i email|have i emailed) about|(?:search|find|show)(?: my)? (?:sent mail|emails?)(?: for| about)?) (.+)'),
+        ('mail_original',r'(?:search|find|show)(?: me)?(?: all)?(?: my)?(?: original)? (?:sent mail|(?:sent )?e-?mails?)(?: for| about| mentioning| containing)? (.+)'),
+        ('mail',r'who (?:did i email|have i emailed|did i send an email to) (?:about|regarding|mentioning) (.+)'),
         ('original',r'(?:search|find|show)(?: me)?(?: all)?(?: my)?(?: original)? whatsapp(?: messages| chats)?(?: for| about| mentioning)? (.+)'),
         ('incoming',r'who (?:mentioned|brought up|messaged me about) (.+)'),
         ('outgoing',r'who did i (?:tell|message|text) about (.+)'),
@@ -60,16 +64,6 @@ ADVICE=re.compile(r"\bthey\b(?:(?!\b(?:you|not|never|nobody)\b|n['’]t\b|[.!?])
 
 def original_hits(db,people,mode,topic,found):
     from . import originals
-    scope=people
-    if mode=='speaker':
-        name,topic=topic
-        if name.isdecimal() and len(name)<16:
-            ids=[int(name)] if int(name) in people else []
-        else:
-            ids=store.matches(db,name) or store.candidates(db,name)
-        if len(ids)!=1:
-            return 'Which person do you mean? Try their full name.'
-        scope={ids[0]}
     phrase=topic.strip('"“”')
     exact=phrase!=topic
     query=terms(phrase)
@@ -77,7 +71,7 @@ def original_hits(db,people,mode,topic,found):
         return 'Try a specific word or quoted phrase.'
     seen=set()
     missing=0
-    for key,receipt,day,line,sent,body in originals.messages(db,scope):
+    for key,receipt,day,line,sent,body in originals.messages(db,people):
         if key is None:
             missing=receipt
             continue
@@ -112,10 +106,23 @@ def search(db, request):
     found=defaultdict(list)
     labels=defaultdict(dict)
     notice=''
-    if mode not in ('shared','follow','mail'):
-        notice=original_hits(db,people,mode,topic,found)
-        if mode=='speaker':
-            topic=topic[1]
+    from . import mail_originals
+    scope=people
+    if mode in ('speaker','recipient'):
+        name,topic=topic
+        if name.isdecimal() and len(name)<16:
+            ids=[int(name)] if int(name) in people else []
+        else:
+            ids=store.matches(db,name) or store.candidates(db,name)
+        if len(ids)==1:
+            scope={ids[0]:people[ids[0]]}
+        else:
+            scope={}
+            notice='Which person do you mean? Try their full name.'
+    if scope and mode not in ('shared','follow','mail','mail_original','recipient'):
+        notice=original_hits(db,scope,mode,topic,found)
+    if scope and mode in ('mail','mail_original','topic','outgoing','incoming','recipient','speaker'):
+        mail_originals.hits(db,scope,mode,topic,found)
     query=terms(topic)
     if mode=='original':
         topic=topic.strip('"“”')
@@ -177,10 +184,11 @@ def search(db, request):
                 elif not any(hit['ref']==ref or (mode=='topic' and matches(query,hit['text'])) for hit in found[key]):
                     prefix='Discussed'
                     found[key].append(dict(text=prefix+' · '+value,day=day,ref=ref))
-    if mode in ('topic','mail') and query:
+    if mode in ('topic','mail') and query and not topic.startswith(('"','“')):
         for key,p in people.items():
             for entry in lookup.evidence(p):
-                if entry['kind'] in ('email_context','email_topic') and matches(query,entry['value']):
+                if (entry['kind'] in ('email_context','email_topic') and matches(query,entry['value'])
+                        and not any(hit.get('attribution') and hit['day']==entry['created'][:10] for hit in found.get(key,()))):
                     found[key].append(dict(text=entry['value'],day=entry['created'][:10],
                                            ref='Sent mail · '+str(entry['claim'])))
     def person(key):
@@ -199,9 +207,11 @@ def search(db, request):
     rows.sort(key=lambda r:r['hits'][0]['day'] if r['hits'] else '',reverse=True)
     count=len(rows)
     message={
-        'mail':'Sent email summaries about “'+topic+'”.',
+        'mail_original':'Original emails matching “'+topic+'”.',
+        'recipient':'Sent emails matching “'+topic+'”.',
+        'mail':'Sent emails about “'+topic+'”.',
         'original':'Original WhatsApp messages matching “'+topic+'”.',
-        'incoming':'People who mentioned “'+topic+'” on WhatsApp.',
+        'incoming':'People who mentioned “'+topic+'” in linked conversations.',
         'outgoing':'Your messages about “'+topic+'”.',
         'speaker':'Original messages about “'+topic+'”.',
         'follow':'Suggested questions, starting with the most recent conversations.',
@@ -213,7 +223,7 @@ def search(db, request):
         message={'follow':'No suggested follow-ups are available for contacts you can reach out to.',
                  'shared':'No overlapping interests or discussion topics found.',
                  'advice':'No recorded recommendation matched “'+topic+'”.',
-                 'mail':'No linked email summary matched “'+topic+'”.',
+                 'mail':'No linked email matched “'+topic+'”.',
                  'topic':'No linked conversation matched “'+topic+'”.'}.get(mode,'No matching original messages found.')
     if notice:
         message=notice if notice.startswith('Which') else message+' '+notice
