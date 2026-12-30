@@ -2,7 +2,28 @@ import {prepare} from './skills/networker-recall/scripts/prepare.mjs'
 // Share the wording between offline snapshots and connected answers.
 const join=values=>new Intl.ListFormat('en-GB').format(values)
 const unique=values=>[...new Set(values)]
+// Render only title/organisation pairs with a common witness. Keep
+// unpaired roles visible as separate details instead of inventing a job.
+function positions(entries){
+  const bound=entries.filter(e=>e.position?.title)
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||''))
+  const lines=[],seen=new Set()
+  for(const e of bound){
+    const {name,title,basis}=e.position
+    const label=name+' · '+title
+    if(seen.has(label))continue
+    seen.add(label)
+    const source={directory:'Student directory',signature:'Email signature',workcheck:'Checked',receipt:'Contact record'}[basis]
+    const when=basis==='receipt'?'':[source,e.date].filter(Boolean).join(' ')
+    lines.push(label+(when?' ('+when+')':''))
+  }
+  return {lines,rest:entries.filter(e=>!bound.includes(e)&&
+    !(e.kind==='role'&&bound.some(x=>x.position.title===e.value)))}
+}
+
 export function describe(person){
+  const {lines,rest}=positions(person.entries)
+  if(lines.length)return [...lines,...describe({...person,entries:rest})]
   const first=person.name.split(' ')[0]
   const checks=person.entries.filter(e=>e.ref?.includes('workcheck:'))
   const defaults=person.entries.filter(e=>e.ref?.includes('import:durham-default'))
@@ -86,7 +107,7 @@ export function describe(person){
   if(connections.length)paragraphs.push('You know '+first+' through '+join(connections)+'.')
   if(values('affiliation').length)paragraphs.push(first+' is listed with '+join(values('affiliation'))+'.')
   const phrases={
-    relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
+    institution:'Institution · role unknown',relationship:'Your connection',met:'How you met',specialism:'Areas of expertise',
     memory:'Shared memories',location:'Location',detail:'Notes',role:'Roles on record',work:'Work',affiliation:'Organisations on file',employer:'Reported employers',
     former:'Previous employers',likes:'Interests',dislikes:'Dislikes',past_interest:'Past interests',
     offer:'Offered help',introduction:'Introductions',connection:'Connections',promise:'You offered'
@@ -111,7 +132,9 @@ export function profileSections(person){
   const add=(title,lines)=>{
     if(lines.length)sections.push({title,lines:unique(lines)})
   }
-  let remaining=[...person.entries]
+  const {lines,rest}=positions(person.entries)
+  add('',lines)
+  let remaining=rest
   function take(kinds){
     const picked=remaining.filter(e=>kinds.includes(e.kind))
     remaining=remaining.filter(e=>!picked.includes(e))
@@ -119,7 +142,8 @@ export function profileSections(person){
   }
   const prose=entries=>describe({...person,entries})
   const jobs=remaining.filter(e=>['education','role','employer','affiliation'].includes(e.kind))
-  if(jobs.length&&jobs.length<=2&&unique(jobs.map(e=>e.kind)).length===jobs.length&&
+  if(!lines.length&&jobs.length&&jobs.length<=2&&unique(jobs.map(e=>e.kind)).length===jobs.length&&
+      (jobs.length===1||jobs.every(e=>e.ref&&e.ref===jobs[0].ref))&&
       jobs.every(e=>!/(workcheck:|import:durham-default|sent-mail:|current-study:|export:)/.test(e.ref))){
     remaining=remaining.filter(e=>!jobs.includes(e))
     add('',[unique(jobs.sort((a,b)=>Number(a.kind==='role')-Number(b.kind==='role')).map(e=>e.value)).join(' · ')])
