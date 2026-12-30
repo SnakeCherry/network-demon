@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const dir=fs.mkdtempSync('runs/matches21-')
 const db=dir+'/test.db'
 execFileSync('uv',['run','--locked','python','-c',`
-from network_demon import store
+from the_networker import store
 import sys,json
 with store.connect(sys.argv[1]) as db:
     db.execute("insert into contacts(name) values ('Jo Hall'),('Reception'),('Apple (中国大陆)'),('Home'),('Morgan'),('Morgan Hart'),('Morgan Finch')")
@@ -16,7 +16,7 @@ with store.connect(sys.argv[1]) as db:
     db.execute("insert into contact_imports(source,digest,occurrence,data,state,contact) values ('whatsapp','chat',0,?,'attached',1)",
                (json.dumps(dict(name='Jo Hall',facts=[],recap=dict(memories=[dict(day='2026-10-27',line=2,summary='They mentioned playing tennis.',question='Still playing?')]))),))
 `,db])
-const server=spawn('uv',['run','--locked','python','-m','network_demon.workspace','--port','0','--db',db],{stdio:['ignore','pipe','inherit']})
+const server=spawn('uv',['run','--locked','python','-m','the_networker.workspace','--port','0','--db',db],{stdio:['ignore','pipe','inherit']})
 async function run(){
   const url=await new Promise((resolve,reject)=>{
     server.stdout.once('data',buf=>resolve(buf.toString().trim()))

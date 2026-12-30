@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from contextlib import closing
 
-from network_demon import intent, lookup, store, voice
+from the_networker import intent, lookup, store, voice
 
 
 def trial(db, predict, notes):

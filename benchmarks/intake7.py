@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from time import perf_counter
 
-from network_demon import store
+from the_networker import store
 
 
 def main():
@@ -28,7 +28,7 @@ def main():
         for label, extra in [('OCR', []), ('Qwen', ['--projector', str(projector)])]:
             ledger = root / f'{label}.db'
             start = perf_counter()
-            subprocess.run([sys.executable, '-m', 'network_demon', '--db', ledger, 'note',
+            subprocess.run([sys.executable, '-m', 'the_networker', '--db', ledger, 'note',
                             '--staged', '--audio', voice, *files, *extra],
                            check=True, stdout=subprocess.DEVNULL, timeout=600)
             seconds = perf_counter()-start

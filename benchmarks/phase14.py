@@ -4,7 +4,7 @@ from contextlib import closing
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from time import perf_counter
-from network_demon import importer, import_review, store, insights
+from the_networker import importer, import_review, store, insights
 
 
 def run(root,n=100):

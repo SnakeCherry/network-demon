@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import time
 
-from network_demon import intake, whatsapp
+from the_networker import intake, whatsapp
 
 KINDS = {'likes', 'past_interest', 'role', 'employer', 'former', 'experience',
          'shared_plan', 'specialism'}
@@ -144,7 +144,7 @@ def main():
     print('cases',hashlib.sha256(json.dumps(CASES).encode()).hexdigest(),flush=True)
     print('current rules',json.dumps(evaluate(whatsapp.whole_chat)),flush=True)
     if not args.baseline:
-        from network_demon import deep_chat
+        from the_networker import deep_chat
         binary=next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),None)
         if binary:
             os.environ.setdefault('ND_SERVER',str(binary))

@@ -3,7 +3,7 @@ import json
 from random import Random
 from statistics import mean
 
-from network_demon import graph
+from the_networker import graph
 
 MODES = ('insertion', 'count', 'rarity')
 

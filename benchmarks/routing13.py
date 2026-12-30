@@ -8,7 +8,7 @@ from time import perf_counter
 
 from benchmarks.batch7 import FINAL, skills
 from benchmarks.models12 import measure
-from network_demon import mobile,store
+from the_networker import mobile,store
 
 
 def run(db,folder):

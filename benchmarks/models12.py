@@ -5,7 +5,7 @@ from contextlib import closing
 from time import perf_counter
 
 from benchmarks.batch7 import FINAL,skills
-from network_demon import conversation, store
+from the_networker import conversation, store
 
 
 def measure(db,enabled):

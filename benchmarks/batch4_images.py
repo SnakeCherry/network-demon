@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from network_demon import images, store
+from the_networker import images, store
 
 db = store.connect(':memory:')
 db.execute("INSERT INTO contacts(name) VALUES ('Helen Moss'),('Helen Moss')")

@@ -1,6 +1,6 @@
 """Fictional number-only chats. Score candidate sets separately from identity confirmation."""
 from types import SimpleNamespace
-from network_demon import chat_identity
+from the_networker import chat_identity
 
 INDEX=SimpleNamespace(names={1:'Harper Lee',2:'Chris West',3:'Chris North',4:'Will Young',5:'Noor Ali'})
 DAY='2026-01-01'

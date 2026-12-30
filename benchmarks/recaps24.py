@@ -3,7 +3,7 @@ import io,json,os,plistlib,subprocess,tempfile,urllib.request,zipfile
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
-resources=root/'runs/Network Demon.app/Contents/Resources'
+resources=root/'runs/The Networker.app/Contents/Resources'
 runtime=plistlib.loads((resources/'Runtime.plist').read_bytes())
 buf=io.BytesIO()
 with zipfile.ZipFile(buf,'w') as z:
@@ -13,7 +13,7 @@ with zipfile.ZipFile(buf,'w') as z:
 [10/01/26, 9:59:07 AM] Jo: Yes, I am going to try 3D printing it at the university makerspace.
 ''')
 with tempfile.TemporaryDirectory() as folder:
-    server=subprocess.Popen([runtime['python'],'-B','-m','network_demon.workspace','--port','0','--db',folder+'/test.db'],
+    server=subprocess.Popen([runtime['python'],'-B','-m','the_networker.workspace','--port','0','--db',folder+'/test.db'],
         env=dict(os.environ,ND_SERVER=runtime['server']),cwd=resources,stdout=subprocess.PIPE)
     try:
         url=server.stdout.readline().decode().strip()

@@ -6,7 +6,7 @@ import subprocess
 from contextlib import closing
 from collections import Counter
 
-from network_demon import store, intent
+from the_networker import store, intent
 
 
 def matches(note, data, field, expected):

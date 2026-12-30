@@ -8,7 +8,7 @@ import json
 from collections import Counter
 from datetime import date, timedelta
 
-from network_demon import whatsapp
+from the_networker import whatsapp
 
 KINDS = {'experience', 'recurring', 'likes', 'past_interest', 'relationship_event'}
 # Each example contains (day offset, text) and (kind, value, 1-based evidence line).
@@ -124,7 +124,7 @@ def score(extract, cases=CASES):
 
 
 if __name__ == '__main__':
-    from network_demon import chat_memory
+    from the_networker import chat_memory
     for name, extract in [('baseline', whatsapp.extract), ('whole_chat', chat_memory.extract)]:
         for suite, cases in [('development', CASES), ('challenge', CHALLENGE), ('outgoing', OUTGOING)]:
             print(json.dumps(dict(method=name, suite=suite, **score(extract, cases))))

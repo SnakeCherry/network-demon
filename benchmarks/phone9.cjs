@@ -15,7 +15,7 @@ const server=http.createServer((req,res)=>{
 })
 async function run(){
   python('-c',`from benchmarks.batch8_baseline import setup,store
-from network_demon import mobile
+from the_networker import mobile
 db=store.connect(':memory:')
 setup(db)
 mobile.export(db,"${dir}/people.json")`)
@@ -67,12 +67,12 @@ mobile.export(db,"${dir}/people.json")`)
     const download=page.waitForEvent('download')
     await page.click('#send')
     await (await download).saveAs(dir+'/batch.json')
-    const receive=()=>JSON.parse(python('-m','network_demon','--db',dir+'/notes.db','mobile-import',dir+'/batch.json'))
+    const receive=()=>JSON.parse(python('-m','the_networker','--db',dir+'/notes.db','mobile-import',dir+'/batch.json'))
     const first=receive(), replay=receive()
     assert.deepEqual(first,{queued:3,repeated:0})
     assert.deepEqual(replay,{queued:0,repeated:3})
     python('-c',`from benchmarks.dialogue13 import setup,store
-from network_demon import mobile
+from the_networker import mobile
 db=store.connect(':memory:')
 setup(db)
 mobile.export(db,"${dir}/dialogue.json")`)
@@ -91,7 +91,7 @@ mobile.export(db,"${dir}/dialogue.json")`)
     console.log(JSON.stringify({offlineTurns:turns.length,elapsedWithAutomationMs:Date.now()-start}))
     if(process.env.ND_TEST_ENCODER==='1'){
       const prompts=JSON.parse(execFileSync('uv',['run','--locked','python','-c',`from benchmarks.batch7 import FINAL,skills,store
-from network_demon import mobile
+from the_networker import mobile
 import json
 db=store.connect(':memory:')
 skills(db)

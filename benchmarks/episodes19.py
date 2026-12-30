@@ -1,7 +1,7 @@
 """Synthetic test of the optional local episode classifier."""
 import os
 from pathlib import Path
-from network_demon import intake,episodes
+from the_networker import intake,episodes
 binary=next(Path('/nix/store').glob('*-llama-cpp-*/bin/llama-server'),None)
 if binary:
     os.environ.setdefault('ND_SERVER',str(binary))
