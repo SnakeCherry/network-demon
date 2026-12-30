@@ -553,10 +553,9 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       counts.recap_failed&&counts.recap_failed+' chats saved without summaries. Check the local Mistral installation and reimport to retry.'
     ].filter(Boolean).join(' ')
   }
-  $('#preview').onclick=async()=>{
-    const source=$('#source').value,report=$('#report')
-    let file=$('#importFile').files[0]
-    if(source==='sent-mail'&&$('#mailFolder').files.length){
+  $('#preview').onclick=()=>previewImport($('#source').value,$('#report'),$('#importFile').files[0])
+  async function previewImport(source,report,file,chat=false){
+    if(!chat&&source==='sent-mail'&&$('#mailFolder').files.length){
       const boxes=[...$('#mailFolder').files].filter(f=>f.name==='mbox'||/\.mbox$/i.test(f.name))
       if(boxes.length!==1||/\.partial/i.test(boxes[0].webkitRelativePath))return notify('Choose one finished Sent Items export folder.')
       file=boxes[0]
@@ -615,6 +614,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
               }catch(err){report.textContent=err.message}
             })
           }catch(err){detail.textContent=err.message}
+        }
+        if(chat){
+          const matches=profiles().people.filter(p=>normal(p.name)===normal(data.author))
+          if(matches.length===1){select.value=matches[0].id;await select.onchange()}
         }
         return
       }
@@ -850,7 +853,23 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       const cancel=button(actions,'Cancel',()=>box.replaceChildren('Cancelled'))
     }}
   }
-  return {manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+  async function previewExport(file,box){
+    const preview=await request('upload',{method:'POST',body:file,headers:{'Content-Type':'application/octet-stream',
+      'X-Source':'inspect-export','X-Filename':encodeURIComponent(file.name)}})
+    if(!box.isConnected)return
+    box.replaceChildren()
+    if(preview.native){
+      for(const [source,label] of preview.native){
+        add(box,'h3',label)
+        const report=add(box,'div')
+        await previewImport(source,report,file,true)
+      }
+      return
+    }
+    const {renderExport}=await import('./export.mjs')
+    renderExport(box,preview,profiles().people,post,sync)
+  }
+  return {previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
   },async detail(data){

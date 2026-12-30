@@ -648,6 +648,18 @@ async function media(kind,file) {
   await capture(kind,btoa(raw))
 }
 $('#attach').onclick=()=>$('#attachment').click()
+const isExport=file=>/\.(vcf|vcard|csv|json|jsonl|zip|txt|md|ics|mbox)$/i.test(file.name)||file.name==='mbox'
+async function attachExport(file){
+  if(!bridge?.desktop())throw Error('Open Chat on your Mac to review an export.')
+  const frame=create('article','')
+  const panel=create('section','Reading this export locally…','exportReview')
+  frame.append(create('h2',file.name),panel)
+  $('#start').hidden=true
+  $('#chat').append(frame)
+  frame.scrollIntoView()
+  try{await bridge.previewExport(file,panel)}
+  catch(e){panel.textContent='Nothing saved. '+e.message}
+}
 const isVideo=file=>file.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(file.name)
 async function attachPhoto(file){
   const video=isVideo(file)
@@ -786,8 +798,8 @@ window.addEventListener('drop',e=>{
   if(!draggingFiles(e))return
   e.preventDefault()
   const files=Array.from(e.dataTransfer.files)
-  if(!files.length||files.some(file=>!isVideo(file)&&!/^image\/(jpeg|png|heic|heif)$/i.test(file.type)&&!(/\.(jpe?g|png|heic|heif)$/i.test(file.name)))){
-    return notify('Drop JPEG, PNG, HEIC or HEIF photos, or an MP4, MOV, M4V, WebM, MKV or AVI video.')
+  if(!files.length||files.some(file=>!isExport(file)&&!isVideo(file)&&!/^image\/(jpeg|png|heic|heif)$/i.test(file.type)&&!(/\.(jpe?g|png|heic|heif)$/i.test(file.name)))){
+    return notify('Drop JPEG, PNG, HEIC or HEIF photos, or an MP4, MOV, M4V, WebM, MKV or AVI video. You can also drop a supported export.')
   }
   attachFiles(files)
 })
@@ -795,7 +807,8 @@ async function attachFiles(files){
   if(files.length>12)return notify('Choose up to 12 attachments at a time.')
   for(const file of files){
     try{
-      if(file.type.startsWith('audio/'))await voiceMessage(file)
+      if(isExport(file))await attachExport(file)
+      else if(file.type.startsWith('audio/'))await voiceMessage(file)
       else await attachPhoto(file)
     }catch(err){notify('Not saved. '+err.message)}
   }
