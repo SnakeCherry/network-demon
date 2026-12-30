@@ -128,6 +128,7 @@ export function draw(people,ask,focus,pairEditor){
 
 export function workspace({ask,notify,replace,refresh,transaction,profiles,resumeVoice}){
   const banner=$('#connection'), frame=$('#reviewFrame'),queue=$('#queue')
+  let network={}
   let faces=false, online=false, syncing=null, session=crypto.randomUUID(), pending=false
   for(const sel of ['#connection','#reviewTab','#bridge'])$(sel).hidden=false
   $('#forget').closest('article').hidden=true
@@ -300,17 +301,17 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     menu.showModal()
     name.select()
   }
-  function pairEditor(root,p){
+  function pairEditor(root,p,target,updated){
     if(!online||setup.hidden)return
     const box=add(root,'details')
-    add(box,'summary','Pair or edit friends')
+    add(box,'summary','Edit relationship')
     const form=add(box,'form')
     const other=add(form,'input')
     other.placeholder='Find another person'
     other.setAttribute('aria-label','Find another person')
-    other.setAttribute('list','pairOptions')
     const options=add(form,'datalist')
-    options.id='pairOptions'
+    options.id='pair-'+crypto.randomUUID()
+    other.setAttribute('list',options.id)
     const labels=contactLabels(profiles().people)
     const choices=new Map()
     const level=add(form,'select')
@@ -327,11 +328,14 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       const id=choices.get(other.value)
       const link=p.entries.find(e=>e.target===id&&e.weight)
       level.replaceChildren(new Option('How do they know each other?',''))
-      for(const name of ['Acquaintances','Friends','Close friends',...(link?['Remove link']:[])])level.append(new Option(name,name))
-      level.value=link?.label||''
-      status.textContent=link?'Currently recorded as '+link.label.toLowerCase()+'.':''
+      const pair=network.statuses?.find(s=>s.left===Math.min(id,p.id)&&s.right===Math.max(id,p.id))
+      for(const name of ['Acquaintances','Friends','Close friends','Dating','No longer dating','No longer friends',
+        ...(link?['Remove link']:[]),...(pair?.dating?['Clear dating status']:[]),...(pair?.friendship?['Clear friendship history marker']:[])])
+        level.append(new Option(name,name))
+      level.value=link?.label||pair?.friendship||pair?.dating||''
+      status.textContent=[link?.label,pair?.dating,pair?.friendship].filter(Boolean).join(' · ')
     }
-    for(const link of p.entries.filter(e=>e.weight&&e.target)){
+    for(const link of p.entries.filter(e=>!target&&e.weight&&e.target)){
       const edit=button(box,'Edit '+link.value+' · '+link.label,()=>{
         other.value=labels.get(link.target)||''
         change()
@@ -340,6 +344,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       edit.className='bare'
     }
     other.oninput=change
+    if(target){
+      other.value=labels.get(target)||''
+      other.readOnly=true
+    }
     change()
     level.required=true
     form.onsubmit=async e=>{
@@ -348,9 +356,11 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       if(!right){status.textContent='Select a person from the list.';return}
       action.disabled=true
       try{
+        if(!confirm(p.name+' and '+other.value+' · '+level.value+'?'))return
         await post({action:'pair',left:p.id,right,label:level.value})
         await sync(true)
-        draw(profiles().people,ask,p.id,pairEditor)
+        if(updated)await updated()
+        else draw(profiles().people,ask,p.id,pairEditor)
         notify(level.value==='Remove link'?'Link removed':'Relationship saved')
       }catch(error){status.textContent=error.message}
       finally{action.disabled=false}
@@ -470,7 +480,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         await transaction('items',s=>s.delete(id),true)
       }
       if(ids.length)info=await request('state')
-      const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)
+      const changed=JSON.stringify(profiles()?.people)!==JSON.stringify(info.profiles.people)||
+        JSON.stringify(network)!==JSON.stringify(info.network)
+      // Desktop-only decisions stay out of IndexedDB, exported files and phone snapshots.
+      network=info.network||{}
       const firstDesktop=setup.hidden!==!info.desktop
       setup.hidden=!info.desktop
       bin.hidden=!info.desktop
@@ -828,7 +841,9 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         }else if(change.levels){
           add(info,'div',change.people.join(', '))
           const select=add(info,'select')
-          select.setAttribute('aria-label','Relationship level')
+          select.setAttribute('aria-label','Relationship status')
+          if(change.value==='No longer friends')add(info,'small','Keep shared memories. Stop suggesting this friendship, including from future photos.')
+          if(change.value==='No longer dating')add(info,'small','Any friendship stays on file.')
           for(const level of change.levels)select.add(new Option(level,level))
           select.value=change.value
           select.onchange=()=>{levels[index]=select.value;input.checked=true}
@@ -877,7 +892,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     await renderConversation(box,result,profiles().people,post,sync,text)
     return true
   }
-  return {reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+  return {network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
   },async detail(data){

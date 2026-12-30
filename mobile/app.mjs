@@ -214,6 +214,11 @@ function detailEditor(person,entry,refresh){
   const value=create('div',entry.value)
   const meta=create('small',[label,source,...(entry.sources||[]),entry.date].filter(Boolean).join(' · '))
   info.append(meta,value)
+  if(entry.statusTarget){
+    row.append(info)
+    bridge.pairEditor(row,snapshot.people.find(p=>p.id===person.id)||person,entry.statusTarget,()=>refresh(row))
+    return row
+  }
   if(entry.position?.inferred){
     info.append(create('small','Inferred from the '+(entry.position.basis==='directory'?'directory label':'signature')+' and the matching address. Edit the role or email to correct the source.'))
     row.append(info)
