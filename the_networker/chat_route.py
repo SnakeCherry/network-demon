@@ -12,7 +12,7 @@ directory: browse the entire contact list, roster, all names or address book wit
 map: any request for connections, a network, relationship graph, or to visualise the network or explore connections around someone. term = person's name if given.
 new_contact: register a new contact or phone number, not a new fact about someone.
 review: inspect suggested facts or pending changes. unmatched: identify unlinked WhatsApp chats.
-photos: find people seen together in pictures. term = one person's name if given.
+photos: find people seen together in pictures or videos. term = one person's name if given.
 update: an assertion, personal note, correction, new detail or shared memory, including follow-ups and requests to remember facts.
 whatsapp, emails, messages: look for a single topic in WhatsApp, email or general conversations respectively. term = topic.
 search: all other questions, specific profiles, names, filtered contacts, multiple constraints and uncertain requests.
