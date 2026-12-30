@@ -1,6 +1,6 @@
 import {contactLabels} from './newprofile.mjs'
 import {atlas} from './atlas.mjs'
-import {describe} from './profile.mjs'
+import {describe,profileSections} from './profile.mjs'
 import {workspace,connectedApp,draw,portrait,identityLine} from './workspace.mjs'
 import {Session,memory} from './recall.mjs'
 const session=new Session()
@@ -209,7 +209,7 @@ function detailEditor(person,entry,refresh){
     (entry.ref.includes('correction:')?'Edited by you':entry.ref.startsWith('note ')?'Saved note':'You')
   const info=create('div','','factInfo')
   const value=create('div',entry.value)
-  const meta=create('small',[label,source,entry.date].filter(Boolean).join(' · '))
+  const meta=create('small',[label,source,...(entry.sources||[]),entry.date].filter(Boolean).join(' · '))
   info.append(meta,value)
   const buttons=create('div','','factActions')
   const edit=create('button','Edit','bare')
@@ -388,9 +388,14 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     portrait(card,saved)
     const identity=identified.get(person.id)
     if(result.rows.length>1&&identity?.clues?.length)card.append(create('small',identity.clues.join(' · ')))
-    const paragraphs=describe({...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
-      saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)})
-    for(const text of paragraphs)card.append(create('span',text))
+    const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
+    const enriched={...person,entries:person.entries.map(e=>(e.kind==='exchange'&&e.value==='WhatsApp'||e.kind==='recurring')?
+      saved?.entries.find(s=>s.kind===e.kind&&s.value===e.value&&s.date===e.date)??e:e)}
+    const sections=full&&result.rows.length===1?profileSections(enriched):[{lines:describe(enriched)}]
+    for(const {title,lines} of sections){
+      if(title)card.append(create('strong',title,'recallHeading'))
+      for(const text of lines)card.append(create('span',text))
+    }
     frame.append(card)
     const recap=create('section','','recap')
     frame.append(recap)
@@ -407,9 +412,8 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
         frame.append(link)
       }
       const source=e.ref.includes('chat:linkedin:')?'LinkedIn recap':e.ref==='Confirmed by you'?e.ref:e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
-      sources.append(create('div',[e.value,source,e.date].filter(Boolean).join(' · ')))
+      sources.append(create('div',[e.value,source,...(e.sources||[]),e.date].filter(Boolean).join(' · ')))
     }
-    const full=/^(?:tell me about|remind me about|what do i know about|who is|catch me up on) /i.test(q)||q.toLowerCase()===person.name.toLowerCase()
     if(bridge&&full&&result.rows.length===1&&result.subject===person.id){
       if(bridge.desktop()){
         editing=true

@@ -1,4 +1,4 @@
-const scope='nd-shell-'+self.registration.scope+'-'; const version=scope+'39.6'
+const scope='nd-shell-'+self.registration.scope+'-'; const version=scope+'39.7'
 const assets=['./','index.html','style.css','app.mjs','workspace.mjs','newprofile.mjs','recall.mjs','profile.mjs','export.mjs','skills/networker-recall/scripts/prepare.mjs','atlas.mjs','icon.png','manifest.webmanifest']
 self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

@@ -192,3 +192,4 @@ dialog.newProfile::backdrop{background:#12393266}
 .exportReview textarea,.exportReview select{width:100%;display:block;margin:8px 0;font:inherit;color:inherit}
 .exportReview input[type=checkbox]{width:18px;height:18px;accent-color:var(--green)}
 .exportReview small{display:block;line-height:1.5}
+.recallHeading{display:block;margin-top:.85em;font-size:1rem}
