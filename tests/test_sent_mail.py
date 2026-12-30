@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import mailbox
 import tempfile
 import unittest
@@ -7,7 +8,8 @@ from network_demon import sent_mail, store, importer
 
 
 class SentMail(unittest.TestCase):
-    def test_link_and_review(self):
+    @patch("network_demon.mail_analysis.analyse",side_effect=lambda jobs: {key:None for key in jobs})
+    def test_link_and_review(self,analyse):
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         with db:
@@ -69,3 +71,73 @@ class SentMail(unittest.TestCase):
         self.assertNotIn('robotics',json.dumps(mobile.snapshot(db)))
         host.desktop=False
         self.assertNotIn('robotics',json.dumps(ask('Tell me about Jo Hall')))
+
+    def test_automatic_replay_and_retry(self):
+        from network_demon import mail_analysis
+        db=store.connect(':memory:')
+        self.addCleanup(db.close)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'mbox'
+            def write(n):
+                box=mailbox.mbox(path)
+                message=EmailMessage()
+                message['To']='Jo Hall <jo.hall@example.org>'
+                message['From']='me@example.org'
+                message['Date']='Mon, 7 Dec 2026 10:00:00 +0000'
+                message['Message-ID']=f'<{n}@example.org>'
+                message.set_content('I am requesting feedback on our science fair workshop plan.\nFrom: Other <else@example.org>\nSubject: Re\nDo not attribute this.')
+                box.add(message)
+                box.close()
+            write(1)
+            with patch.object(mail_analysis,'analyse',return_value={}) as model:
+                preview=sent_mail.run(db,path)
+                model.assert_not_called()
+                result=sent_mail.run(db,path,True,confirmation=preview['confirmation'])
+                self.assertEqual(result['counts']['analysis_failed'],1)
+                self.assertNotIn('attribute',str(model.call_args))
+                with self.assertRaises(ValueError):
+                    sent_mail.run(db,path,True,confirmation=preview['confirmation'])
+            def summary(jobs):
+                return {d:['email_topic','You requested feedback on the science fair.'] for d in jobs}
+            with patch.object(mail_analysis,'analyse',side_effect=summary):
+                self.assertEqual(sent_mail.run(db,path,True)['counts']['summarised_messages'],1)
+                write(2)
+                self.assertEqual(sent_mail.run(db,path,True)['counts']['summarised_messages'],1)
+                self.assertEqual(sent_mail.run(db,path,True)['counts']['repeated'],1)
+            self.assertEqual(db.execute("SELECT count(*) FROM claims WHERE kind='email_topic'").fetchone()[0],2)
+            self.assertEqual(db.execute("SELECT count(*) FROM contacts").fetchone()[0],1)
+            self.assertNotIn('workshop plan',db.execute('SELECT data FROM contact_imports').fetchone()[0])
+
+    def test_separate_profile(self):
+        from network_demon import import_review
+        db=store.connect(':memory:')
+        self.addCleanup(db.close)
+        with db:
+            db.execute("""INSERT INTO contact_imports(source,digest,occurrence,data)
+                  VALUES ('apple','one',0,'{"unnamed":true,"name":"Unknown","facts":[["phone","+447700900123"]]}')""")
+        request=dict(action='new',id=1,version=import_review.snapshot(db)['version'],profile=dict(name=' '))
+        with self.assertRaises(ValueError):
+            import_review.decide(db,request)
+        self.assertFalse(db.execute('SELECT 1 FROM contacts').fetchone())
+        request['profile']=dict(name='Jo Hall',note='We met at the science fair.')
+        key=import_review.decide(db,request)['contact']
+        self.assertEqual(store.contact(db,key)['name'],'Jo Hall')
+        self.assertEqual(dict(db.execute('SELECT kind,value FROM claims')),dict(phone='+447700900123',detail='We met at the science fair.'))
+        with self.assertRaises(ValueError):
+            import_review.decide(db,request)
+
+    def test_reply_boundary_and_verification(self):
+        from network_demon import mail_analysis as analysis
+        message=EmailMessage()
+        message['To']='Jo Hall <jo@example.org>'
+        message['Subject']='Re: project'
+        message.set_content('I would like to help with the robotics exhibition.\nFrom: Jo Hall <jo@example.org>\nSubject: project\nCan you help organise our exhibition?\nFrom: Someone else\nSubject: private\nOther details')
+        recipients=message['To'].addresses
+        data=analysis.evidence(message,recipients)
+        self.assertEqual(data['quoted_reply'],'Can you help organise our exhibition?')
+        self.assertNotIn('quoted_reply',analysis.evidence(message,recipients*2))
+        draft=dict(kind='email_context',summary='You went to the robotics exhibition.')
+        with patch.object(analysis.recaps,'predict',side_effect=[draft,{'verdict':'reject'}]):
+            self.assertIsNone(analysis.predict(None,data))
+        with patch.object(analysis.recaps,'predict',return_value=draft):
+            self.assertIsNone(analysis.predict(None,dict(data,group=True)))
