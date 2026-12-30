@@ -155,3 +155,5 @@ dialog.newProfile::backdrop{background:#12393266}
 .newProfile form{display:grid;gap:12px}.newProfile h2,.newProfile p{margin:0}
 .newProfile input,.newProfile textarea{font:inherit;color:inherit;margin:0;border:1px solid #bac9bc;border-radius:12px;padding:12px;width:100%;min-width:0;background:white}
 .newProfile small:empty{display:none}
+
+#chat button.danger{color:#9a382c}

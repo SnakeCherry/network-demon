@@ -218,6 +218,22 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     }catch(error){add(list,'p',error.message)}
   }
   bin.ontoggle=()=>{if(bin.open)refreshBin()}
+  async function deleteContact(person,frame,trigger,menu){
+    if(!confirm('Move '+person.name+' to Deleted contacts? Their history and links will be kept for restoration in Files.'))return
+    trigger.disabled=true
+    try{
+      await post({action:'delete-contact',id:person.id,expected:person.name})
+      menu?.close()
+      if(frame){frame.replaceChildren();add(frame,'p','Contact moved to Files → Deleted contacts.')}
+      await sync(true)
+      if(bin.open)refreshBin()
+      notify('Moved to Deleted contacts')
+    }catch(error){
+      trigger.disabled=false
+      if(menu?.open)menu.querySelector('[role=alert]').textContent=error.message
+      else notify(error.message)
+    }
+  }
   function manage(person,frame){
     const menu=document.createElement('dialog')
     menu.className='managePerson'
@@ -234,9 +250,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     const cancel=button(form,'Cancel',()=>menu.close())
     cancel.type='button'
     cancel.className='bare'
-    const remove=button(form,'Delete contact',()=>{
-      if(confirm('Move '+person.name+' to Deleted contacts? Their history and links will be kept for restoration in Files.'))apply('delete-contact')
-    })
+    const remove=button(form,'Delete contact',()=>deleteContact(person,frame,remove,menu))
     remove.type='button'
     remove.className='bare danger'
     async function apply(action){
@@ -246,13 +260,8 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
         await sync(true)
         menu.close()
         if(bin.open)refreshBin()
-        if(action==='delete-contact'){
-          if(frame){frame.replaceChildren();add(frame,'p','Contact moved to Files → Deleted contacts.')}
-          notify('Moved to Deleted contacts')
-        }else{
-          notify('Name saved')
-          if(frame){frame.remove();await ask('Tell me about #'+person.id)}
-        }
+        notify('Name saved')
+        if(frame){frame.remove();await ask('Tell me about #'+person.id)}
       }catch(error){
         status.textContent=error.message
         for(const b of form.querySelectorAll('button'))b.disabled=false
@@ -714,7 +723,7 @@ export function workspace({ask,notify,navigate,replace,refresh,transaction,profi
     }
     return {rows:[],message:summary,render:show}
   }
-  return {manage,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async detail(data){
+  return {manage,deleteContact,pairEditor,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async detail(data){
     await post({...data,action:'detail'})
     await sync()
   },async remember(data){
