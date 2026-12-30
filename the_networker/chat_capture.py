@@ -23,6 +23,8 @@ in a short faithful sentence. Never include unrelated clauses. 'We' means Me and
 link = two other people, value Acquaintances for knows, Friends for friends or Close friends.
 relationship = one person's relationship to Me, e.g. Friend. For shared social activities suggest Friend
 for each participant with inferred=true unless explicit. Never assume everyone knows each other.
+A job title is a role, not a workplace. For work, return employer (organisation only) and role separately.
+For students use education for the institution. Never infer employment from studying there.
 Other fields take one person and a short verbatim value. Use location for moves or residence.
 Do not turn individual facts into memories. Examples:
 "Lee moved to Rome and Alex enjoys skiing" -> {"intent":"add","changes":[{"kind":"location","people":["Lee"],"value":"Rome","inferred":false},{"kind":"likes","people":["Alex"],"value":"skiing","inferred":false}]}
@@ -229,6 +231,7 @@ def save(server,item):
         raise ValueError('Choose a relationship level.')
     db=server.db
     saved=[]
+    batch='position:'+secrets.token_hex(12)
     with db:
         db.execute('BEGIN IMMEDIATE')
         for key,name in draft['names'].items():
@@ -271,9 +274,12 @@ def save(server,item):
                     WHERE id=? AND contact=? AND kind=? AND value=? AND state='accepted'""",
                     (before['ref'],key,kind,before['value'])).rowcount:
                     raise ValueError('This fact changed. Review it again.')
+                source=('chat:linkedin:' if draft.get('linkedin') else 'chat ')+secrets.token_hex(6)
+                if kind in ('employer','role','former','education'):
+                    source=batch
                 ref=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                     VALUES(?,?,?,?,?,?,'accepted',CURRENT_TIMESTAMP)""",
-                    (key,kind,value,draft['text'],('chat:linkedin:' if draft.get('linkedin') else 'chat ')+secrets.token_hex(6),enrichment.revision(db,key))).lastrowid
+                    (key,kind,value,draft['text'],source,enrichment.revision(db,key))).lastrowid
                 saved.append(dict(kind=kind,ids=ids,value=value,ref=ref))
             for k in touched:
                 identity.invalidate(db,(k,k))

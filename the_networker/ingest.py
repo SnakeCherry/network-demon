@@ -19,6 +19,8 @@ Copy people names or email addresses exactly from cited records. Exclude the own
 Use discussion for a concise summary of the actual exchange. Use memory for shared experiences or plans
 with one or more people. List only participants. Calendar entries show plans, never proof of attendance.
 Return single-person facts as short values. Use relationship for an explicit connection to the owner only.
+Record a title as role and the organisation as employer using the same source row.
+Use education for a student's school, never employer solely because of study.
 Do not infer a job or interest from a mention. Ignore cancelled events, credentials and sensitive details.
 Use followup for one useful question to ask the owner about an unresolved topic, or leave empty.
 Do not give a status report. Return an empty findings array if nothing is supported."""
@@ -160,6 +162,7 @@ def save(server,item):
     if not isinstance(selected,list) or not selected:
         raise ValueError('Choose a finding to save.')
     added=repeated=0
+    positions={}
     with db:
         db.execute('BEGIN IMMEDIATE')
         for choice in selected:
@@ -193,9 +196,13 @@ def save(server,item):
                     db.execute('UPDATE shared_events SET created=? WHERE id=?',(row['date'],event))
                 ref=-event
             else:
+                origin='export:'+secrets.token_hex(8)
+                if kind in ('employer','role','education') and len(row['rows'])==1:
+                    witness=(ids[0],row['source'],row['rows'][0])
+                    origin=positions.setdefault(witness,'export:position:'+secrets.token_hex(12))
                 ref=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                    VALUES(?,?,?,?,?,?,'accepted',CURRENT_TIMESTAMP)""",
-                   (ids[0],kind,value,source,'export:'+secrets.token_hex(8),enrichment.revision(db,ids[0]))).lastrowid
+                   (ids[0],kind,value,source,origin,enrichment.revision(db,ids[0]))).lastrowid
                 if row['date']:
                     db.execute('UPDATE claims SET created=? WHERE id=?',(row['date'],ref))
             db.execute('INSERT OR IGNORE INTO export_sources VALUES(?,?,?,?)',

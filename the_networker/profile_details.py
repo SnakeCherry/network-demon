@@ -74,8 +74,8 @@ def change(db,key,item):
                         db.execute('UPDATE shared_events SET value=?,version=version+1 WHERE id=?',(new,event))
                     else:
                         db.execute('DELETE FROM shared_events WHERE id=?',(event,))
-                elif new and source.startswith('workcheck:'):
-                    # Keep the pairing with the other field of this dated workplace check.
+                elif new and source.startswith(('workcheck:', 'position:', 'export:position:')):
+                    # Keep this field attached to the same position.
                     db.execute('UPDATE claims SET value=?,quote=?,decided=CURRENT_TIMESTAMP WHERE id=?',
                                (new,'Corrected by you · '+new,fact['claim']))
                 else:

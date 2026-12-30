@@ -115,7 +115,7 @@ def attach(db, people, key=None):
                 _bind(c, None, 'record', aliases)
             if c['kind'] not in ('role','employer','affiliation','education','former'):
                 continue
-            if source.startswith(('workcheck:', 'position:', 'image:')):
+            if source.startswith(('workcheck:', 'position:', 'export:position:', 'image:')):
                 grouped[source].append(c)
             elif source.startswith('import:') and c['kind'] in ('role', 'affiliation'):
                 targets.add(person['id'])

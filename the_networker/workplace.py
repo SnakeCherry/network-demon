@@ -2,7 +2,7 @@
 from datetime import date
 import uuid
 
-from . import store, enrichment, identity
+from . import store, enrichment, identity, affiliations
 
 
 def save(db,key,item):
@@ -15,6 +15,10 @@ def save(db,key,item):
     company,role=company.strip(),role.strip()
     if not company:
         raise ValueError('Enter the employer.')
+    if affiliations.title_only(company):
+        raise ValueError('Put the job title in the role field and enter the organisation as employer.')
+    if affiliations.is_student(role):
+        raise ValueError('Record the school in Chat as education. Use this form for a job held there.')
     today=date.today().isoformat()
     with db:
         db.execute('BEGIN IMMEDIATE')
