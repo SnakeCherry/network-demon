@@ -63,7 +63,7 @@ notes about other subjects. Former employers can match and are labelled.
 
 ## Results
 
-The [frozen workload](benchmarks/batch12.py) ran on fictional data at 1b1833c
+The [frozen workload](../benchmarks/batch12.py) ran on fictional data at 1b1833c
 and after the changes. All eight new prompts passed, up from zero. These cover
 three intersection or order cases, three date filters and two activity
 questions. The checks score inclusion and exclusion of named people. Tests
@@ -82,10 +82,10 @@ one process, excluding fixture setup and terminal output. The median covers
 the last five. These are small-component traversals. Large hubs, ranking,
 date joins and full searches have different costs. Interactive graph queries
 reuse indexes until SQLite reports a change. One-shot commands rebuild them.
-The session retains the graph in RAM. [Before](benchmarks/batch12_before.jsonl)
-and [after](benchmarks/batch12_after.jsonl) contain raw measurements.
+The session retains the graph in RAM. [Before](../benchmarks/batch12_before.jsonl)
+and [after](../benchmarks/batch12_after.jsonl) contain raw measurements.
 
-On [19 existing expertise cases](benchmarks/models12.jsonl), deterministic
+On [19 existing expertise cases](../benchmarks/models12.jsonl), deterministic
 search got 3 of 13 positive first results and all 6 correct abstentions.
 Enabling MiniLM recovered 8 more positives with the same 6 abstentions.
 Three questions bypassed the encoder. Sixteen invoked it, including all
