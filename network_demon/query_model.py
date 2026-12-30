@@ -3,7 +3,7 @@ import http.client
 import re
 import subprocess
 import threading
-from . import intake, recaps, deep_chat
+from . import intake, recaps, deep_chat, query_plan
 
 ROUTES=('students_now','education','work_now','work','interest','expertise','role','profile','conversation','email','direct')
 SCHEMA=dict(type='object',additionalProperties=False,required=['route','term'],properties={
@@ -34,7 +34,7 @@ class Planner:
                 worker,self.worker=self.worker,None
                 worker.__exit__(None,None,None)
 
-    def plan(self,text):
+    def predict(self,prompt,data,schema,limit):
         with self.lock:
             if self.timer:
                 self.timer.cancel()
@@ -43,11 +43,7 @@ class Planner:
                     worker=intake.worker(deep_chat.MODEL)
                     self.address=worker.__enter__()
                     self.worker=worker
-                result=recaps.predict(self.address,PROMPT,text,SCHEMA,100)
-                route,term=result['route'],result['term'].strip()
-                if route not in ROUTES or not term or len(term)>180 or term.casefold() not in text.casefold():
-                    return 'direct',''
-                return route,term
+                return recaps.predict(self.address,prompt,data,schema,limit)
             except (OSError,ValueError,KeyError,AttributeError,TypeError,http.client.HTTPException,subprocess.SubprocessError):
                 return None
             finally:
@@ -57,10 +53,25 @@ class Planner:
                     self.timer.start()
 
 
+    def plan(self,text):
+        if query_plan.compound(text):
+            result=self.predict(query_plan.PROMPT,text,query_plan.SCHEMA,350)
+            if result is None:
+                return None
+            return 'compound',query_plan.validate(text,result)
+        result=self.predict(PROMPT,text,SCHEMA,100)
+        if not isinstance(result,dict) or not isinstance(result.get('term'),str):
+            return None
+        route,term=result.get('route'),result['term'].strip()
+        if route not in ROUTES or not term or len(term)>180 or term.casefold() not in text.casefold():
+            return 'direct',''
+        return route,term
+
+
 def rewrite(text,plan):
     """Keep explicit filters, temporal qualifiers and source-specific prompts intact."""
     from . import network_search, intelligence
-    if not plan or plan[0]=='direct':
+    if not plan or plan[0] in ('direct','compound'):
         return text
     route,term=plan
     if network_search.intent(text) or re.search(r"\b(?:not|except|without|excluding|before|after|between|both|then|them|those|former|previously|last|\d{4})\b|#",text,re.I):
