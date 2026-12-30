@@ -8,7 +8,7 @@ from contextlib import closing
 from pathlib import Path
 from time import perf_counter
 
-from network_demon import contact_rules, graph, importer, import_review, mobile, store
+from the_networker import contact_rules, graph, importer, import_review, mobile, store
 
 
 def evaluate(files, rules):

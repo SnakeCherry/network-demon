@@ -1,4 +1,4 @@
-# Network-Demon · Progress and next steps
+# The Networker · Progress and next steps
 
 [Phase 20 · Voice messages, chat and local profile evaluation](PHASE20.md)
 
@@ -10,7 +10,7 @@
 
 [Phase 16 · Contact imports, conversational profiles and Galaxy USB setup](PHASE16.md)
 
-[Phase 15 · Start Network Demon on Mac and phone](PHASE15.md) covers the menu-bar app, offline use, private pairing and review.
+[Phase 15 · Start The Networker on Mac and phone](PHASE15.md) covers the menu-bar app, offline use, private pairing and review.
 
 [Phase 14 · Profile checks](BATCH14.md) covers changing evidence, missing details, shared connections and fewer repeat decisions.
 
@@ -22,7 +22,7 @@
 
 [Batch 10 · Import LinkedIn, Apple, Google and Samsung contacts](BATCH10.md) includes preview, identity review and graph instructions.
 
-**Through Batch 9** · [Code reviewed at d00e92b](https://github.com/SnakeCherry/network-demon/tree/d00e92b) · Local prototype ready for a supervised phone trial
+**Through Batch 9** · [Code reviewed at d00e92b](https://github.com/SnakeCherry/the-networker/tree/d00e92b) · Local prototype ready for a supervised phone trial
 
 ## Decision
 
@@ -68,7 +68,7 @@ The core product helps you remember **who people are, how you know them, what th
 
 The report check reran **138 Python tests**, the 16-case card benchmark and the 20-turn conversation benchmark. All tests passed and both benchmarks reproduced the published results. The other rows summarise earlier runs. Later development fixtures were visible to implementers. These results establish regression coverage, not expected accuracy on a personal network.
 
-Both [mobile exchange](https://github.com/SnakeCherry/network-demon/pull/68) and [phone interface](https://github.com/SnakeCherry/network-demon/pull/69) were merged. The GitHub issue and PR queues were empty when this review began. The following roadmap is proposed work.
+Both [mobile exchange](https://github.com/SnakeCherry/the-networker/pull/68) and [phone interface](https://github.com/SnakeCherry/the-networker/pull/69) were merged. The GitHub issue and PR queues were empty when this review began. The following roadmap is proposed work.
 
 ## Deferred phone roadmap (originally proposed for Batch 10) · Make the phone-to-Mac journey dependable
 

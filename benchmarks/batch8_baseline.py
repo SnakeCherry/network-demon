@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from contextlib import closing
 
-from network_demon import store, images
+from the_networker import store, images
 from benchmarks.batch7 import save
 from benchmarks.batch8_cases import CARDS, PEOPLE, workload
 

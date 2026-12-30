@@ -1,7 +1,7 @@
 import unittest
 import base64
 import json
-from network_demon import importer, graph, contact_rules, mobile, enrichment
+from the_networker import importer, graph, contact_rules, mobile, enrichment
 from tests import test_importer
 
 

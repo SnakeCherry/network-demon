@@ -1,6 +1,6 @@
 # Phase 17 · Explore your network
 
-Open Network Demon and select a group on the map. Choose a person, or search below the map. Work, Education, Conversations and LinkedIn show different views of the same people. The overview places each person once. More specific views allow overlap. A shared label does not establish that two people know each other.
+Open The Networker and select a group on the map. Choose a person, or search below the map. Work, Education, Conversations and LinkedIn show different views of the same people. The overview places each person once. More specific views allow overlap. A shared label does not establish that two people know each other.
 
 Use **Add a memory** for how you met, a dated discussion, interests, past work, an area of expertise or a known connection. Choose **Links** on a profile to explore shared contexts. No outreach is triggered.
 

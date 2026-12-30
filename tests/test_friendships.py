@@ -1,6 +1,6 @@
 import json
 import unittest
-from network_demon import friendships as links, graph, identity, mobile, store
+from the_networker import friendships as links, graph, identity, mobile, store
 
 
 class Friends(unittest.TestCase):

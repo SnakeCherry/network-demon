@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 import time
 import threading
-from network_demon import photo_faces,store,workspace,lookup,profile_details,chat_route,identity
+from the_networker import photo_faces,store,workspace,lookup,profile_details,chat_route,identity
 
 
 class PhotoReview(TestCase):
@@ -38,7 +38,7 @@ class PhotoReview(TestCase):
         self.assertEqual(photo_faces.pairs(self.db),[dict(left=2,right=3,count=1)])
 
     def test_inferred_connections_follow_confirmed_photos(self):
-        from network_demon import friendships
+        from the_networker import friendships
         self.save('one')
         self.tags[1]=dict(id=3,name='Alex')
         self.save('two')

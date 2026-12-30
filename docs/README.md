@@ -1,10 +1,10 @@
-# Network Demon documentation
+# The Networker documentation
 
 [Quick start](../README.md) · [Command reference](GUIDE.md) · [Model evaluations](EVALUATIONS.md)
 
 Run commands from the repository root. The numbered guides also record results from earlier releases.
 
-## Using Network Demon
+## Using The Networker
 
 - [Mac setup and phone pairing](PHASE15.md)
 - [Contact imports](PHASE16.md) and [network maps](PHASE17.md)

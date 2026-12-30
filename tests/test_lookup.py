@@ -1,6 +1,6 @@
 import unittest
 
-from network_demon import lookup, store
+from the_networker import lookup, store
 from tests.test_intent import proposal
 
 

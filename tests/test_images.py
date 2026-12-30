@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from network_demon import images, store
+from the_networker import images, store
 
 
 class Images(unittest.TestCase):

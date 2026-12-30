@@ -4,7 +4,7 @@ from contextlib import closing
 from itertools import product
 from uuid import uuid4
 
-from network_demon import store
+from the_networker import store
 from tests.test_intent import proposal
 
 

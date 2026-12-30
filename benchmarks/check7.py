@@ -4,7 +4,7 @@ from contextlib import closing
 from time import perf_counter
 
 from benchmarks import batch7
-from network_demon import semantic, store
+from the_networker import semantic, store
 
 
 def main():

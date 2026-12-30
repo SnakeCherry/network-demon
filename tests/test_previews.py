@@ -1,6 +1,6 @@
 import unittest
 
-from network_demon import previews, store
+from the_networker import previews, store
 from tests.test_intent import proposal
 
 

@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from benchmarks.independent.__main__ import evaluate
-from network_demon import intent, store, voice
+from the_networker import intent, store, voice
 
 
 def case(note, **fields):

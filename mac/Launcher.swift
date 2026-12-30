@@ -17,9 +17,9 @@ final class Launcher: NSObject, NSApplicationDelegate {
     var link: URL?
     var menu = NSMenu()
     func applicationDidFinishLaunching(_ notification: Notification) {
-        item.button?.title = "Network Demon"
-        for (label,handler) in [("Open Network Demon",#selector(show)),("Live contacts",#selector(live)),
-                                ("Saved review",#selector(review)),("Quit Network Demon",#selector(quit))] {
+        item.button?.title = "The Networker"
+        for (label,handler) in [("Open The Networker",#selector(show)),("Live contacts",#selector(live)),
+                                ("Saved review",#selector(review)),("Quit The Networker",#selector(quit))] {
             let entry = NSMenuItem(title:label,action:handler,keyEquivalent:"")
             entry.target = self
             menu.addItem(entry)
@@ -45,7 +45,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification){ stop() }
     func fail(_ message: String) {
         let alert=NSAlert()
-        alert.messageText="Network Demon could not start"
+        alert.messageText="The Networker could not start"
         alert.informativeText=message
         alert.runModal()
         NSApp.terminate(nil)
@@ -64,7 +64,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         env.removeValue(forKey:"ND_TELEGRAM_TOKEN")
         p.executableURL = URL(fileURLWithPath:settings["python"] as! String)
         p.currentDirectoryURL=resources
-        p.arguments=["-B","-E","-s","-m","network_demon.workspace","--ledger",mode]
+        p.arguments=["-B","-E","-s","-m","the_networker.workspace","--ledger",mode]
         p.environment=env
         p.standardOutput=out
         p.standardError=FileHandle.nullDevice

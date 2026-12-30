@@ -1,7 +1,7 @@
 """Exact review suggestions on short, fictional chat messages."""
 import os
 from pathlib import Path
-from network_demon import intake, chat_model
+from the_networker import intake, chat_model
 
 CASES=[
     ('I have rowing practice at six.', 'rowing practice'),

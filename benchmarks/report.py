@@ -33,7 +33,7 @@ def summarize(rows):
 
 
 def replay(rows):
-    from network_demon.pipeline import interpret
+    from the_networker.pipeline import interpret
     for row in rows:
         try:
             result = interpret(row["note"], row["raw"], row["selected"])

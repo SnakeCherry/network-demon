@@ -47,7 +47,7 @@ def speech(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", type=Path, default=Path.home()/".network-demon"/"notes.sqlite3")
+    parser.add_argument("--db", type=Path, default=Path.home()/".the-networker"/"notes.sqlite3")
     parser.add_argument("--port", type=int, default=8080)
     commands = parser.add_subparsers(dest="command", required=True)
     note = commands.add_parser("note", help="Read one note from stdin")

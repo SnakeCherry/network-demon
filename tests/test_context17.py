@@ -1,7 +1,7 @@
 import io
 import zipfile
 import unittest
-from network_demon import linkedin_context, store, mobile
+from the_networker import linkedin_context, store, mobile
 
 
 class Context(unittest.TestCase):

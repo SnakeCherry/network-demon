@@ -452,7 +452,7 @@ def exit_server():
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--db',type=Path,default=Path.home()/'.network-demon'/'notes.sqlite3')
+    parser.add_argument('--db',type=Path,default=Path.home()/'.the-networker'/'notes.sqlite3')
     parser.add_argument('--ledger',choices=('auto','live','review'),default='auto')
     parser.add_argument('--port',type=int,default=18765)
     args=parser.parse_args()

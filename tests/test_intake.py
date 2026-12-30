@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-from network_demon import intake, store
+from the_networker import intake, store
 from tests.test_intent import proposal
 
 

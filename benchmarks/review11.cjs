@@ -15,7 +15,7 @@ FN:Jo Hall
 ORG:Oak
 END:VCARD
 `)
-const cmd=['-m','network_demon','--db',dir+'/test.db']
+const cmd=['-m','the_networker','--db',dir+'/test.db']
 
 const start=()=>spawn('uv',['run','--locked','python',...cmd,'import-contacts','--apple',file,'--trial'],{stdio:['ignore','pipe','inherit']})
 let server=start()

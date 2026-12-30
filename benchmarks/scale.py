@@ -6,7 +6,7 @@ from contextlib import closing
 from statistics import median
 from time import perf_counter
 
-from network_demon import graph, lookup, store
+from the_networker import graph, lookup, store
 
 
 def fill(db, n):

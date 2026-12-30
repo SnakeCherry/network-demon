@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 from contextlib import closing
-from network_demon import store, conversation
+from the_networker import store, conversation
 
 CASES = json.loads(Path(__file__).with_suffix('.json').read_text())
 

@@ -2,7 +2,7 @@ import unittest
 
 from benchmarks.independent.__main__ import evaluate, matches
 from benchmarks.independent.development import CASES
-from network_demon import store
+from the_networker import store
 
 
 class EvaluationTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(stats["exact"], 1)
 
     def test_refusal_invalid_response_and_validation_are_separate(self):
-        from network_demon.intent import InvalidResponse, ModelRefusal
+        from the_networker.intent import InvalidResponse, ModelRefusal
         errors = [(ModelRefusal, "refusals"), (InvalidResponse, "invalid_responses"),
                   (ValueError, "validation_errors")]
         for error, metric in errors:

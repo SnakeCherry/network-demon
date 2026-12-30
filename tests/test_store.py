@@ -1,5 +1,5 @@
 import unittest
-from network_demon import store
+from the_networker import store
 from tests.test_intent import proposal
 
 

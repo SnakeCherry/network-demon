@@ -2,13 +2,13 @@
 
 Open the saved contact review on the Mac, then choose **Profile checks**.
 
-    uv run --locked python -m network_demon review-contacts --trial
+    uv run --locked python -m the_networker review-contacts --trial
 
 Omit --trial for the live database. They remain separate. For JSON output
 use one of these commands with an actual contact ID in place of 12.
 
-    uv run --locked python -m network_demon insights --trial
-    uv run --locked python -m network_demon insights --trial --contact 12
+    uv run --locked python -m the_networker insights --trial
+    uv run --locked python -m the_networker insights --trial --contact 12
 
 ## Review a profile
 
@@ -35,7 +35,7 @@ are ordered by what you can verify, without assigning probability scores.
 For incorrect evidence use the existing [note correction](GUIDE.md#resolve-identity-and-correct-a-profile)
 or [claim revocation](BATCH8.md) workflow against the same database. For
 saved trials the default database file is
-`~/.network-demon/notes.sqlite3.review.sqlite3`. A fresh mobile export is
+`~/.the-networker/notes.sqlite3.review.sqlite3`. A fresh mobile export is
 required to propagate changes to a phone.
 
 ## Explore connections

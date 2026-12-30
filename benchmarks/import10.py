@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from time import perf_counter
 
-from network_demon import importer, store
+from the_networker import importer, store
 
 
 def run(folder, n=1000):

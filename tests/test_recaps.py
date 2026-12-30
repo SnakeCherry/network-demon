@@ -1,6 +1,6 @@
 import hashlib
 import unittest
-from network_demon import recaps, importer, mobile, store
+from the_networker import recaps, importer, mobile, store
 from tests import test_phase16
 
 
@@ -52,7 +52,7 @@ class Recaps(unittest.TestCase):
         self.assertEqual(len(recaps.profile(self.db,1)),1)
 
     def test_single_preview_confirmation(self):
-        from network_demon import whatsapp
+        from the_networker import whatsapp
         raw=test_phase16.Chats().chat('[10/29/26, 9:59:07 AM] Jo: I joined the rowing club.')
         preview=whatsapp.ingest(self.db,raw,1)
         self.assertEqual(self.db.execute('select count(*) from contact_imports').fetchone()[0],1)
@@ -72,7 +72,7 @@ class Recaps(unittest.TestCase):
             self.assertEqual([r['line'] for r in recaps.extract(None,batch)],[1])
 
     def test_legacy_migration_and_reopen(self):
-        from network_demon import conversation_store
+        from the_networker import conversation_store
         import json
         item=dict(name='Jo',facts=[],recap=self.data,
                   observations=[['discussion','Tennis','2026-10-27',2,'accepted']],
@@ -94,7 +94,7 @@ class Recaps(unittest.TestCase):
     def test_batch_replay_indexes_topics(self):
         import tempfile
         from pathlib import Path
-        from network_demon import whatsapp
+        from the_networker import whatsapp
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'chat.zip'
             path.write_bytes(self.raw)

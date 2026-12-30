@@ -1,5 +1,5 @@
 import unittest
-from network_demon.intent import validate, FIELDS
+from the_networker.intent import validate, FIELDS
 
 
 def proposal(**values):
@@ -34,18 +34,18 @@ class ModelResponse(unittest.TestCase):
     def parse(self, **choice):
         from io import StringIO
         from json import dumps
-        from network_demon.intent import read_prediction
+        from the_networker.intent import read_prediction
         return read_prediction(StringIO(dumps({"choices": [choice]})))
 
     def test_explicit_refusal(self):
-        from network_demon.intent import ModelRefusal
+        from the_networker.intent import ModelRefusal
         with self.assertRaises(ModelRefusal):
             self.parse(finish_reason="stop", message={"refusal": "declined"})
         with self.assertRaises(ModelRefusal):
             self.parse(finish_reason="content_filter")
 
     def test_malformed_content_is_not_a_refusal(self):
-        from network_demon.intent import InvalidResponse
+        from the_networker.intent import InvalidResponse
         for content in [None, "", "I cannot help", "{", []]:
             with self.assertRaises(InvalidResponse):
                 self.parse(finish_reason="stop", message={"content": content})

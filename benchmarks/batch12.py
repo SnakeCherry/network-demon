@@ -7,7 +7,7 @@ from time import perf_counter
 from contextlib import closing
 
 from benchmarks.batch7 import save
-from network_demon import conversation, store
+from the_networker import conversation, store
 
 CASES = [
     ('Who from River subsequently went to North?', ['Ada'], ['Bea','Cy','Dee']),

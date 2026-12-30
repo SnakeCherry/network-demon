@@ -2,7 +2,7 @@ import unittest
 from datetime import date
 from itertools import product
 from benchmarks.batch12 import fixture,CASES
-from network_demon import conversation, intelligence, store, temporal
+from the_networker import conversation, intelligence, store, temporal
 
 
 class Intelligence(unittest.TestCase):

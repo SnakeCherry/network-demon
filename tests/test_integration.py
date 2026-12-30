@@ -6,8 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from benchmarks.scenarios import scenarios
-from network_demon import store
-from network_demon.intent import infer, validate
+from the_networker import store
+from the_networker.intent import infer, validate
 from tests.test_intent import proposal
 
 
@@ -17,7 +17,7 @@ class Integration(unittest.TestCase):
             path = Path(tmp)/"notes.sqlite3"
             with closing(store.connect(path)) as db:
                 key = store.capture(db, "Research Jon Lee but don't reach out")
-                with patch("network_demon.intent.build_opener") as opener:
+                with patch("the_networker.intent.build_opener") as opener:
                     response = opener.return_value.open.return_value.__enter__.return_value
                     data = proposal(name="Jon Lee", actions=["research", "draft"])
                     response.read.return_value = json.dumps({"choices": [{

@@ -5,7 +5,7 @@ import sys
 from urllib.request import urlopen
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from network_demon.photo_faces import MODELS,WEIGHTS
+from the_networker.photo_faces import MODELS,WEIGHTS
 
 LICENSES={'face_detection_yunet':'c83b8120c50ccbd4c4f96edf53141bdd566ebb8f8e9227e415326aa1b1aba958',
           'face_recognition_sface':'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'}

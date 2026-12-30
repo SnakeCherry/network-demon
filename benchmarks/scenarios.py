@@ -1,7 +1,7 @@
 """Twenty matched profiles across 25 behaviours. Variants are correlated."""
 import json
 from time import monotonic
-from network_demon.intent import infer, validate
+from the_networker.intent import infer, validate
 
 NAMES = "Jon Maya Amir Priya Eve Theo Ben Ana Nora Raj Mo Kim Ada Jo Lee Jia Tim Max Zoe Omar".split()
 FIRMS = "Stripe Wise HSBC Barclays Monzo Apple Tesla Meta Uber Bloomberg".split()

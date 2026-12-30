@@ -1,6 +1,6 @@
 """Synthetic self-report benchmark. Run with uv run --locked python -m benchmarks.chat16."""
 import json, os, subprocess, inspect
-from network_demon import intake
+from the_networker import intake
 
 cases = [
     ('I work at Oak.', 'affiliation', 'Oak'),

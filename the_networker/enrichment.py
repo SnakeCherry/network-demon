@@ -119,7 +119,7 @@ def entities(ids, props):
     conn = http.client.HTTPSConnection('www.wikidata.org', timeout=20)
     try:
         conn.request('GET','/w/api.php?'+params, headers={
-            'User-Agent':'Network-Demon/0.8 (https://github.com/SnakeCherry/network-demon)'})
+            'User-Agent':'The-Networker/0.8 (https://github.com/SnakeCherry/the-networker)'})
         response = conn.getresponse()
         raw = response.read(4_000_001)
         if response.status != 200 or len(raw)>4_000_000:

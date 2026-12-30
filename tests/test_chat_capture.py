@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock
 
-from network_demon import chat_capture, graph, lookup, profile_details, store, workspace
+from the_networker import chat_capture, graph, lookup, profile_details, store, workspace
 
 
 def change(kind,people,value,inferred=False):
@@ -92,7 +92,7 @@ class ChatCapture(TestCase):
         self.assertTrue(chat_capture.interpret(self.host,dict(text='May likes jazz',session='s'))['unavailable'])
 
     def test_rename_in_chat_without_previous_fact(self):
-        from network_demon import chat_route
+        from the_networker import chat_route
         with self.db:
             self.db.execute("INSERT INTO contacts(name) VALUES ('Leo'),('Leo Bell')")
             self.db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state)
@@ -115,7 +115,7 @@ class ChatCapture(TestCase):
             workspace.action(self.host,request)
 
     def test_disambiguate_detail_and_question(self):
-        from network_demon import chat_route
+        from the_networker import chat_route
         with self.db:
             self.db.execute("INSERT INTO contacts(name) VALUES ('Asher West')")
         self.host.sessions=OrderedDict()
@@ -131,7 +131,7 @@ class ChatCapture(TestCase):
         self.assertEqual(draft['changes'][0]['people'],['Asher West'])
 
     def test_account_activity_and_fandom_are_not_relationships(self):
-        from network_demon import chat_route
+        from the_networker import chat_route
         text='May has a video account @may42 and posts sci-fi edits. She loves sci-fi.'
         self.host.planner.predict.side_effect=[dict(tool='update',term=''),dict(action='other'),
             dict(personal=True,person='May',facts=[dict(kind='detail',value='video account @may42'),

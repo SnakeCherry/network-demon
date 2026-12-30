@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from network_demon.voice import transcribe
+from the_networker.voice import transcribe
 
 
 class Voice(unittest.TestCase):
@@ -22,7 +22,7 @@ class Voice(unittest.TestCase):
                 elif args[0] == "whisper-cli":
                     args[-1].with_suffix(".txt").write_text(" Met Jon.\n" if args[-1].name.endswith("0") else "Then Sam.")
 
-            with patch("network_demon.voice.subprocess.run", side_effect=run) as mock:
+            with patch("the_networker.voice.subprocess.run", side_effect=run) as mock:
                 self.assertEqual(transcribe(audio, model), "Met Jon.\nThen Sam.")
                 self.assertEqual(mock.call_count, 3)
                 self.assertFalse(mock.call_args.args[0][-1].parent.exists())

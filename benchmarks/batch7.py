@@ -3,7 +3,7 @@ import json
 from contextlib import closing
 from random import Random
 
-from network_demon import graph, lookup, store
+from the_networker import graph, lookup, store
 from tests.test_intent import proposal
 
 SKILLS = [

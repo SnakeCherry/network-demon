@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
-from network_demon import store, network_search, whatsapp, originals
+from the_networker import store, network_search, whatsapp, originals
 from tests import test_phase16
 
 
@@ -26,7 +26,7 @@ class OriginalSearch(TestCase):
         return network_search.search(self.db,network_search.intent(q))
 
     def test_search(self):
-        from network_demon import importer
+        from the_networker import importer
         self.assertEqual(self.ask('Search WhatsApp for glider')['rows'],[])
         importer.resolve(self.db,1)
         row,=self.ask('What did Jo say about solar gliders?')['rows']

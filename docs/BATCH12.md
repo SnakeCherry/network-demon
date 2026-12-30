@@ -6,10 +6,10 @@ The Mac can answer typed questions over accepted records with no inference
 server or model installed. These commands show supported patterns and report
 which models actually ran during the current question.
 
-    uv run --locked python -m network_demon ask --capabilities
-    uv run --locked python -m network_demon ask --explain
-    uv run --locked python -m network_demon ask --explain "Who worked at Oak in 2020?"
-    uv run --locked python -m network_demon ask --semantic --explain "Who can help with photovoltaics?"
+    uv run --locked python -m the_networker ask --capabilities
+    uv run --locked python -m the_networker ask --explain
+    uv run --locked python -m the_networker ask --explain "Who worked at Oak in 2020?"
+    uv run --locked python -m the_networker ask --semantic --explain "Who can help with photovoltaics?"
 
 Use interactive mode for follow-ups. Add --db before ask to select another
 ledger. The mobile app retains its [Batch 9 subset](BATCH9.md). This release
@@ -52,7 +52,7 @@ separately.
 
 [Gilbert and Karahalios](https://doi.org/10.1145/1518701.1518736) studied
 multiple signals for tie strength. [Saramäki et al.](https://arxiv.org/abs/1204.5602)
-studied communication patterns over time. Network-Demon has sparse personal
+studied communication patterns over time. The Networker has sparse personal
 notes. It ranks eligible matching profiles by the sum of 2^(-age in days / 365)
 over distinct accepted note days through today UTC. One year is a product
 heuristic with no calibration against real friendships. All ties at the top

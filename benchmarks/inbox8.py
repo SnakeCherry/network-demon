@@ -7,7 +7,7 @@ from time import perf_counter
 from unittest.mock import Mock
 
 from benchmarks.batch8_cases import workload
-from network_demon import inbox, store, telegram
+from the_networker import inbox, store, telegram
 from tests.test_telegram import media
 
 

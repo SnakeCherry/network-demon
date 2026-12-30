@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from benchmarks import phase19
-from network_demon import whatsapp, chat_memory, episodes
+from the_networker import whatsapp, chat_memory, episodes
 
 
 class Memory(unittest.TestCase):
@@ -34,7 +34,7 @@ class Memory(unittest.TestCase):
     def test_review_and_mobile_boundaries(self):
         import tempfile
         from pathlib import Path
-        from network_demon import enrichment, importer, mobile, store
+        from the_networker import enrichment, importer, mobile, store
         from tests.test_phase16 import Chats
         db=store.connect(':memory:')
         self.addCleanup(db.close)

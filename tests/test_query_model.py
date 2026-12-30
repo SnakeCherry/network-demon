@@ -2,7 +2,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
-from network_demon import study_search,query_model,store,workspace,insights
+from the_networker import study_search,query_model,store,workspace,insights
 
 
 class Queries(TestCase):

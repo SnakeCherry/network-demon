@@ -1,6 +1,6 @@
 import json
 import unittest
-from network_demon import importer
+from the_networker import importer
 from tests.test_importer import ImportFixture
 
 

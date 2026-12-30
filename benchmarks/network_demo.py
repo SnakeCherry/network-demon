@@ -3,7 +3,7 @@ import argparse
 from contextlib import closing
 from pathlib import Path
 
-from network_demon import graph, store
+from the_networker import graph, store
 from tests.test_intent import proposal
 
 CASES = [

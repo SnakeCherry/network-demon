@@ -8,7 +8,7 @@ const dir=path.resolve(fs.mkdtempSync('runs/voice20-'))
 const wav=dir+'/question.wav'
 execFileSync('say',['-o',dir+'/test.aiff','Who do I know at Oak?'])
 execFileSync('ffmpeg',['-loglevel','error','-i',dir+'/test.aiff','-af','adelay=400:all=1,apad=pad_dur=5','-ar','48000','-ac','1',wav])
-const server=spawn('uv',['run','--locked','python','-m','network_demon.workspace','--port','0','--db',dir+'/test.db'],{stdio:['ignore','pipe','ignore']})
+const server=spawn('uv',['run','--locked','python','-m','the_networker.workspace','--port','0','--db',dir+'/test.db'],{stdio:['ignore','pipe','ignore']})
 async function run(){
   const url=await new Promise((resolve,reject)=>{
     server.stdout.once('data',buf=>resolve(buf.toString().trim()))
@@ -56,7 +56,7 @@ async function run(){
     execFileSync('uv',['run','--locked','python','-c',`
 from pathlib import Path
 import sys
-from network_demon import store,whatsapp
+from the_networker import store,whatsapp
 from tests.test_phase16 import Chats
 folder=Path(sys.argv[1])
 db=store.connect(folder/'test.db')

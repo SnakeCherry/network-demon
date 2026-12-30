@@ -4,11 +4,11 @@ import tempfile
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
-from network_demon import sent_mail, store, importer
+from the_networker import sent_mail, store, importer
 
 
 class SentMail(unittest.TestCase):
-    @patch("network_demon.mail_analysis.analyse",side_effect=lambda jobs: {key:None for key in jobs})
+    @patch("the_networker.mail_analysis.analyse",side_effect=lambda jobs: {key:None for key in jobs})
     def test_link_and_review(self,analyse):
         db=store.connect(':memory:')
         self.addCleanup(db.close)
@@ -43,7 +43,7 @@ class SentMail(unittest.TestCase):
     def test_email_summaries(self):
         import json
         from types import SimpleNamespace
-        from network_demon import workspace,mobile
+        from the_networker import workspace,mobile
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         host=SimpleNamespace(db=db,desktop=True,sessions={})
@@ -73,7 +73,7 @@ class SentMail(unittest.TestCase):
         self.assertNotIn('robotics',json.dumps(ask('Tell me about Jo Hall')))
 
     def test_automatic_replay_and_retry(self):
-        from network_demon import mail_analysis
+        from the_networker import mail_analysis
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         with tempfile.TemporaryDirectory() as tmp:
@@ -109,7 +109,7 @@ class SentMail(unittest.TestCase):
             self.assertNotIn('workshop plan',db.execute('SELECT data FROM contact_imports').fetchone()[0])
 
     def test_separate_profile(self):
-        from network_demon import import_review
+        from the_networker import import_review
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         with db:
@@ -127,7 +127,7 @@ class SentMail(unittest.TestCase):
             import_review.decide(db,request)
 
     def test_reply_boundary_and_verification(self):
-        from network_demon import mail_analysis as analysis
+        from the_networker import mail_analysis as analysis
         message=EmailMessage()
         message['To']='Jo Hall <jo@example.org>'
         message['Subject']='Re: project'

@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from network_demon import conversation, store, voice
+from the_networker import conversation, store, voice
 from tests.test_intent import proposal
 
 

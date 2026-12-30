@@ -1,5 +1,5 @@
 import unittest
-from network_demon import contact_cleanup as cleanup, store, identity
+from the_networker import contact_cleanup as cleanup, store, identity
 
 
 class Cleanup(unittest.TestCase):

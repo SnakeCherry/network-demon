@@ -2,7 +2,7 @@
 import json
 import subprocess
 import sys
-from network_demon.intent import messages, validate, SCHEMA
+from the_networker.intent import messages, validate, SCHEMA
 
 NOTE = "John Lee, sorry Jon Lee. He joined Barclays from HSBC. Research him but don't reach out."
 

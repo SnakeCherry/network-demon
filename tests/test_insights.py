@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 from benchmarks.batch7 import save
-from network_demon import store, insights, lookup, graph, mobile
+from the_networker import store, insights, lookup, graph, mobile
 
 
 class Insights(unittest.TestCase):

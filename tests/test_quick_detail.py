@@ -1,5 +1,5 @@
 import unittest
-from network_demon import store,insights,workplace,conversation
+from the_networker import store,insights,workplace,conversation
 
 
 class QuickDetail(unittest.TestCase):

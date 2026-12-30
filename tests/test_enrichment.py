@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from benchmarks.batch8_baseline import setup, stage
-from network_demon import enrichment as enrich, graph, identity, images, lookup, store
+from the_networker import enrichment as enrich, graph, identity, images, lookup, store
 
 
 class Enrichment(unittest.TestCase):

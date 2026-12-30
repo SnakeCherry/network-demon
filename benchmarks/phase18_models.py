@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 import time
 
-from network_demon import intake, whatsapp
+from the_networker import intake, whatsapp
 
 MODELS = {'gemma': intake.TEXT, 'qwen': intake.VISION,
           'mistral': intake.CACHE / 'models/Mistral-Nemo-12B-Instruct.Q4_K_M.gguf'}
@@ -65,7 +65,7 @@ HOLDOUT = (
     ('Forwarded: I love canoeing.', []),
     ('I am an engineer in a school play tomorrow.', []),
 )
-from network_demon.chat_model import KINDS, SCHEMA, INSTRUCTIONS
+from the_networker.chat_model import KINDS, SCHEMA, INSTRUCTIONS
 
 def fold(s):
     return ' '.join(s.casefold().split())

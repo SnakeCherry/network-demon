@@ -362,7 +362,7 @@ wheels = [
 ]
 
 [[package]]
-name = "network-demon"
+name = "the-networker"
 version = "3.9.0"
 source = { virtual = "." }
 

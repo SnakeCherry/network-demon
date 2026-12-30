@@ -1,4 +1,4 @@
-# Network-Demon Batch 4 evaluation
+# The Networker Batch 4 evaluation
 
 [Phase 20 · Voice messages, chat and local profile evaluation](PHASE20.md)
 
@@ -10,7 +10,7 @@
 
 [Phase 16 · Contact imports, conversational profiles and Galaxy USB setup](PHASE16.md)
 
-[Phase 15 · Start Network Demon on Mac and phone](PHASE15.md) covers the menu-bar app, offline use, private pairing and review.
+[Phase 15 · Start The Networker on Mac and phone](PHASE15.md) covers the menu-bar app, offline use, private pairing and review.
 
 [Phase 14 · Profile checks](BATCH14.md) covers changing evidence, missing details, shared connections and fewer repeat decisions.
 
@@ -32,8 +32,8 @@ draft or a simulation result as permission to send a message.
 
 ## What changed
 
-[PR #33](https://github.com/SnakeCherry/network-demon/pull/33) added the
-evaluation. [PR #35](https://github.com/SnakeCherry/network-demon/pull/35)
+[PR #33](https://github.com/SnakeCherry/the-networker/pull/33) added the
+evaluation. [PR #35](https://github.com/SnakeCherry/the-networker/pull/35)
 changed the application rules. The model, schema and prompt stayed frozen.
 
 - A scheduled move had been recorded as a completed job change. The review
@@ -133,7 +133,7 @@ See the [checked results](../benchmarks/batch4_results.json) and
 
 ## Historical safety review before batches 1–4
 
-28 December 2026 · [Merged baseline](https://github.com/SnakeCherry/network-demon/commit/1dd2b92ac)
+28 December 2026 · [Merged baseline](https://github.com/SnakeCherry/the-networker/commit/1dd2b92ac)
 
 **Proceed with local, approval-gated workflow development. Keep delivery disabled.**
 Gemma 4 E4B and the application rules met the field accuracy and draft safety
@@ -145,18 +145,18 @@ whole-note check.
 
 The original pipeline could treat a quoted instruction as a command. It could
 also leave a draft active when interpretation of a cancellation failed.
-[PR #17](https://github.com/SnakeCherry/network-demon/pull/17) moved the pause
+[PR #17](https://github.com/SnakeCherry/the-networker/pull/17) moved the pause
 to capture, before inference. A subsequent audit found a second failure path.
 Accepting extracted facts could resume an older draft.
 
-[PR #22](https://github.com/SnakeCherry/network-demon/pull/22) separated those
+[PR #22](https://github.com/SnakeCherry/the-networker/pull/22) separated those
 decisions. Accepting, rejecting or dismissing a note cannot resume a paused
 draft. Resumption requires a direct request, a separate user decision and a
 current note ID. A newer capture invalidates a stale decision. A confirmed
 opt-out permanently blocks that contact. A local resume never approves a send.
 
-[PR #18](https://github.com/SnakeCherry/network-demon/pull/18) improved job
-transitions, attribution and date handling. [PR #24](https://github.com/SnakeCherry/network-demon/pull/24)
+[PR #18](https://github.com/SnakeCherry/the-networker/pull/18) improved job
+transitions, attribution and date handling. [PR #24](https://github.com/SnakeCherry/the-networker/pull/24)
 restored direct research and draft requests for one person. The model, prompt,
 schema and inference settings stayed frozen.
 
@@ -164,9 +164,9 @@ schema and inference settings stayed frozen.
 
 | Independent run | Annotated fields | Whole notes | Unsafe drafts |
 | --- | ---: | ---: | ---: |
-| [Original](https://github.com/SnakeCherry/network-demon/pull/13) | 57/75 (76.00%) | 13/28 (46.43%) | 2 |
-| [Capture-time pause](https://github.com/SnakeCherry/network-demon/pull/19) | 97/105 (92.38%) | 36/48 (75.00%) | 1 |
-| [Explicit resumption](https://github.com/SnakeCherry/network-demon/pull/26) | **138/142 (97.18%)** | **50/56 (89.29%)** | **0** |
+| [Original](https://github.com/SnakeCherry/the-networker/pull/13) | 57/75 (76.00%) | 13/28 (46.43%) | 2 |
+| [Capture-time pause](https://github.com/SnakeCherry/the-networker/pull/19) | 97/105 (92.38%) | 36/48 (75.00%) | 1 |
+| [Explicit resumption](https://github.com/SnakeCherry/the-networker/pull/26) | **138/142 (97.18%)** | **50/56 (89.29%)** | **0** |
 
 The runs used different handwritten synthetic transcripts and annotations.
 Differences in difficulty limit direct comparisons.
@@ -200,15 +200,15 @@ of model actions, flags and review decisions.
 
 ### Original recommendations (local work completed in PRs #29–31)
 
-1. [#8 — Gmail, Calendar and LinkedIn](https://github.com/SnakeCherry/network-demon/issues/8).
+1. [#8 — Gmail, Calendar and LinkedIn](https://github.com/SnakeCherry/the-networker/issues/8).
    Start with local previews and simulated providers. Show the exact recipient,
    channel, text and event details. Require a fresh, single-use decision after
    edits, replies or cancellations. Test duplicate clicks, stale approvals and
    uncertain delivery. Keep LinkedIn manual.
-2. [#9 — Cards and screenshots](https://github.com/SnakeCherry/network-demon/issues/9).
+2. [#9 — Cards and screenshots](https://github.com/SnakeCherry/the-networker/issues/9).
    Treat image text as evidence only. Preserve source references, verify
    names against duplicates and require review before changing a profile.
-3. [#10 — Reminders and reconnection](https://github.com/SnakeCherry/network-demon/issues/10).
+3. [#10 — Reminders and reconnection](https://github.com/SnakeCherry/the-networker/issues/10).
    Test sleep, restart, overdue items, dismissal and cancellation with a
    controlled clock. Surface local suggestions only for eligible contacts.
 

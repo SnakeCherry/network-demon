@@ -1,6 +1,6 @@
 import unittest
 
-from network_demon import graph, identity, store
+from the_networker import graph, identity, store
 from tests.test_intent import proposal
 
 

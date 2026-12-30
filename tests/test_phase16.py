@@ -2,7 +2,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from network_demon import importer, store
+from the_networker import importer, store
 
 
 class Archives(unittest.TestCase):
@@ -41,7 +41,7 @@ class Chats(unittest.TestCase):
         return raw.getvalue()
 
     def test_chat(self):
-        from network_demon import whatsapp, mobile, import_review, enrichment
+        from the_networker import whatsapp, mobile, import_review, enrichment
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         db.execute("insert into contacts(name) values ('Jo'),('Sam')")
@@ -65,14 +65,14 @@ class Chats(unittest.TestCase):
             whatsapp.parse(self.chat('[10/28/26, 9:59:07 AM] Max: Hi'))
 
     def test_school_org(self):
-        from network_demon import contact_rules
+        from the_networker import contact_rules
         item=dict(name='Jo', facts=[('affiliation','College - CITY'),('affiliation','Oak')])
         contact_rules.prepare(item,dict(education={'College - City':['College','University']}))
         self.assertEqual(item['facts'],[('affiliation','Oak')])
         self.assertEqual(item['education'],['College','University'])
 
     def test_updated_preferences(self):
-        from network_demon import whatsapp,lookup
+        from the_networker import whatsapp,lookup
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         db.execute("insert into contacts(name) values ('Jo')")
@@ -86,7 +86,7 @@ class Chats(unittest.TestCase):
         self.assertNotIn(('work','Internship reported'),facts)
 
     def test_batch_preserves_sender_review(self):
-        from network_demon import whatsapp,mobile
+        from the_networker import whatsapp,mobile
         db=store.connect(':memory:')
         self.addCleanup(db.close)
         with tempfile.TemporaryDirectory() as folder:
