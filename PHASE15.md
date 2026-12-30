@@ -18,7 +18,7 @@ queued items before switching. Close the previous tab when changing modes.
 |---|---|
 | Network | Choose a profile or ask a question. Try “Who do I know at Oak?” then “Which of those went to North?” |
 | Map | Search for a name. Select a person to recenter the map. Solid links represent recorded connections. Dashed links are shared contexts. Check the list for the evidence. |
-| Capture | Type a note, record up to three minutes of speech or select a supported image or audio file. |
+| Capture | Type a note, record a voice message or select a supported image or audio file. |
 | Review | Choose Process inbox to transcribe, read images and interpret queued notes on the Mac. Inspect proposed details and verify identity before approval. Review reminders, facts, profile checks and corrections. |
 | Files | Check connection status, sync, export approved profiles, import contacts or load a previously exported outbox. |
 

@@ -9,7 +9,7 @@ Open Network Demon and type a question. For a voice message, tap the microphone,
 
 ## Voice and privacy
 
-The Mac workspace and its paired browser keep chat recordings and transcripts in that browser’s IndexedDB. They survive a reload. Delete a clip or start a new chat to remove them. A saved note is a separate copy. Text chat history is session-only. Browser storage can be cleared by the device. Recording stops at three minutes and the upload limit is 15 MB.
+The Mac workspace and its paired browser keep chat recordings and transcripts in that browser’s IndexedDB. They survive a reload. Delete a clip or start a new chat to remove them. A saved note is a separate copy. Text chat history is session-only. Browser storage can be cleared by the device. Tap Stop to end a recording. Chat has no configured recording duration or audio upload size limit. Browser storage, memory and free disk space still apply. The Mac transcribes five-minute segments sequentially and joins them in order. Transcripts longer than 2,000 characters stay in Chat for review without automatically asking the language model.
 
 Offline clips wait on the device. Reopen the paired workspace and reconnect to the Mac for transcription. The browser sends audio to the Mac's local Whisper process, which uses a temporary file. Audio does not become part of a profile. The standalone file-only client supports voice capture for export and has no transcription server.
 
