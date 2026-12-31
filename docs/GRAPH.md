@@ -90,3 +90,22 @@ checked in small batches during relevant searches. Editing the source
 invalidates the old interpretation immediately. Deleting a memory removes its
 entry. Participant tags from media alone never create school attendance or
 meeting claims. The offline phone file omits these private memories.
+
+## Identity when a name changes
+
+A contact's primary key is the endpoint for a confirmed link. Both the old
+wording and the current name remain available. Removing a contact from view
+hides the link, restoring the contact brings it back, and an explicit merge
+moves it to the surviving record. An older named connection is bound once
+only when the evidence journal establishes a unique person at the time of
+approval. Otherwise the profile asks for confirmation. Mentions in narrative
+notes remain weaker evidence. A possible namesake across the record history
+blocks automatic resolution of those mentions.
+
+[TempEL](https://arxiv.org/pdf/2302.02500#page=21) separates entity identifiers
+from evolving mentions. [DynamicER (EMNLP 2024)](https://aclanthology.org/2024.emnlp-main.762/)
+studies how changes in language and entities affect linking. The local decision
+to require review for ambiguous old links is deliberately conservative.
+[MemTxn](https://arxiv.org/abs/2607.27834) and
+[MemConflict](https://arxiv.org/abs/2605.20926) motivate checking revisions at
+write time and testing both the record and the answer after corrections.
