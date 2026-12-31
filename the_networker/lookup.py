@@ -206,7 +206,7 @@ def same_place(words,groups):
     # Compare whole names after punctuation and spacing changes (e.g. RiverCon vs River Con).
     # Preserve order and repeated words. Never allow arbitrary in-word substring matches.
     def normal(s):
-        return ''.join(w for w in re.findall(r'\w+',s.casefold()) if w!='the')
+        return ''.join(re.findall(r'\w+',re.sub(r'^the\s+','',s.casefold())))
     return any(normal(name) and normal(words)==normal(name) for name in groups)
 
 

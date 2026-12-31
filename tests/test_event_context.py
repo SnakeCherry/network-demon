@@ -59,6 +59,8 @@ class MeetingRecall(TestCase):
         self.assertFalse(self.lookup(q))
 
     def test_rejects_fabricated_or_cross_event_places_and_stale_review(self):
+        self.assertTrue(lookup.same_place('OverTheHill',['Over The Hill?']))
+        self.assertFalse(lookup.same_place('OverHill',['Over The Hill?']))
         self.host.planner.predict.return_value=dict(contexts=[
             dict(number=1,kind='met',place='North'),dict(number=2,kind='met',place='South'),
             dict(number=3,kind='met',place='East')])
