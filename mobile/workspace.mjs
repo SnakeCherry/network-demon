@@ -879,7 +879,10 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
           for(const control of box.querySelectorAll('button,input,select'))control.disabled=false
         }
       })
-      const cancel=button(actions,'Cancel',()=>box.replaceChildren('Cancelled'))
+      button(actions,'Cancel',()=>{
+        post({action:'cancel-capture',session:current,token:draft.token}).catch(()=>{})
+        box.replaceChildren('Cancelled')
+      })
     }}
   }
   async function previewExport(file,box){
@@ -929,12 +932,20 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     const saved=await post({action:'save-photo',token,tags,remember})
     await sync(true)
     return saved
-  },reset(){session=crypto.randomUUID()},async ask(q,text,focus,choices){
+  },reset(){
+    const previous=session
+    session=crypto.randomUUID()
+    if(online&&!setup.hidden)post({action:'cancel-capture',session:previous}).catch(()=>{})
+  },async ask(q,text,focus,choices){
     let unavailable=false,identities=[]
     const request={action:'interpret',session,text,focus,choices}
     if(text&&online){
       try{
         const draft=await post(request)
+        if(request.session!==session){
+          if(draft.token)post({action:'cancel-capture',session:request.session,token:draft.token}).catch(()=>{})
+          return null
+        }
         if(draft.rename||draft.choices)return identityReview(draft,request)
         identities=draft.identities||[]
         if(draft.rows)return draft
