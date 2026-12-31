@@ -132,6 +132,9 @@ def action(server,item,*,planned=None):
     if server.desktop and name=='save-capture':
         from . import chat_capture
         return chat_capture.save(server,item)
+    if server.desktop and name=='cancel-capture':
+        from . import chat_capture
+        return chat_capture.cancel(server,item)
     if name=='ask':
         session=item.get('session')
         text=item.get('question')
