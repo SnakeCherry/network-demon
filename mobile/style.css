@@ -194,3 +194,18 @@ dialog.newProfile::backdrop{background:#12393266}
 .exportReview small{display:block;line-height:1.5}
 .recallHeading{display:block;margin-top:.85em;font-size:1rem}
 #query{resize:none}.exportReview details p{white-space:pre-wrap}
+#chatActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#chatActions button,.meetingActions .bare{font-size:.9rem;padding:8px 14px;min-height:38px;background:#e6efe2;color:#17463c}
+.meeting{border:1px solid #ceded1;background:#fffefa;border-radius:21px;padding:clamp(15px,3vw,26px)}
+.meeting h3{font:500 1.4rem Georgia,serif;margin:0 0 1rem}
+.meetingFields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.meetingFields .wide{grid-column:1/-1}
+.meetingFields label{font-size:.9rem;font-weight:600;margin:0}
+.meeting small[role=status]:not(:empty){display:block;margin:.8rem 0}
+.meetingFields :is(input,textarea){width:100%;margin-top:5px;font:400 1rem/1.45 system-ui;background:white;color:#143e38;border:1px solid #c7d6cc;border-radius:12px;padding:10px 12px}
+.meetingMatches:empty{display:none}
+.meetingMatches button.meetingMatch{background:#f0f5ef;color:#143e38;display:block;text-align:left;width:100%;margin:5px 0}
+.meetingMatches [aria-pressed=true]{outline:2px solid #226651}
+.meetingMatch .identityLine{margin:0}
+.meetingActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+@media(max-width:490px){.meetingFields{grid-template-columns:minmax(0,1fr)}}
