@@ -113,6 +113,14 @@ def evidence(profile):
     ended = {item['value'].casefold() for kind in ('dislikes','past_interest')
              for item in profile['relationship'].get(kind,[])}
     entries = list(recorded(profile))
+    # Imported and Chat preferences are claims, independent of the note timeline.
+    # A later correction must also affect profile projections and meeting prompts.
+    preferences={}
+    for item in entries:
+        if item.get('claim') and item['kind'] in ('likes','dislikes','past_interest'):
+            topic=item['value'].casefold()
+            order=item['created'],item['claim'],item['kind']
+            preferences[topic]=max(order,preferences.get(topic,order))
     latest = {}
     for item in entries:
         if item.get('citation')=='import:whatsapp' and item['kind'] in ('likes','past_interest'):
@@ -120,6 +128,8 @@ def evidence(profile):
             latest[topic]=max(latest.get(topic,('',False)),(item['created'],item['kind']=='past_interest'))
     for item in entries:
         topic=item['value'].casefold()
+        if item['kind']=='likes' and topic in preferences and preferences[topic][2]!='likes':
+            continue
         if item['kind']=='relationship' and profile.get('former_owner_friend') and topic in ('friend','close friend','acquaintance'):
             continue
         if item.get('target') in profile.get('former_ids',()):
