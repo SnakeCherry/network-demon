@@ -23,8 +23,11 @@ in a short faithful sentence. Never include unrelated clauses. 'We' means Me and
 link = two people, including Me if appropriate. Use Acquaintances for knows, Friends or Close friends.
 Explicit romantic partners use Dating. A breakup is No longer dating. Ended friendships use No longer friends.
 Do not infer dating or a relationship change from a photo, video, event or time spent together.
-relationship = one person's relationship to Me, e.g. Friend. For shared social activities suggest Friend
-for each participant with inferred=true unless explicit. Never assume everyone knows each other.
+relationship = one person's relationship to Me, e.g. Friend. A meeting, school, or activity alone
+does not establish friendship. Only propose a friendship when it is explicitly stated.
+When the user and someone met, save one shared memory with both participants including Me.
+Keep the event name and host in that memory. A university hosting an event is never evidence of
+education or employment. If the same people attended school together, save a second memory.
 A job title is a role, not a workplace. For work, return employer (organisation only) and role separately.
 For students use education for the institution. Never infer employment from studying there.
 Other fields take one person and a short verbatim value. Use location for moves or residence.
@@ -32,11 +35,12 @@ Do not turn individual facts into memories. Examples:
 "Lee moved to Rome and Alex enjoys skiing" -> {"intent":"add","changes":[{"kind":"location","people":["Lee"],"value":"Rome","inferred":false},{"kind":"likes","people":["Alex"],"value":"skiing","inferred":false}]}
 Previous memory Me, Lee, Alex: We went hiking. "We also went sailing" -> {"intent":"add","changes":[{"kind":"memory","people":["Me","Lee","Alex"],"value":"We also went sailing","inferred":false}]}
 Previous memory Me, Lee, Alex: We went hiking. "Actually Alex wasn't there" -> {"intent":"correct","changes":[{"kind":"memory","people":["Me","Lee"],"value":"We went hiking","inferred":false}]}
+"Lee and I met at Cloud Day, an event run by Bay University. We both went to Wayland School." ->
+{"intent":"add","changes":[{"kind":"memory","people":["Lee","Me"],"value":"We met at Cloud Day, an event run by Bay University","inferred":false},
+{"kind":"memory","people":["Lee","Me"],"value":"We both went to Wayland School","inferred":false}]}
 "Sam knows Pat, and we often skated at school" ->
 {"intent":"add","changes":[{"kind":"link","people":["Sam","Pat"],"value":"Acquaintances","inferred":false},
-{"kind":"memory","people":["Me","Sam","Pat"],"value":"We often skated at school","inferred":false},
-{"kind":"relationship","people":["Sam"],"value":"Friend","inferred":true},
-{"kind":"relationship","people":["Pat"],"value":"Friend","inferred":true}]}
+{"kind":"memory","people":["Me","Sam","Pat"],"value":"We often skated at school","inferred":false}]}
 """
 
 EDIT_SCHEMA=dict(type='object',additionalProperties=False,required=['operation','people','value'],
@@ -140,6 +144,8 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
         ids.discard(0)
         if kind=='relationship' and value in social.STATES and len(ids)==1:
             kind,speaker='link',True
+        if kind=='relationship' and value in ('Acquaintance','Acquaintances') and len(ids)==1 and chat_people.primary(db):
+            kind,speaker,value='link',True,'Acquaintances'
         if kind=='link' and speaker and len(ids)==1:
             primary=chat_people.primary(db)
             if primary:
@@ -304,6 +310,11 @@ def save(server,item):
                     ref=db.execute('INSERT INTO shared_events(value,quote,speaker) VALUES(?,?,?)',
                                    (value,draft['text'],row['speaker'])).lastrowid
                 db.executemany('INSERT INTO event_members VALUES(?,?)',[(ref,k) for k in ids])
+                if row.get('context'):
+                    db.execute("""INSERT INTO memory_context(event,version,kind,place)
+                        SELECT id,version,?,? FROM shared_events WHERE id=?
+                        ON CONFLICT(event) DO UPDATE SET version=excluded.version,
+                            kind=excluded.kind,place=excluded.place""",(*row['context'],ref))
                 saved.append(dict(kind=kind,ids=ids,value=value,ref=ref,speaker=row['speaker'],
                                   version=before['version']+1 if before else 1))
             elif kind=='link':
