@@ -107,6 +107,11 @@ def route(server,item):
         proposal=rename(server,item)
         if proposal:
             return proposal
+        if tool=='new_contact':
+            from . import encounters
+            entry=encounters.propose(server,text)
+            if entry:
+                return entry
     if tool=='update':
         if server.desktop:
             try:
@@ -120,6 +125,12 @@ def route(server,item):
                         return social_chat.route(server,item,reading)
                 personal=None if possible_pair else chat_capture.profile_facts(server.planner,text)
                 return chat_capture.interpret(server,item,personal=personal)
+            except chat_capture.Unknown:
+                from . import encounters
+                entry=encounters.propose(server,text)
+                if entry:
+                    return entry
+                raise
             except chat_capture.Ambiguous as error:
                 with server.lock:
                     return dict(ambiguous=error.term,choices=[candidate(server.db,key) for key in error.ids])

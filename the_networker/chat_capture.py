@@ -82,6 +82,10 @@ def revise(planner,data,previous):
     return dict(intent='correct',changes=[dict(kind='memory',people=people,value=value,inferred=False)])
 
 
+class Unknown(ValueError):
+    pass
+
+
 class Ambiguous(ValueError):
     def __init__(self,term,ids):
         super().__init__('Choose the intended contact for '+term+'.')
@@ -105,7 +109,7 @@ def resolve(db,name,text,context,choices=None):
     if len(matches)>1:
         raise Ambiguous(term,matches)
     if len(matches)!=1:
-        raise ValueError('Use the full name for '+name+' or add the missing profile first.')
+        raise Unknown('Use the full name for '+name+' or add the missing profile first.')
     return matches[0]
 
 

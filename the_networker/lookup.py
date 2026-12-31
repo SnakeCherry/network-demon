@@ -4,6 +4,7 @@ import re
 from . import store, affiliations
 
 LABELS = {
+    'followup':'Follow up',
     'memory':'Shared memory', 'location':'Location', 'detail':'Profile note', 'email_context':'Connection from sent mail', 'email_topic':'Sent email',
     'contact_note': 'Imported note',
     'invitation': 'LinkedIn invitation', 'exchange': 'Exchanged messages',

@@ -1,4 +1,5 @@
 import {contactLabels} from './newprofile.mjs'
+import {meeting} from './meeting.mjs'
 import {atlas} from './atlas.mjs'
 import {describe,profileSections} from './profile.mjs'
 import {workspace,connectedApp,draw,portrait,identityLine} from './workspace.mjs'
@@ -326,7 +327,30 @@ function showOnGraph(focus,target){
   panel.scrollIntoView({block:'start'})
 }
 
-async function chatAction({tool,term},text){
+function newMeeting(entry={}){
+  const frame=create('article','')
+  const box=create('div','','inlineReview')
+  frame.append(box)
+  $('#chat').append(frame)
+  $('#start').hidden=true
+  reviewMeeting(box,entry)
+  frame.scrollIntoView({block:'start'})
+}
+function reviewMeeting(box,entry){
+  meeting(box,entry,{bridge,identityLine,open:id=>ask('Tell me about #'+id),again:newMeeting,
+    phone:async name=>{
+      box.replaceChildren()
+      const action=await chatAction({tool:'new_contact',byPhone:true})
+      action.render(box)
+      $('#phoneName').value=name
+      $('#phoneNumber').focus()
+    }})
+}
+$('#atEvent').onclick=()=>newMeeting()
+
+async function chatAction({tool,term,entry,byPhone},text){
+  if(bridge?.desktop()&&(tool==='encounter'||tool==='new_contact'&&!byPhone))
+    return {rows:[],render:box=>reviewMeeting(box,entry||{})}
   if(tool==='queue'){
     try{
       await capture('text',text)

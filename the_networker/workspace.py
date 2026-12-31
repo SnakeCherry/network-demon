@@ -21,7 +21,7 @@ from . import (contact_cleanup, contact_rules, conversation, images, importer, i
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'export.mjs':'text/javascript','skills/networker-recall/scripts/prepare.mjs':'text/javascript','newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
-          'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
+          'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript','meeting.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','relations.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "
           "object-src 'none'; base-uri 'none'; form-action 'none'")
@@ -82,6 +82,13 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item,*,planned=None):
     db=server.db
     name=item.get('action')
+    if server.desktop and name in ('encounter-matches','save-encounter'):
+        from . import encounters
+        if name=='encounter-matches':
+            from .chat_route import candidate
+            found=encounters.candidates(db,encounters.field(item.get('name'),160))
+            return dict(people=[candidate(db,p['id']) for p in found[:12]],total=len(found))
+        return encounters.save(server,item)
     if server.desktop and name=='confirm-link':
         from . import contact_links
         return contact_links.confirm(db,item.get('id'),item.get('claim'),item.get('target'),item.get('expected'))

@@ -479,6 +479,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       network=info.network||{}
       const firstDesktop=setup.hidden!==!info.desktop
       setup.hidden=!info.desktop
+      $('#chatActions').hidden=!info.desktop
       bin.hidden=!info.desktop
       renderCleanup(info.cleanup)
       if(changed||firstDesktop)await replace(info.profiles,true)
@@ -506,7 +507,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       renderQueue(info.queue)
       const n=info.queue.waiting.length
       state((info.trial?'Saved review':'Connected')+' · '+info.profiles.people.length+(info.profiles.people.length===1?' person':' people')+(n?' · '+n+' awaiting processing':''))
-      if(announce)notify('Received by Mac. Open Review to process.')
+      if(announce&&ids.length&&n)notify('Received by Mac. Open Review to process.')
       if(info.desktop && $('#pairing').hidden)pairing(post)
     }catch(e){
       online=false
@@ -909,7 +910,13 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     await renderConversation(box,result,profiles().people,post,sync,text)
     return true
   }
-  return {network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),async changeDetail(data){
+  return {network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),
+  matchMeeting:name=>post({action:'encounter-matches',name}),
+  async saveMeeting(entry){
+    const result=await post({...entry,action:'save-encounter'})
+    await sync(true)
+    return result
+  },async changeDetail(data){
     await post({...data,action:'change-detail'})
     await sync()
   },async detail(data){
