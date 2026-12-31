@@ -296,6 +296,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
   }
   function pairEditor(root,p,target,updated){
     if(!online||setup.hidden)return
+    const reviewed=network
     const box=add(root,'details')
     add(box,'summary','Edit relationship')
     const form=add(box,'form')
@@ -321,7 +322,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       const id=choices.get(other.value)
       const link=p.entries.find(e=>e.target===id&&e.weight)
       level.replaceChildren(new Option('How do they know each other?',''))
-      const pair=network.statuses?.find(s=>s.left===Math.min(id,p.id)&&s.right===Math.max(id,p.id))
+      const pair=reviewed.statuses?.find(s=>s.left===Math.min(id,p.id)&&s.right===Math.max(id,p.id))
       for(const name of ['Acquaintances','Friends','Close friends','Dating','No longer dating','No longer friends',
         ...(link?['Remove link']:[]),...(pair?.dating?['Clear dating status']:[]),...(pair?.friendship?['Clear friendship history marker']:[])])
         level.append(new Option(name,name))
@@ -350,7 +351,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       action.disabled=true
       try{
         if(!confirm(p.name+' and '+other.value+' · '+level.value+'?'))return
-        await post({action:'pair',left:p.id,right,label:level.value})
+        await post({action:'pair',left:p.id,right,label:level.value,revision:reviewed.revisions?.[pairKey(p.id,right)]||''})
         await sync(true)
         if(updated)await updated()
         notify(level.value==='Remove link'?'Link removed':'Relationship saved')
@@ -915,6 +916,9 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     const result=await post({...data,action:'remember'})
     await sync()
     return result
+  },async confirmLink(id,claim,target){
+    await post({action:'confirm-link',id,claim,target:target.id,expected:target.name})
+    await sync(true)
   },async checkWork(data){
     const result=await post({...data,action:'check-work'})
     await sync()

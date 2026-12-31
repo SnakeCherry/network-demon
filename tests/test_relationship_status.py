@@ -124,3 +124,15 @@ class StatusTests(TestCase):
         with self.assertRaises(ValueError):
             self.accept(draft)
         self.assertEqual(social.current(self.db)[1,2]['dating'],social.BREAKUP)
+
+    def test_clearing_status_never_revalidates_an_older_review(self):
+        draft=self.propose('Jo and Sam are dating',['Jo','Sam'],[social.DATING])
+        item=dict(action='pair',left=2,right=1,label=social.BREAKUP,revision='')
+        workspace.action(self.host,item)
+        friendships.set_link(self.db,1,2,social.CLEAR_DATING)
+        self.assertFalse(social.current(self.db))
+        with self.assertRaises(ValueError):
+            self.accept(draft)
+        with self.assertRaises(ValueError):
+            workspace.action(self.host,item)
+        workspace.action(self.host,dict(item,revision=social.revisions(self.db)['1:2']))

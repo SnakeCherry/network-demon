@@ -76,12 +76,13 @@ function rememberForm(person){
   day.setAttribute('aria-label','Conversation date')
   const options=create('datalist','')
   options.id='links-'+crypto.randomUUID()
+  const labels=contactLabels(snapshot.people)
   kind.onchange=()=>{
     value.placeholder=kind.value==='connection'?'Their full name':prompts[kind.value]
     day.hidden=kind.value!=='discussion'
     day.required=!day.hidden
     if(kind.value==='connection'){
-      options.replaceChildren(...snapshot.people.filter(p=>p.id!==person.id).map(p=>new Option(p.name,p.name)))
+      options.replaceChildren(...snapshot.people.filter(p=>p.id!==person.id).map(p=>new Option(labels.get(p.id),labels.get(p.id))))
       value.setAttribute('list',options.id)
     }else value.removeAttribute('list')
   }
@@ -94,7 +95,10 @@ function rememberForm(person){
     e.preventDefault()
     save.disabled=true
     try{
-      await bridge.remember({id:person.id,person:person.name,kind:kind.value,value:value.value,day:day.hidden?'':day.value})
+      const target=kind.value==='connection'&&snapshot.people.find(p=>labels.get(p.id)===value.value)
+      if(kind.value==='connection'&&!target)throw Error('Choose a person from the list.')
+      await bridge.remember({id:person.id,person:person.name,kind:kind.value,value:target?.name||value.value,
+        ...(target?{target:target.id}:{}),day:day.hidden?'':day.value})
       form.reset()
       kind.onchange()
       await ask('Tell me about #'+person.id)
@@ -214,6 +218,34 @@ function detailEditor(person,entry,refresh){
   const value=create('div',entry.value)
   const meta=create('small',[label,source,...(entry.sources||[]),entry.date].filter(Boolean).join(' · '))
   info.append(meta,value)
+  if(entry.unresolved){
+    const labels=contactLabels(snapshot.people)
+    const choices=snapshot.people.filter(p=>p.id!==person.id)
+    const select=create('select','')
+    select.setAttribute('aria-label','Confirm who this connection refers to')
+    select.add(new Option('Choose the person…',''))
+    for(const p of choices)select.add(new Option(labels.get(p.id),p.id))
+    const confirm=create('button','Confirm connection')
+    const preview=create('div','')
+    const error=create('small','','factError')
+    confirm.disabled=true
+    select.onchange=()=>{
+      preview.replaceChildren()
+      const other=choices.find(p=>p.id===Number(select.value))
+      confirm.disabled=!other
+      if(other)identityLine(preview,other)
+    }
+    confirm.onclick=async()=>{
+      const target=choices.find(p=>p.id===Number(select.value))
+      if(!target)return
+      confirm.disabled=true
+      try{
+        await bridge.confirmLink(person.id,entry.unresolved,target)
+        await refresh(row)
+      }catch(e){error.textContent=e.message;confirm.disabled=false}
+    }
+    info.append(create('small','The original name needs confirmation before this link appears on the graph.'),select,preview,confirm,error)
+  }
   if(entry.fromMemory){
     info.append(create('small','From “'+entry.fromMemory+'”. Edit the shared memory to correct it.'))
     row.append(info)

@@ -37,3 +37,7 @@ jo.entries=[{kind:'relationship',value:'Acquaintance'}]
 assert.equal(view().rank,1)
 assert.equal(view().kind,'named')
 assert.equal(view(history).rank,0)
+jo.entries=[{kind:'connection',value:'Sam West',unresolved:77}]
+assert.equal(view(),undefined)
+jo.entries=[{kind:'connection',target:2,value:'Sam West'}]
+assert.equal(projectPairs([...people,{...sam,id:6}]).get('2:4').kind,'named')

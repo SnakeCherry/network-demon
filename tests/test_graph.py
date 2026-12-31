@@ -66,6 +66,16 @@ class Graph(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 graph.export_html(graph.build(self.db), path)
 
+    def test_free_text_connection_never_moves_to_a_later_namesake(self):
+        self.add('Lee','Lee knows Kim.')
+        self.add('Kim','Kim likes jazz.')
+        identity.edit_contact(self.db,'rename-contact',2,'Kim','Kim Park')
+        self.assertEqual(graph.build(self.db)['edges'][0]['target'],'2')
+        self.add('Kim','Kim likes piano.')
+        data=graph.build(self.db)
+        self.assertFalse(any(e['kind']=='connection' for e in data['edges']))
+        self.assertEqual(len(data['unresolved']),1)
+
     def test_context_rank_and_repeated_notes(self):
         self.add('Jo', 'Jo works at Oak. Jo worked at Pine.', employer='Oak', former='Pine')
         self.add('Ash', 'Ash works at Oak.', employer='Oak')

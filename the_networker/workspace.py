@@ -82,6 +82,9 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item,*,planned=None):
     db=server.db
     name=item.get('action')
+    if server.desktop and name=='confirm-link':
+        from . import contact_links
+        return contact_links.confirm(db,item.get('id'),item.get('claim'),item.get('target'),item.get('expected'))
     if server.desktop and name in ('phone-usb','phone-on','phone-off','phone-status','open-tailscale'):
         if name=='phone-usb':
             server.phone.android(server)
@@ -105,7 +108,9 @@ def action(server,item,*,planned=None):
     if server.desktop and name in ('pair','add-phone','unlinked-phones'):
         from . import friendships,chat_identity
         if name=='pair':
-            return friendships.set_link(db,item.get('left'),item.get('right'),item.get('label'))
+            if not isinstance(item.get('revision'),str):
+                raise ValueError('Please refresh before editing this relationship.')
+            return friendships.set_link(db,item.get('left'),item.get('right'),item.get('label'),expected=item['revision'])
         if name=='add-phone':
             return friendships.add_phone(db,item.get('name'),item.get('number'),item.get('receipt'))
         return [dict(receipt=r['id'],number=number) for r in db.execute(
@@ -290,6 +295,7 @@ class Handler(import_review.Handler):
                 if self.server.desktop:
                     from . import photo_faces,chat_people,social
                     network['statuses']=list(social.current(db).values())
+                    network['revisions']=social.revisions(db)
                     chat_people.decorate(db,profiles['people'])
                     people={p['id']:p for p in profiles['people']}
                     for pair in photo_faces.pairs(db):

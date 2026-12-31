@@ -82,9 +82,12 @@ def change(db,key,item):
                     db.execute("UPDATE claims SET state='revoked',decided=CURRENT_TIMESTAMP WHERE id=?",(fact['claim'],))
                     if new:
                         source=('current-study:' if source.startswith('current-study:') else '')+'correction:'+str(fact['claim'])
-                        db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
+                        added=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
                             VALUES (?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
                             (key,kind,new,new,source,enrichment.revision(db,key),fact['created']))
+                        if kind=='connection':
+                            from . import contact_links
+                            contact_links.bind(db,added.lastrowid,contact_links.resolve(db,key,new,item.get('target')))
             else:
                 event=next(e for e in store.profile(db,key)['history'] if e['id']==fact['note'])
                 if kind=='likes' and old==event['facts'].get('interest') and not any(

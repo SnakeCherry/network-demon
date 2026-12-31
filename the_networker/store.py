@@ -83,6 +83,14 @@ def connect(path, *, uri=False, check_same_thread=True):
             value TEXT NOT NULL, quote TEXT NOT NULL, source TEXT NOT NULL, stamp TEXT NOT NULL,
             state TEXT DEFAULT 'pending', created TEXT DEFAULT CURRENT_TIMESTAMP, decided TEXT,
             UNIQUE(contact,kind,value,source));
+        CREATE TABLE IF NOT EXISTS claim_targets(
+            claim INTEGER PRIMARY KEY REFERENCES claims ON DELETE CASCADE,
+            target INTEGER REFERENCES contacts);
+        CREATE INDEX IF NOT EXISTS claims_for_target ON claim_targets(target);
+        CREATE VIEW IF NOT EXISTS resolved_claims AS
+            SELECT c.*,t.target AS bound_id,a.name AS bound_name
+            FROM claims c LEFT JOIN claim_targets t ON t.claim=c.id
+            LEFT JOIN active_contacts a ON a.id=t.target WHERE c.state='accepted';
         CREATE TRIGGER IF NOT EXISTS clear_claim_sources AFTER DELETE ON claims BEGIN
             DELETE FROM export_sources WHERE ref=CAST(OLD.id AS TEXT);
         END;
@@ -159,6 +167,9 @@ def connect(path, *, uri=False, check_same_thread=True):
     conversation_store.migrate(db)
     from . import evidence
     evidence.migrate(db)
+    from . import contact_links
+    with db:
+        contact_links.migrate(db)
     # Retire only the discontinued automatic rule. The journal preserves its
     # previous versions, while independent checks and corrections stay active.
     with db:
@@ -407,10 +418,10 @@ def network_profiles(db, *, include_edges=False):
         people = {}
         for row in db.execute("""SELECT a.id AS person,a.name,a.blocked,c.*,
                                  NULL AS speaker,NULL AS context_kind,NULL AS context_name FROM active_contacts a
-                                 LEFT JOIN claims c ON c.contact=a.id AND c.state='accepted'
+                                 LEFT JOIN resolved_claims c ON c.contact=a.id
                                  UNION ALL
                                  SELECT a.id,a.name,a.blocked,e.id,e.contact,e.kind,e.value,e.quote,e.source,
-                                        '', 'accepted',e.created,NULL,e.speaker,e.context_kind,e.context_name
+                                        '', 'accepted',e.created,NULL,NULL,NULL,e.speaker,e.context_kind,e.context_name
                                  FROM indexed_events e JOIN active_contacts a ON a.id=e.contact
                                  ORDER BY 1,4"""):
             person = people.setdefault(row['person'], dict(id=row['person'], name=row['name'],
@@ -450,11 +461,27 @@ def network_profiles(db, *, include_edges=False):
                     links.append((key,target,weight,stamp,eid))
                 else:
                     citations[origin,key] = eid
+            from . import chat_people
+            legacy=[(key,e) for key,p in people.items()
+                    if not p.get('former_owner_friend')
+                    for e in p['claims'] if e['kind']=='relationship'
+                    and e['value'].casefold() in ('acquaintance','friend','close friend')]
+            if legacy:
+                owner=chat_people.primary(db)
+                latest={}
+                for key,e in legacy:
+                    if owner and key!=owner:
+                        latest[key]=max(latest.get(key,('',0,None)),(e['created'],e['id'],e))
+                for key,(_,ref,e) in latest.items():
+                    weight=('acquaintance','friend','close friend').index(e['value'].casefold())+1
+                    links.append((*sorted((key,owner)),weight,e['created'],citations['claims',ref]))
     finally:
         db.execute("RELEASE network_snapshot")
     for key, person in people.items():
         person["held"] = None in holds or key in holds
         person["relationship"] = relationships.timeline(person["history"])
+    from . import contact_links
+    contact_links.note_targets(db,people)
     return (people,citations,links) if include_edges else people
 
 
@@ -469,13 +496,15 @@ def profile(db, key):
     evidence = [dict(json.loads(row["data"]), image=row["id"]) for row in db.execute(
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
     claims = [dict(r) for r in db.execute(
-        "SELECT * FROM claims WHERE state='accepted' AND contact=? ORDER BY id", (key,))]
+        "SELECT * FROM resolved_claims WHERE contact=? ORDER BY id", (key,))]
     claims.extend(dict(r) for r in db.execute("SELECT * FROM indexed_events WHERE contact=?",(key,)))
     result = dict(person, history=history, images=evidence, claims=claims,
                   relationship=relationships.timeline(history))
     from . import social
     social.suppress(db,{key:result})
     affiliations.attach(db,{key: result},key)
+    from . import contact_links
+    contact_links.note_targets(db,{key:result})
     return result
 
 
