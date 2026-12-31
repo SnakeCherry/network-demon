@@ -32,3 +32,28 @@ class Cleanup(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cleanup.decide(self.db,'cleanup-delete',choice)
         self.assertEqual(len(store.network_profiles(self.db)),10)
+
+    def test_hidden_context_invalidates_old_confirmation(self):
+        from the_networker import friendships
+        def review():
+            return next(row for row in cleanup.scan(self.db) if row['id']==9)
+        def reject(row):
+            with self.assertRaises(ValueError):
+                cleanup.decide(self.db,'cleanup-delete',[row])
+        original=review()
+        with self.db:
+            self.db.execute("INSERT INTO shared_events(value,quote,speaker) VALUES ('private text','',1)")
+            self.db.execute('INSERT INTO event_members VALUES(1,9)')
+        reject(original)
+        first=review()
+        self.assertNotIn('private text',str(first))
+        with self.db:
+            self.db.execute("UPDATE shared_events SET value='edited',version=2")
+        reject(first)
+        second=review()
+        friendships.set_link(self.db,9,8,'Dating')
+        reject(second)
+        self.assertNotIn('Dating',str(review()))
+        cleanup.decide(self.db,'cleanup-delete',[review()])
+        identity.edit_contact(self.db,'restore-contact',9,'Sam')
+        self.assertIn('Shared memories or media',review()['context'])

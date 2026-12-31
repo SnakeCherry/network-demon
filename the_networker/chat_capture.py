@@ -1,6 +1,8 @@
 """Interpret personal updates offline. Only reviewed, server-held proposals can write."""
 import re
 import secrets
+import time
+from collections import OrderedDict
 from . import store, identity, enrichment, lookup, friendships, chat_people, social
 
 KINDS=('memory','relationship','link','location','likes','dislikes','employer','former',
@@ -206,6 +208,38 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
     return rows
 
 
+def drafts(server):
+    if not hasattr(server,'capture_drafts'):
+        server.capture_drafts=OrderedDict()
+    pending=server.capture_drafts
+    while pending and time.monotonic()-next(iter(pending.values()))['opened']>21600:
+        pending.popitem(last=False)
+    return pending
+
+
+def get_draft(server,item):
+    token=item.get('token')
+    draft=drafts(server).get(token) if isinstance(token,str) else None
+    return draft if draft and draft['session']==item.get('session') else None
+
+
+def cancel(server,item):
+    session=item.get('session')
+    if not isinstance(session,str) or not session:
+        raise ValueError('Check the chat session.')
+    pending=drafts(server)
+    if 'token' in item:
+        if get_draft(server,item):
+            del pending[item['token']]
+    else:
+        for token,draft in list(pending.items()):
+            if draft['session']==session:
+                del pending[token]
+        server.captures.pop(session,None)
+        server.sessions.pop(session,None)
+    return dict(cancelled=True)
+
+
 def interpret(server,item,*,personal=None,linkedin=False):
     session,text=item.get('session'),item.get('text')
     if not isinstance(session,str) or not 1<=len(session)<=80 or not isinstance(text,str) or not 1<=len(text)<=2000:
@@ -243,10 +277,11 @@ def interpret(server,item,*,personal=None,linkedin=False):
         keys={key for row in rows for key in row['ids']} | set(context)
         names={k:store.contact(db,k)['name'] for k in keys}
         token=secrets.token_hex(16)
-        server.captures[session]=dict(token=token,text=text,linkedin=linkedin,rows=rows,names=names,context=context,previous=previous)
-        server.captures.move_to_end(session)
-        if len(server.captures)>12:
-            server.captures.popitem(last=False)
+        pending=drafts(server)
+        pending[token]=dict(token=token,session=session,opened=time.monotonic(),text=text,linkedin=linkedin,
+                            rows=rows,names=names,context=context,previous=previous)
+        if len(pending)>128:
+            pending.popitem(last=False)
         def labels(row):
             return (['You'] if row.get('speaker') else [])+[names[k] for k in row['ids']]
         from .chat_route import candidate
@@ -260,8 +295,8 @@ def interpret(server,item,*,personal=None,linkedin=False):
 
 def save(server,item):
     session=item.get('session')
-    draft=server.captures.get(session) if isinstance(session,str) else None
-    if not draft or not draft.get('token') or draft['token']!=item.get('token'):
+    draft=get_draft(server,item)
+    if not draft:
         raise ValueError('This review expired. Enter the message again.')
     selected=item.get('selected')
     if not isinstance(selected,list) or not selected or any(type(i)!=int or not 0<=i<len(draft['rows']) for i in selected):
@@ -282,6 +317,16 @@ def save(server,item):
         for index in sorted(set(selected)):
             row=draft['rows'][index]
             if row['kind']!='link':
+                if row['kind']=='memory':
+                    matching=db.execute("""SELECT id FROM shared_events
+                        WHERE speaker=? AND value=? COLLATE NOCASE""",(row['speaker'],row['value']))
+                    if any(participants(db,r[0])==set(row['ids']) and
+                           (not row['before'] or r[0]!=row['before']['ref']) for r in matching):
+                        raise ValueError('This memory is already saved.')
+                elif not row['before'] and db.execute("""SELECT 1 FROM claims
+                    WHERE contact=? AND state='accepted' AND kind=? AND value=? COLLATE NOCASE""",
+                        (row['ids'][0],row['kind'],row['value'])).fetchone():
+                    raise ValueError('This profile changed. Review the message again.')
                 continue
             key=(*row['ids'],social.STATES.get(row['value'],'friendship'))
             if key in reviewed or row['revision']!=social.revision(db,row['ids']):
@@ -347,6 +392,10 @@ def save(server,item):
     previous=memories[0] if len(memories)==1 else saved[0] if len(saved)==1 else None
     keys=previous['ids'] if previous else sorted({k for i in selected for k in draft['rows'][i]['ids']})
     server.captures[session]=dict(context={k:draft['names'][k] for k in keys},previous=previous)
+    server.captures.move_to_end(session)
+    if len(server.captures)>24:
+        server.captures.popitem(last=False)
+    server.capture_drafts.pop(item['token'],None)
     return dict(saved=True,links=links) if links else dict(saved=True)
 
 

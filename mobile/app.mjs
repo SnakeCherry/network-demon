@@ -21,8 +21,9 @@ function transaction(store,action,write=false) {
     tx.oncomplete=()=>resolve(request.result)
   })
 }
-let pasted=false
+let pasted=false, chatVersion=0
 function clearChat() {
+  chatVersion++
   pasted=false
   $('#query').rows=1
   for(const box of document.querySelectorAll('.photoReview[data-token]')){
@@ -378,6 +379,7 @@ async function chatAction({tool,term},text){
 }
 
 async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={}) {
+  const version=chatVersion
   const original=q.trim()
   q=original.replace(/[\u200B\u200E\u200F\u2060\uFEFF]/g,'').replace(/\s+/g,' ').trim()
     .replace(/^(?:hey|hi|okay|ok|um|uh)[, ]+(?=(?:who|what|why|where|how|do|can|could|would|tell|show|remind|find)\b)/i,'')
@@ -395,6 +397,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
       if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
       const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
       result=await bridge.ask(named,(interpret||voiceFrame)?original:null,session.focus,choices)
+      if(version!==chatVersion)return
       if(result?.tool)result={...await chatAction(result,original),identities:result.identities}
       if(result&&!result.network&&!result.rows.length&&/^(No matching|Which person)/.test(result.message||'')){
         const local=memory(snapshot.people,q,session.focus)
@@ -407,7 +410,6 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
         const local=session.answer(snapshot.people,named)
         if(local.rows.length===1 && local.subject===local.rows[0].id){
           result={...local,message:'Showing your last synced profile.'}
-          bridge.reset()
         }
       }
       if(result){
@@ -418,6 +420,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     }
     finally {clearTimeout(waiting);$('#sendQuestion').textContent='Send';$('#sendQuestion').disabled=false}
   }
+  if(version!==chatVersion)return
   result??=session.answer(snapshot.people,q)
   $('#start').hidden=true
   const frame=create('article','')
@@ -582,6 +585,7 @@ $('#query').addEventListener('keydown',e=>{
 })
 $('#search').onsubmit=async e=>{
   e.preventDefault()
+  const version=chatVersion
   const field=$('#query'),text=field.value.trim()
   const send=$('#sendQuestion')
   if(send.disabled||!text)return
@@ -593,7 +597,9 @@ $('#search').onsubmit=async e=>{
     frame.scrollIntoView()
     send.disabled=field.disabled=true
     try{
-      if(await bridge.reviewPaste(text,box)){
+      const reviewing=await bridge.reviewPaste(text,box)
+      if(version!==chatVersion)return
+      if(reviewing){
         field.value=''
         field.rows=1
         pasted=false

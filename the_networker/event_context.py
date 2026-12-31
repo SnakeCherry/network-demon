@@ -49,7 +49,9 @@ def prepare(server,item,reply):
     if not server.desktop or not reply.get('token') or not reply.get('changes'):
         return
     with server.lock:
-        draft=server.captures.get(item.get('session'))
+        from .chat_capture import get_draft
+        request=dict(session=item.get('session'),token=reply['token'])
+        draft=get_draft(server,request)
         if not draft or draft.get('token')!=reply['token']:
             return
         memories=[(i,row['value']) for i,row in enumerate(draft['rows'])
@@ -58,7 +60,7 @@ def prepare(server,item,reply):
         batch=memories[offset:offset+4]
         result=classify(server.planner,[text for _,text in batch])
         with server.lock:
-            if server.captures.get(item['session']) is not draft:
+            if get_draft(server,request) is not draft:
                 return
             for pos,(kind,place) in result.items():
                 i=batch[pos][0]

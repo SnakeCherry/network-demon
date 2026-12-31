@@ -57,6 +57,32 @@ class ChatCapture(TestCase):
         self.assertEqual(len([n for n in graph.build(self.db)['nodes'] if n.startswith('memory:')]),2)
         self.assertEqual(self.db.execute('SELECT count(*) FROM shared_events').fetchone()[0],2)
 
+    def test_independent_drafts_can_be_saved_out_of_order(self):
+        first=self.propose('May enjoys flying',change('likes',['May'],'flying'))
+        second=self.propose('May likes skiing',change('likes',['May'],'skiing'))
+        skipped=self.propose('May likes walking',change('likes',['May'],'walking'))
+        with self.assertRaises(ValueError):
+            chat_capture.save(self.host,dict(session='other',token=first['token'],selected=[0]))
+        chat_capture.cancel(self.host,dict(session='s',token=skipped['token']))
+        self.save(second,0)
+        self.save(first,0)
+        for draft in (first,second,skipped):
+            with self.assertRaises(ValueError):
+                self.save(draft,0)
+        self.assertEqual({r[0] for r in self.db.execute('SELECT value FROM claims')},{'flying','skiing'})
+
+    def test_repeated_or_cancelled_drafts_cannot_save(self):
+        self.host.sessions={}
+        first=self.propose('May enjoys flying',change('likes',['May'],'flying'))
+        second=self.propose('May likes flying',change('likes',['May'],'flying'))
+        self.save(first,0)
+        with self.assertRaises(ValueError):
+            self.save(second,0)
+        draft=self.propose('May enjoys dancing',change('likes',['May'],'dancing'))
+        chat_capture.cancel(self.host,dict(session='s'))
+        with self.assertRaises(ValueError):
+            self.save(draft,0)
+
     def test_shared_edit_and_stale_correction(self):
         self.save(self.propose('May and Erik sailed',change('memory',['May','Erik'],'They sailed')),0)
         draft=self.propose('Correction, they skated',change('memory',['May','Erik'],'They skated'),intent='correct')
