@@ -118,7 +118,7 @@ def route(server,item):
                     if reading.get('intent')=='update' and any(
                             v in social_chat.social.STATES for v in reading.get('labels') or []):
                         return social_chat.route(server,item,reading)
-                personal=chat_capture.profile_facts(server.planner,text)
+                personal=None if possible_pair else chat_capture.profile_facts(server.planner,text)
                 return chat_capture.interpret(server,item,personal=personal)
             except chat_capture.Ambiguous as error:
                 with server.lock:
@@ -177,8 +177,8 @@ def candidate(db,key):
             if not domain:
                 continue
             value=local[:2]+'…@'+domain
-        elif kind=='discussion':
-            value='You discussed '+value
+        elif kind=='discussion' and len(value)>80:
+            value=value[:77].rsplit(' ',1)[0]+'…'
         elif kind=='met':
             value='Met at '+value
         if value.casefold() not in {v.casefold() for v in clues}:

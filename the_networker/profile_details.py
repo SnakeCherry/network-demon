@@ -60,7 +60,7 @@ def change(db,key,item):
         else:
             entries=list(lookup.evidence(store.profile(db,key)))
             fact=next((e for e in entries if e['kind']==kind and e['value']==old and lookup.citation(e)==ref),None)
-            if not fact or fact.get('position',{}).get('inferred'):
+            if not fact or fact.get('derived') or fact.get('position',{}).get('inferred'):
                 raise ValueError(STALE)
             if new and any(e['kind']==kind and e['value']==new for e in entries):
                 raise ValueError('That detail is already saved.')

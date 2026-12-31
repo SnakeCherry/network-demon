@@ -371,8 +371,9 @@ class Handler(import_review.Handler):
                     else:
                         result=pasted_chat.recap(self.server,item.get('turns'),item.get('linkedin') is True)
                 elif item.get('action')=='interpret' and hasattr(self.server,'planner'):
-                    from . import chat_route
+                    from . import chat_route,event_context
                     result=chat_route.route(self.server,item)
+                    event_context.prepare(self.server,item,result)
                 elif item.get('action')=='ask' and hasattr(self.server,'planner'):
                     from . import query_model
                     question=item.get('question')
@@ -381,6 +382,10 @@ class Handler(import_review.Handler):
                     # Model sees the question only. Never hold SQLite while generating.
                     plan=self.server.planner.plan(question)
                     item['question']=query_model.rewrite(question,plan)
+                    if self.server.desktop and (plan and plan[0] in ('meeting','education') or
+                                                'meet' in question.casefold()):
+                        from . import event_context
+                        event_context.index(self.server)
                     with self.server.lock:
                         if not plan and query_model.query_plan.compound(question):
                             from . import verified_search

@@ -33,3 +33,7 @@ jo.entries=[{kind:'connection',value:'Sam West'}]
 assert.equal(view().kind,'named')
 assert.equal(projectPairs([...people,{...sam,id:5}]).size,0)
 assert.equal(projectPairs([sam],{statuses:[{...pair,dating:'Dating'}]}).size,0)
+jo.entries=[{kind:'relationship',value:'Acquaintance'}]
+assert.equal(view().rank,1)
+assert.equal(view().kind,'named')
+assert.equal(view(history).rank,0)

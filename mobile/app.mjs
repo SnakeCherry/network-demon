@@ -214,6 +214,11 @@ function detailEditor(person,entry,refresh){
   const value=create('div',entry.value)
   const meta=create('small',[label,source,...(entry.sources||[]),entry.date].filter(Boolean).join(' · '))
   info.append(meta,value)
+  if(entry.fromMemory){
+    info.append(create('small','From “'+entry.fromMemory+'”. Edit the shared memory to correct it.'))
+    row.append(info)
+    return row
+  }
   if(entry.statusTarget){
     row.append(info)
     bridge.pairEditor(row,snapshot.people.find(p=>p.id===person.id)||person,entry.statusTarget,()=>refresh(row))
@@ -438,7 +443,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
         frame.append(link)
       }
       const source=e.ref.includes('chat:linkedin:')?'LinkedIn recap':e.ref==='Confirmed by you'?e.ref:e.ref.match(/(?:import|workcheck):([^: ]+)/)?.[1]||'Saved note'
-      sources.append(create('div',[e.value,source,...(e.sources||[]),e.date].filter(Boolean).join(' · ')))
+      sources.append(create('div',[e.fromMemory||e.value,e.fromMemory?'Shared memory':source,...(e.sources||[]),e.date].filter(Boolean).join(' · ')))
     }
     if(bridge&&full&&result.rows.length===1&&result.subject===person.id){
       if(bridge.desktop()){
