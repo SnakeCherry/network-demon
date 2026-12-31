@@ -1,4 +1,5 @@
 """Explicit, symmetric relationship decisions separate from co-appearance evidence."""
+import json
 from . import identity
 
 DATING = 'Dating'
@@ -23,13 +24,20 @@ def current(db, focus=None):
     return pairs
 
 
+def revisions(db):
+    """One version per pair, including when the last action cleared a decision."""
+    tokens={}
+    for locator,eid,removed in db.execute("""SELECT locator,max(id),retired_at IS NOT NULL
+          FROM evidence_versions WHERE origin IN ('friendships','pair_status')
+          GROUP BY origin,locator ORDER BY max(id)"""):
+        a,b=json.loads(locator)[:2]
+        key=f'{a}:{b}'
+        tokens[key]=tokens.get(key,'')+str(eid)+('d' if removed else 'a')
+    return tokens
+
+
 def revision(db,ids):
-    """Match a reviewed pair against the version that was shown, including withdrawals."""
-    a,b=sorted(ids)
-    return tuple(tuple(r) for r in db.execute("""SELECT id,retired_at FROM evidence_versions WHERE
-        (origin='friendships' AND locator=json_array(?,?)) OR
-        (origin='pair_status' AND locator IN (json_array(?,?,'dating'),json_array(?,?,'friendship')))
-        ORDER BY id""",(a,b,a,b,a,b)))
+    return revisions(db).get('{}:{}'.format(*sorted(ids)),'')
 
 
 def apply(db,a,b,label,*,quote=None,original=None):
