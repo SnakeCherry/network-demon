@@ -75,3 +75,18 @@ The interactive projection keys links by identity, resolves plain names only
 when unique, and refreshes when either the contact information or the private
 layer changes. A save returns both contact IDs so the confirmation can take
 you to the exact pair. Profile names remain the visible identifiers.
+
+## Meeting people at an event
+
+A meeting, an event organiser and a school are different facts. On the Mac a
+short local model pass proposes a named meeting or shared school for each
+memory with the owner present. It must copy the name from that memory. Chat
+shows the proposed context before approval. A search for people met at an event
+matches each whole encounter, including equivalent spacing. A conversation
+about the event does not count as meeting there.
+
+The search index references the memory and its version. Older memories are
+checked in small batches during relevant searches. Editing the source
+invalidates the old interpretation immediately. Deleting a memory removes its
+entry. Participant tags from media alone never create school attendance or
+meeting claims. The offline phone file omits these private memories.
