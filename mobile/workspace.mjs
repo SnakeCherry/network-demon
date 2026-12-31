@@ -912,6 +912,8 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
   }
   return {network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),
   matchMeeting:name=>post({action:'encounter-matches',name}),
+  brief:target=>post({action:'brief',...target}),
+  talkingPoint:id=>post({action:'talking-point',id}),
   async saveMeeting(entry){
     const result=await post({...entry,action:'save-encounter'})
     await sync(true)
