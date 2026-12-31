@@ -11,6 +11,8 @@ from . import image_input, lookup, store
 
 
 def position_fields(entry):
+    if entry.get('from_memory'):
+        return dict(fromMemory=entry['from_memory'])
     return {'position': entry['position']} if entry.get('position') else {}
 
 
@@ -46,7 +48,7 @@ def snapshot(db, *, topics=()):
     for person in profiles.values():
         entries = [dict(kind=e['kind'], value=e['value'], date=e['created'][:10],
                         ref=lookup.citation(e), **position_fields(e)) for e in lookup.evidence(person)
-                   if not e.get('citation','').startswith(('chat:linkedin:','export:')) and e['kind'] not in ('email', 'phone', 'website', 'contact_note', 'detail', 'memory', 'location', 'email_context', 'email_topic')]
+                   if not e.get('from_memory') and not e.get('citation','').startswith(('chat:linkedin:','export:')) and e['kind'] not in ('email', 'phone', 'website', 'contact_note', 'detail', 'memory', 'location', 'email_context', 'email_topic')]
         entries.extend(links.get(person['id'],[]))
         for entry in entries:
             related = suggested.get((person['id'],entry['kind'],entry['value']))
