@@ -41,6 +41,13 @@ def connect(path, *, uri=False, check_same_thread=True):
             SELECT -e.id AS id,m.contact,'memory' AS kind,e.value,e.quote,e.created,
                    'shared event '||e.id||' v'||e.version AS source
             FROM shared_events e JOIN event_members m ON e.id=m.event;
+        CREATE TABLE IF NOT EXISTS memory_context(
+            event INTEGER PRIMARY KEY REFERENCES shared_events ON DELETE CASCADE,version INTEGER NOT NULL,
+            kind TEXT NOT NULL CHECK(kind IN ('met','education','other')),place TEXT NOT NULL);
+        CREATE VIEW IF NOT EXISTS indexed_events AS
+            SELECT d.*,s.speaker,c.kind AS context_kind,c.place AS context_name
+            FROM event_details d JOIN shared_events s ON s.id=-d.id
+            LEFT JOIN memory_context c ON c.event=s.id AND s.version=c.version;
         CREATE TABLE IF NOT EXISTS friendships(
             a INTEGER NOT NULL REFERENCES contacts,b INTEGER NOT NULL REFERENCES contacts,
             weight INTEGER NOT NULL CHECK(weight IN (1,2,3)),updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -398,12 +405,13 @@ def network_profiles(db, *, include_edges=False):
     db.execute("SAVEPOINT network_snapshot")
     try:
         people = {}
-        for row in db.execute("""SELECT a.id AS person,a.name,a.blocked,c.* FROM active_contacts a
+        for row in db.execute("""SELECT a.id AS person,a.name,a.blocked,c.*,
+                                 NULL AS speaker,NULL AS context_kind,NULL AS context_name FROM active_contacts a
                                  LEFT JOIN claims c ON c.contact=a.id AND c.state='accepted'
                                  UNION ALL
                                  SELECT a.id,a.name,a.blocked,e.id,e.contact,e.kind,e.value,e.quote,e.source,
-                                        '', 'accepted',e.created,NULL
-                                 FROM event_details e JOIN active_contacts a ON a.id=e.contact
+                                        '', 'accepted',e.created,NULL,e.speaker,e.context_kind,e.context_name
+                                 FROM indexed_events e JOIN active_contacts a ON a.id=e.contact
                                  ORDER BY 1,4"""):
             person = people.setdefault(row['person'], dict(id=row['person'], name=row['name'],
                                        blocked=row['blocked'], history=[], claims=[]))
@@ -462,7 +470,7 @@ def profile(db, key):
         "SELECT id,data FROM images WHERE state='accepted' AND contact=?", (key,))]
     claims = [dict(r) for r in db.execute(
         "SELECT * FROM claims WHERE state='accepted' AND contact=? ORDER BY id", (key,))]
-    claims.extend(dict(r) for r in db.execute("SELECT * FROM event_details WHERE contact=?",(key,)))
+    claims.extend(dict(r) for r in db.execute("SELECT * FROM indexed_events WHERE contact=?",(key,)))
     result = dict(person, history=history, images=evidence, claims=claims,
                   relationship=relationships.timeline(history))
     from . import social
