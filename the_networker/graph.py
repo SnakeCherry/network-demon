@@ -50,7 +50,7 @@ def build(db):
                 nodes.setdefault(target,dict(label=label,kind='memory'))
             elif kind in ('connection', 'introduction'):
                 targets = [str(item['target'])] if item.get('target') else names.get(normal(label), [])
-                if item.get('unresolved') or len(targets)!=1 or targets[0] not in nodes:
+                if item.get('unresolved') or item.get('unbound') or len(targets)!=1 or targets[0] not in nodes:
                     unresolved.append(dict(ref, name=label, candidates=targets))
                     continue
                 target = targets[0]

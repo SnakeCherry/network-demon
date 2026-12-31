@@ -42,9 +42,11 @@ def migrate(db):
             choices=names[row['value'].casefold()]
             # A baseline predates the reliable history. Leave it for manual review.
             target=next(iter(choices)) if len(choices)==1 and not baseline else None
-            while target in merges:
+            seen=set()
+            while target in merges and target not in seen:
+                seen.add(target)
                 target=merges[target]
-            targets[key]=target if target!=row['contact'] else None
+            targets[key]=target if target!=row['contact'] and target not in seen else None
     for claim in pending:
         bind(db,claim,targets.get(claim))
 
@@ -64,3 +66,26 @@ def confirm(db,person,claim,target,expected):
         bind(db,claim,resolve(db,person,expected,target))
         identity.invalidate(db,(person,target))
     return dict(saved=True)
+
+
+def note_targets(db,people):
+    """A free-text mention lacks a selected ID. Require one possible identity across history."""
+    connections=[(key,entry) for key,p in people.items() for entry in p['relationship'].get('connection',[])]
+    if not connections:
+        return
+    names=defaultdict(set)
+    merges=dict(db.execute('SELECT old,kept FROM merges'))
+    active=dict(db.execute('SELECT id,name FROM active_contacts'))
+    for key,name in db.execute("""SELECT DISTINCT payload->>'id',payload->>'name'
+                                  FROM evidence_versions WHERE origin='contacts'"""):
+        visited=set()
+        while key in merges and key not in visited:
+            visited.add(key)
+            key=merges[key]
+        names[name.casefold()].add(key)
+    for key,entry in connections:
+        choices=names[entry['value'].casefold()]
+        if len(choices)==1 and (target:=next(iter(choices))) in active and target!=key:
+            entry.update(value=active[target],target=target)
+        else:
+            entry['unbound']=True

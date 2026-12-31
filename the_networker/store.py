@@ -480,6 +480,8 @@ def network_profiles(db, *, include_edges=False):
     for key, person in people.items():
         person["held"] = None in holds or key in holds
         person["relationship"] = relationships.timeline(person["history"])
+    from . import contact_links
+    contact_links.note_targets(db,people)
     return (people,citations,links) if include_edges else people
 
 
@@ -501,6 +503,8 @@ def profile(db, key):
     from . import social
     social.suppress(db,{key:result})
     affiliations.attach(db,{key: result},key)
+    from . import contact_links
+    contact_links.note_targets(db,{key:result})
     return result
 
 

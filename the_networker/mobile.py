@@ -11,6 +11,8 @@ from . import image_input, lookup, store
 
 
 def position_fields(entry):
+    if entry.get('unbound'):
+        return dict(unbound=True)
     if entry.get('unresolved'):
         return dict(unresolved=entry['claim'])
     if entry.get('target'):
