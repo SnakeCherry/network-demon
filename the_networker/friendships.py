@@ -88,14 +88,6 @@ def query(db,text,*,related=None,private=False):
         if weight>=minimum and weight>found.get(other,(-1,''))[0]:
             found[other]=(weight,edge['quote'] if weight else 'Named connection')
     from . import chat_people
-    if ids[0]==chat_people.primary(db):
-        for contact,value in db.execute("""SELECT contact,value FROM claims JOIN active_contacts ON contact=active_contacts.id
-                WHERE kind='relationship' AND state='accepted' AND lower(value) IN ('friend','close friend')"""):
-            if str(contact) in ended:
-                continue
-            weight=3 if value.casefold()=='close friend' else 2
-            if weight>=minimum and weight>found.get(str(contact),(-1,''))[0]:
-                found[str(contact)]=(weight,value)
     if not minimum:
         from . import photo_faces
         if private:

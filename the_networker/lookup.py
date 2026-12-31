@@ -50,6 +50,15 @@ def recorded(profile):
             continue
         entry = dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
                      claim=c['id'], citation=c['source'], created=c['created'])
+        if c['kind']=='connection':
+            target=c.get('bound_id')
+            if target is not None:
+                if not c.get('bound_name') or target==profile['id']:
+                    continue
+                entry['value']=c['bound_name']
+                entry['target']=target
+            else:
+                entry['unresolved']=True
         if c['kind']=='memory':
             entry['speaker']=bool(c.get('speaker'))
             if entry['speaker'] and c.get('context_kind') in ('met','education') and c.get('context_name'):
@@ -112,7 +121,9 @@ def evidence(profile):
         topic=item['value'].casefold()
         if item['kind']=='relationship' and profile.get('former_owner_friend') and topic in ('friend','close friend','acquaintance'):
             continue
-        if item['kind'] in ('connection','introduction') and ' '.join(topic.split()) in profile.get('former_connections',()):
+        if item.get('target') in profile.get('former_ids',()):
+            continue
+        if not item.get('target') and item['kind'] in ('connection','introduction') and ' '.join(topic.split()) in profile.get('former_connections',()):
             continue
         if topic in latest and item['kind'] in ('likes','past_interest'):
             if latest[topic][1] and item['kind']=='likes' and (

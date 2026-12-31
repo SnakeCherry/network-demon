@@ -26,7 +26,7 @@ def current(db, focus=None):
 def revision(db,ids):
     """Match a reviewed pair against the version that was shown, including withdrawals."""
     a,b=sorted(ids)
-    return tuple(r[0] for r in db.execute("""SELECT id FROM current_evidence WHERE
+    return tuple(tuple(r) for r in db.execute("""SELECT id,retired_at FROM evidence_versions WHERE
         (origin='friendships' AND locator=json_array(?,?)) OR
         (origin='pair_status' AND locator IN (json_array(?,?,'dating'),json_array(?,?,'friendship')))
         ORDER BY id""",(a,b,a,b,a,b)))
@@ -79,18 +79,20 @@ def merge(db,keep,duplicate):
 def suppress(db,people):
     """Hide obsolete owner-friend claims and named ties without erasing their sources."""
     from . import chat_people
-    ended=db.execute("""SELECT s.a,s.b,x.name,y.name FROM pair_status s
+    states=db.execute("""SELECT s.a,s.b,x.name,y.name,1 FROM pair_status s
         JOIN active_contacts x ON s.a=x.id JOIN active_contacts y ON s.b=y.id
-        WHERE s.kind='friendship'""").fetchall()
-    if not ended:
+        WHERE s.kind='friendship'
+        UNION ALL SELECT a,b,NULL,NULL,0 FROM active_friendships""").fetchall()
+    if not states:
         return
     owner=chat_people.primary(db)
-    for a,b,first,second in ended:
+    for a,b,first,second,ended in states:
         for key,other,name in ((a,b,second),(b,a,first)):
             if key not in people:
                 continue
-            people[key].setdefault('former_ids',[]).append(other)
-            people[key].setdefault('former_connections',[]).append(' '.join(name.casefold().split()))
+            if ended:
+                people[key].setdefault('former_ids',[]).append(other)
+                people[key].setdefault('former_connections',[]).append(' '.join(name.casefold().split()))
             if owner==other:
                 people[key]['former_owner_friend']=True
 
