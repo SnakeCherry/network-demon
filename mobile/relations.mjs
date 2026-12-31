@@ -26,9 +26,9 @@ export function projectPairs(people,network={}){
           link.manual=e.weight
           link.confirmed=e.date
         }else link.named=true
-      }else if(e.kind==='relationship'&&['friend','close friend'].includes(normal(e.value))){
+      }else if(e.kind==='relationship'&&['acquaintance','acquaintances','friend','close friend'].includes(normal(e.value))){
         const link=pair(p.id,owner)
-        if(link)link.personal=normal(e.value)==='friend'?2:3
+        if(link)link.personal=Math.max(link.personal||0,({'friend':2,'close friend':3})[normal(e.value)]||1)
       }
     }
     if(!network.media)for(const media of p.photos||[]){

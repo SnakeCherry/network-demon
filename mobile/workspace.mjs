@@ -822,6 +822,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         const info=add(line,'span')
         add(info,'strong',change.label+(change.inferred?' · Suggested':''))
         if(change.before)add(info,'small','Previously · '+change.before.people.join(', ')+' — '+change.before.value)
+        if(change.context)add(info,'small',(change.context.kind==='met'?'Where you met':'Shared school')+' · '+change.context.place)
         if(draft.linkedin){
           recap=add(info,'textarea')
           recap.setAttribute('aria-label','LinkedIn recap')
@@ -851,7 +852,17 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         for(const control of box.querySelectorAll('button,input,select'))control.disabled=true
         try{
           const result=await post({action:'save-capture',session:current,token:draft.token,selected,levels,recap:recap?.value.replace(/\s+/g,' ').trim()})
-          box.replaceChildren('Saved '+selected.length+(selected.length===1?' change.':' changes.'))
+          const frame=box.closest('article')
+          frame?.querySelectorAll('.identityLine small').forEach(clue=>clue.remove())
+          const heading=frame?.querySelector(':scope > p')
+          if(heading)heading.textContent='Saved'
+          box.replaceChildren()
+          for(const i of selected){
+            const change=draft.changes[i]
+            if(change.levels)continue
+            const value=recap?.value.trim()||change.value
+            add(box,'p',change.label+' · '+value)
+          }
           await sync(true)
           const shown=new Set()
           for(const {left,right,label} of result.links||[]){
@@ -923,7 +934,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
         if(draft.rename||draft.choices)return identityReview(draft,request)
         identities=draft.identities||[]
         if(draft.rows)return draft
-        if(draft.token)return {...captureReview(draft),identities}
+        if(draft.token)return {...captureReview(draft),identities:identities.map(p=>({...p,clues:p.clues?.filter(c=>c.includes('…@')||c.startsWith('••••'))}))}
         if(draft.tool==='review'||draft.tool==='unmatched')return await chatReview(draft.tool==='unmatched')
         if(draft.tool)return draft
         if(draft.question)q=draft.question
