@@ -109,3 +109,11 @@ to require review for ambiguous old links is deliberately conservative.
 [MemTxn](https://arxiv.org/abs/2607.27834) and
 [MemConflict](https://arxiv.org/abs/2605.20926) motivate checking revisions at
 write time and testing both the record and the answer after corrections.
+
+A promotion repeats the employer. A job move may repeat the title. In either
+case the pair is new evidence. The local store compares the combination of
+role and organisation for the same person and source record. Saving just the
+new title leaves it unpaired. Another import of the same position adds source
+references. [TGID (IJCNLP-AACL 2026)](https://aclanthology.org/2026.aacl-long.298/)
+studies how to keep arguments tied to the correct event instance. Here, the
+contact ID and source record provide a small, explicit boundary for that task.

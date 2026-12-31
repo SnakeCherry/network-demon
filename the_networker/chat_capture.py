@@ -2,6 +2,7 @@
 import re
 import secrets
 import time
+from . import positions
 from collections import OrderedDict
 from . import store, identity, enrichment, lookup, friendships, chat_people, social
 
@@ -182,7 +183,7 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
                 before=dict(ids=sorted(ids),value=current)
         elif kind!='memory':
             key=next(iter(ids))
-            if db.execute("SELECT 1 FROM claims WHERE contact=? AND kind=? AND value=? COLLATE NOCASE AND state='accepted'",
+            if kind not in positions.FIELDS and db.execute("SELECT 1 FROM claims WHERE contact=? AND kind=? AND value=? COLLATE NOCASE AND state='accepted'",
                           (key,kind,value)).fetchone():
                 continue
             if kind=='location' and not before:
@@ -205,7 +206,20 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
                 row['legacy']=legacy_detail(db,text,row['ids'])
         if row not in rows:
             rows.append(row)
-    return rows
+    paired=positions.pairings(db,((i,r['ids'][0],text,r['kind'],r['value']) for i,r in enumerate(rows)))
+    reviewed=[]
+    for i,row in enumerate(rows):
+        if row['kind'] in positions.FIELDS and not row['before']:
+            if i in paired:
+                other,existing=paired[i]
+                if existing:
+                    continue
+                row['with']=rows[other]['kind']
+            elif db.execute("""SELECT 1 FROM claims WHERE contact=? AND kind=?
+                  AND value=? COLLATE NOCASE AND state='accepted'""",(row['ids'][0],row['kind'],row['value'])).fetchone():
+                continue
+        reviewed.append(row)
+    return reviewed
 
 
 def drafts(server):
@@ -314,6 +328,8 @@ def save(server,item):
             if store.contact(db,key)['name']!=name:
                 raise ValueError('A profile changed. Review the message again.')
         reviewed=set()
+        paired=positions.pairings(db,((i,r['ids'][0],draft['text'],r['kind'],r['value'])
+            for i,r in enumerate(draft['rows']) if i in selected and r.get('with')))
         for index in sorted(set(selected)):
             row=draft['rows'][index]
             if row['kind']!='link':
@@ -323,6 +339,9 @@ def save(server,item):
                     if any(participants(db,r[0])==set(row['ids']) and
                            (not row['before'] or r[0]!=row['before']['ref']) for r in matching):
                         raise ValueError('This memory is already saved.')
+                elif index in paired:
+                    if paired[index][1]:
+                        raise ValueError('This position was already saved.')
                 elif not row['before'] and db.execute("""SELECT 1 FROM claims
                     WHERE contact=? AND state='accepted' AND kind=? AND value=? COLLATE NOCASE""",
                         (row['ids'][0],row['kind'],row['value'])).fetchone():
@@ -380,7 +399,7 @@ def save(server,item):
                     (before['ref'],key,kind,before['value'])).rowcount:
                     raise ValueError('This fact changed. Review it again.')
                 source=('chat:linkedin:' if draft.get('linkedin') else 'chat ')+secrets.token_hex(6)
-                if kind in ('employer','role','former','education'):
+                if index in paired:
                     source=batch
                 ref=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                     VALUES(?,?,?,?,?,?,'accepted',CURRENT_TIMESTAMP)""",

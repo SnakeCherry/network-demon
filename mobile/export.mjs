@@ -38,7 +38,7 @@ export function renderExport(box,preview,people,post,sync){
     field.rows=3
     field.maxLength=1000
     field.value=item.value
-    if(item.duplicate)add(section,'small','Already saved. Select to attach this source.')
+    const duplicate=add(section,'small','Already saved. Select to attach this source.')
     if(item.names.length>1)add(section,'small',item.linked?.length?'Some participants already have a saved connection.':'Possible connection through this memory. No friendship will be added.')
     if(item.followup)add(section,'p',item.followup)
     const source=add(section,'details')
@@ -49,12 +49,19 @@ export function renderExport(box,preview,people,post,sync){
     keep.type='checkbox'
     function compare(){
       const person=people.find(p=>p.id===Number(selectors[0].value))
-      const known=item.compare?.[selectors[0].value]||item.previous||person?.entries.filter(e=>e.kind===item.kind).map(e=>e.value)||[]
+      const normal=value=>value.toLowerCase().trim().replace(/\s+/g,' ').replace(/[.!?]+$/,'')
+      const prior=item.prior?.[selectors[0].value]
+      const same=prior?.some(e=>normal(e.value)===normal(field.value))
+      const current=item.compare?.[selectors[0].value]||item.previous||[]
+      const known=prior?(same?[]:[...prior.map(e=>e.value+' ('+e.day+')'),...current.filter(v=>v.endsWith('(this file)'))]):
+        current.length?current:person?.entries.filter(e=>e.kind===item.kind).map(e=>e.value)||[]
+      duplicate.hidden=!(item.duplicate&&normal(item.value)===normal(field.value))
       keep.checked=false
       conflict.hidden=!known.length||!['role','location','education','relationship','employer'].includes(item.kind)
       conflict.replaceChildren(keep,' Keep both on record. Existing details: '+known.join(', '))
     }
     compare()
+    field.addEventListener('input',compare)
     selectors[0].onchange=compare
     return ()=>checked.checked?{index,ids:selectors.map(s=>Number(s.value)),value:field.value.trim().replace(/\s+/g,' '),keepBoth:keep.checked}:null
   })
