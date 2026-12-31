@@ -1,5 +1,6 @@
 import {contactLabels} from './newprofile.mjs'
 import {meeting} from './meeting.mjs'
+import {renderBrief} from './brief.mjs'
 import {atlas} from './atlas.mjs'
 import {describe,profileSections} from './profile.mjs'
 import {workspace,connectedApp,draw,portrait,identityLine} from './workspace.mjs'
@@ -338,6 +339,10 @@ function newMeeting(entry={}){
 }
 function reviewMeeting(box,entry){
   meeting(box,entry,{bridge,identityLine,open:id=>ask('Tell me about #'+id),again:newMeeting,
+    saved:(person,data,box)=>{
+      session.focus=person.id
+      quickBrief(box,person.id)
+    },
     phone:async name=>{
       box.replaceChildren()
       const action=await chatAction({tool:'new_contact',byPhone:true})
@@ -348,7 +353,31 @@ function reviewMeeting(box,entry){
 }
 $('#atEvent').onclick=()=>newMeeting()
 
-async function chatAction({tool,term,entry,byPhone},text){
+function quickBrief(parent,id){
+  const button=create('button','Quick brief','bare')
+  button.onclick=()=>openBrief({id})
+  parent.append(button)
+}
+function openBrief(target){
+  const frame=create('article','')
+  $('#chat').append(frame)
+  session.focus=target.id||null
+  loadBrief(frame,target)
+  frame.scrollIntoView({block:'start'})
+}
+async function loadBrief(box,target){
+  box.textContent='Looking through your saved interactions…'
+  try{
+    const data=await bridge.brief(target)
+    if(!box.isConnected)return
+    box.replaceChildren()
+    renderBrief(box,data,{profile:id=>ask('Tell me about #'+id),portrait,brief:openBrief,graph:showOnGraph,
+                          log:newMeeting,question:bridge.talkingPoint})
+  }catch(e){box.textContent=e.message}
+}
+async function chatAction({tool,term,entry,byPhone,id,event},text){
+  if(tool==='brief'&&bridge?.desktop())
+    return {rows:[],subject:id,render:box=>loadBrief(box,event?{event}:{id})}
   if(bridge?.desktop()&&(tool==='encounter'||tool==='new_contact'&&!byPhone))
     return {rows:[],render:box=>reviewMeeting(box,entry||{})}
   if(tool==='queue'){
@@ -469,7 +498,15 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     frame.append(open)
   }
   if(result.network)renderNetwork(frame,result)
-  else for(const [i,person] of result.rows.entries()){
+  else if(bridge?.desktop()&&result.rows.length>1&&result.rows.every(p=>p.entries.some(e=>e.kind==='met'))){
+    const events=new Set(result.rows.flatMap(p=>p.entries.filter(e=>e.kind==='met').map(e=>e.value)))
+    if(events.size===1){
+      const all=create('button','Brief me on everyone here')
+      all.onclick=()=>openBrief({event:[...events][0]})
+      frame.append(all)
+    }
+  }
+  if(!result.network)for(const [i,person] of result.rows.entries()){
     const card=create('button',(result.rows.length>1?(i+1)+'. ':'')+person.name,'result')
     card.dataset.person=person.id
     card.onclick=()=>ask('Tell me about #'+person.id)
@@ -487,6 +524,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
       for(const text of lines)card.append(create('span',text))
     }
     frame.append(card)
+    if(bridge?.desktop()&&!saved?.primarySelf&&(full||person.entries.some(e=>e.kind==='met')))quickBrief(frame,person.id)
     const recap=create('section','','recap')
     frame.append(recap)
     if(!person.entries.length)frame.append(create('p','You’ve saved this contact. Add a note about how you met.'))

@@ -209,3 +209,20 @@ dialog.newProfile::backdrop{background:#12393266}
 .meetingMatch .identityLine{margin:0}
 .meetingActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 @media(max-width:490px){.meetingFields{grid-template-columns:minmax(0,1fr)}}
+.briefCard{margin:12px 0;background:#fffefa;border:1px solid #ceded1;border-radius:22px;padding:clamp(16px,3vw,28px);overflow-wrap:anywhere}
+.briefHead{display:grid;align-items:center;gap:3px}
+.briefs .briefHead .briefName{font:500 1.6rem/1.25 Georgia,serif;text-align:left;min-height:0;background:transparent;color:var(--green);padding:0;margin:0;display:flex;align-items:center;gap:12px}
+.briefCard h4{margin:1rem 0 .25rem;font-size:.92rem;color:#32684e}
+#chat .briefCard p{margin:.35rem 0;line-height:1.5}
+.briefCard small{display:block;margin-top:.35rem}
+.briefTopics{background:#e9f1e5;padding:13px 16px;border-radius:14px;margin:1rem 0}
+.briefTopics h4{margin-top:0}
+.briefTopics p+p{border-top:1px solid #cbdcc8;padding-top:.4rem}
+.briefPeers,.briefActions{display:flex;flex-wrap:wrap;gap:.5rem}
+.briefs .briefCard .briefPeer{background:#f0f5ef;color:#143e38;text-align:left;margin:0;max-width:100%;overflow-wrap:anywhere}
+.briefPeer small{font-weight:400}
+.briefActions button{padding:8px 12px}
+.briefCard .briefActions button.bare{background:transparent;color:var(--green);margin:0}
+.briefs .briefTopics button.bare:disabled{margin:4px 0 0;padding:0;min-height:0;text-decoration:none;opacity:1;color:#49605b;background:transparent;font-weight:400}
+html{scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+@media(min-width:900px){html{scroll-padding-bottom:110px}}

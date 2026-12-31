@@ -123,3 +123,23 @@ new title leaves it unpaired. Another import of the same position adds source
 references. [TGID (IJCNLP-AACL 2026)](https://aclanthology.org/2026.aacl-long.298/)
 studies how to keep arguments tied to the correct event instance. Here, the
 contact ID and source record provide a small, explicit boundary for that task.
+
+## Preparing to meet someone again
+
+Open **Quick brief** from a contact, a meeting receipt or an event result.
+Ask Chat what to talk about when you see someone again, or request a briefing
+on everyone from an event. One read of the current network supplies the
+connections. Only two explicit links to the same contact ID make a mutual
+contact. An actual introduction or recorded meeting can supply the owner's
+side of that link. A photo, a school, matching surnames or an employer cannot.
+
+Briefs separate conversation content from saved dates and sources. The Mac
+can suggest a question using a phrase from a specific saved interaction.
+Suggestions disappear with the conversation, and changing the evidence while
+the model is working discards the result. An ended friendship or an outreach
+hold pauses suggestions. Nothing is sent.
+
+[PGMem](https://aclanthology.org/2026.emnlp-main.1891/) and
+[GRACE-Mem](https://aclanthology.org/2026.akbc-1.21/) informed the choice to
+retrieve person-specific evidence before generating a question and to keep
+the source available for inspection.
