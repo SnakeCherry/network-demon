@@ -36,6 +36,7 @@ LINKED = re.compile(
     r"(?:linked|connected|related) to|who (?:knows|might know)|who does (.+?) know$) *(.+)?", re.I)
 PERSON = [
     (r"what (?:does|do|did) (.+?) (?:like|enjoy)|what (?:is|was) (.+?) interested in", ('likes',)),
+    (r"where did I meet (.+)", ('met',)),
     (r"how did I meet (.+)", ('met', 'relationship')),
     (r"how do I know (.+)", ('met', 'relationship', 'email_context', 'email_topic')),
     (r"what (?:does|do) (.+?) speciali[sz]e in", ('specialism', 'role', 'work')),

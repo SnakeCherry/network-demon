@@ -21,6 +21,7 @@ LABELS = {
 HELP = ('offer', 'specialism', 'work', 'role', 'introduction', 'employer', 'former', 'affiliation')
 CURRENT_WORK = re.compile(r'^who (?:currently works?|works? now|still works?|is currently employed) (?:at|for) ',re.I)
 QUESTIONS = [
+    (r"(?:did i meet|have i met|i met|met) (?:at|through|during|via|in|on)", ('met',)),
     (r"(?:currently works?|works? now|still works?|is currently employed) (?:at|for)", ('employer',)),
     (r'shared memories about', ('memory',)),
     (r"runs|leads|heads", ("role",)),
@@ -34,7 +35,7 @@ QUESTIONS = [
 
 
 def citation(item):
-    if item.get('kind')=='memory':
+    if item.get('kind')=='memory' or item.get('from_memory'):
         return item['citation']
     if item.get('weight'):
         return 'Confirmed by you'
@@ -49,6 +50,16 @@ def recorded(profile):
             continue
         entry = dict(kind=c['kind'], value=c['value'], quote=c['quote'], note=0,
                      claim=c['id'], citation=c['source'], created=c['created'])
+        if c['kind']=='memory':
+            entry['speaker']=bool(c.get('speaker'))
+            if entry['speaker'] and c.get('context_kind') in ('met','education') and c.get('context_name'):
+                yield dict(entry,kind=c['context_kind'],value=c['context_name'],derived=True,
+                           from_memory=c['value'])
+            elif entry['speaker'] and not c.get('context_kind'):
+                # A literal event predicate works even before the local semantic index is ready.
+                place=re.match(r"(?:we|i)\s+(?:first\s+)?met\s+(?:at|in|through|during|on)\s+([^,.!?]+)",c['value'],re.I)
+                if place:
+                    yield dict(entry,kind='met',value=place[1],derived=True,from_memory=c['value'])
         position = c.get('position')
         if position and position.get('inferred'):
             # The original title remains editable. The institution link is a read-only projection.
@@ -177,7 +188,15 @@ FILLER=set('who what where when did do does have i we me my with at on to in tog
 
 
 def event_terms(text):
-    return {ORDINALS.get(w,w) for w in re.findall(r'\w+',text.casefold()) if w not in FILLER}
+    return {'met' if w=='meet' else ORDINALS.get(w,w) for w in re.findall(r'\w+',text.casefold()) if w not in FILLER}
+
+
+def same_place(words,groups):
+    # Compare whole names after punctuation and spacing changes (e.g. RiverCon vs River Con).
+    # Preserve order and repeated words. Never allow arbitrary in-word substring matches.
+    def normal(s):
+        return ''.join(w for w in re.findall(r'\w+',s.casefold()) if w!='the')
+    return any(normal(name) and normal(words)==normal(name) for name in groups)
 
 
 def find(db, question, *, scope=None):
@@ -213,6 +232,15 @@ def find(db, question, *, scope=None):
                 tokens = set(re.findall(r'[\w+#]+', value.casefold()))
                 candidates.append((item, tokens))
         terms = set().union(*(words for _, words in candidates))
+        if kinds==('met',):
+            # The whole place must be backed by one encounter.
+            places=re.split(r'\s+or\s+',re.sub(r'^who\s+(?:did i meet|have i met|i met|met) (?:at|through|during|via|in|on)\s+',
+                                                '',question.strip(),flags=re.I),flags=re.I)
+            hits=[e for e,words in candidates if any(group<=words for group in groups)
+                  or same_place(e['value'],places)]
+            if hits:
+                results.append(dict(person,entries=hits))
+            continue
         satisfied = [group for group in groups if group <= terms]
         if not satisfied:
             if requested:
