@@ -39,7 +39,27 @@ def reasons(name,fields):
     return list(dict.fromkeys(reasons))
 
 
+def revisions(db):
+    """Use version identifiers in the stamp without disclosing private evidence in the list."""
+    versions=defaultdict(list)
+    for key,eid in db.execute("""SELECT payload->>'contact',id FROM current_evidence
+              WHERE origin IN ('claims','notes','contact_imports','images')
+            UNION ALL SELECT payload->>'target',id FROM current_evidence WHERE origin='claim_targets'
+            UNION ALL SELECT payload->>'a',id FROM current_evidence WHERE origin IN ('pair_status','friendships')
+            UNION ALL SELECT payload->>'b',id FROM current_evidence WHERE origin IN ('pair_status','friendships')
+            UNION ALL SELECT m.contact,v.id FROM event_members m JOIN current_evidence v
+              ON v.locator=json_array(m.event) AND v.origin IN ('shared_events','photo_events')
+            UNION ALL SELECT n.contact,v.id FROM notes n JOIN current_evidence v
+              ON v.payload->>'note'=n.id AND v.origin IN ('corrections','reviews')
+            UNION ALL SELECT i.contact,v.id FROM contact_imports i JOIN current_evidence v
+              ON v.payload->>'receipt'=i.id AND v.origin IN ('chat_evidence','chat_recaps','import_photo_links')
+            ORDER BY 2"""):
+        versions[key].append(eid)
+    return versions
+
+
 def scan(db):
+    versions=revisions(db)
     fields=defaultdict(lambda:defaultdict(list))
     for key,kind,value in db.execute("""SELECT contact,kind,value FROM claims WHERE state='accepted'
             AND kind IN ('email','phone','website','affiliation','education','connected_on') ORDER BY id"""):
@@ -47,7 +67,12 @@ def scan(db):
     sources=defaultdict(set)
     for key,source in db.execute("SELECT contact,source FROM contact_imports WHERE state='attached'"):
         sources[key].add(source)
-    linked={key for pair in db.execute('SELECT a,b FROM active_friendships') for key in pair}
+    linked={key for pair in db.execute("""SELECT a,b FROM active_friendships UNION SELECT a,b FROM pair_status
+            UNION SELECT c.contact,t.target FROM claim_targets t JOIN claims c ON t.claim=c.id
+              WHERE c.state='accepted'""") for key in pair}
+    memories={r[0] for r in db.execute('SELECT DISTINCT contact FROM event_members')}
+    details={r[0] for r in db.execute("""SELECT DISTINCT contact FROM claims WHERE state='accepted'
+        AND kind NOT IN ('email','phone','website','affiliation','education','connected_on')""")}
     notes={r[0] for r in db.execute('SELECT DISTINCT contact FROM notes')}
     kept=dict(db.execute('SELECT contact,fingerprint FROM cleanup_kept'))
     rows=[]
@@ -60,7 +85,11 @@ def scan(db):
         if 'whatsapp' in sources[key]:
             context.append('Linked WhatsApp chat')
         if key in linked:
-            context.append('Recorded friendship')
+            context.append('Saved connection')
+        if key in memories:
+            context.append('Shared memories or media')
+        if key in details:
+            context.append('Other saved profile details')
         if key in notes:
             context.append('Saved notes')
         if values['connected_on']:
@@ -69,7 +98,7 @@ def scan(db):
             context.append('Education recorded')
         item=dict(id=key,name=name,reasons=why,context=context,sources=sorted(sources[key]),
                   details=[v for kind in ('phone','email','website','affiliation') for v in values[kind]])
-        stamp=hashlib.sha256(json.dumps(item,sort_keys=True).encode()).hexdigest()
+        stamp=hashlib.sha256(json.dumps([item,versions[key]],sort_keys=True).encode()).hexdigest()
         if kept.get(key)!=stamp:
             rows.append(dict(item,stamp=stamp))
     return sorted(rows,key=lambda row:bool(row['context']))
