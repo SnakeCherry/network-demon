@@ -185,14 +185,18 @@ def remember(db,key,item,*,quick=False,current=False):
         if store.contact(db,key)['name']!=item.get('person'):
             raise ValueError('Reopen this profile before saving.')
         if kind=='connection':
-            matches=list(db.execute('SELECT id,name FROM active_contacts WHERE name=? COLLATE NOCASE',(value,)))
-            if len(matches)!=1 or matches[0]['id']==key:
-                raise ValueError('Choose a different person with a unique full name.')
-            value=matches[0]['name']
+            from . import contact_links
+            target=contact_links.resolve(db,key,value,item.get('target'))
+            value=store.contact(db,target)['name']
+        source=('current-study:' if current else 'profile detail ')+day.isoformat()
+        if kind=='connection':
+            source+=' link '+str(target)
         change=db.execute("""INSERT OR IGNORE INTO claims(contact,kind,value,quote,source,stamp,state,created,decided)
           VALUES(?,?,?,?,?,?,'accepted',?,CURRENT_TIMESTAMP)""",
-          (key,kind,value,value,('current-study:' if current else 'profile detail ')+day.isoformat(),enrichment.revision(db,key),day.isoformat()))
+          (key,kind,value,value,source,enrichment.revision(db,key),day.isoformat()))
         if change.rowcount:
+            if kind=='connection':
+                contact_links.bind(db,change.lastrowid,target)
             identity.invalidate(db,(key,key))
         else:
             raise ValueError('This detail was already recorded or withdrawn for that date.')

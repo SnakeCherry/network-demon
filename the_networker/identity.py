@@ -53,6 +53,7 @@ def merge(db, keep, duplicate):
         invalidate(db, (keep, duplicate))
         from . import friendships
         friendships.merge(db,keep,duplicate)
+        db.execute("UPDATE claim_targets SET target=? WHERE target=?",(keep,duplicate))
         db.execute('UPDATE shared_events SET version=version+1 WHERE id IN (SELECT event FROM event_members WHERE contact=?)',(duplicate,))
         db.execute('UPDATE OR IGNORE video_sightings SET contact=? WHERE contact=?',(keep,duplicate))
         db.execute('DELETE FROM video_sightings WHERE contact=?',(duplicate,))

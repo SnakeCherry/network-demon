@@ -4,7 +4,7 @@ profile_dismissals cleanup_kept notes reviews corrections images tg_inbox
 mail_messages mail_recipients import_photos import_photo_links chat_recaps
 chat_evidence chat_memories chat_followups chat_topics chat_topic_mentions
 chat_topic_history""".split()
-UPGRADES = {3: ['pair_status']}
+UPGRADES = {3: ['pair_status'], 4: ['claim_targets']}
 TABLES = ORIGINAL + [table for tables in UPGRADES.values() for table in tables]
 NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
