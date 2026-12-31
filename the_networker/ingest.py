@@ -6,6 +6,7 @@ import secrets
 import time
 from . import chat_people, enrichment, export_reader, identity, lookup, store
 from .chat_recall import GUIDANCE
+from . import positions
 
 KINDS=['discussion','memory','relationship','education','role','employer','location','likes','offer','detail']
 SCHEMA=dict(type='object',additionalProperties=False,required=['findings'],properties=dict(
@@ -122,16 +123,31 @@ def preview(server,path,filename):
     return review(server,filename,digest,results,list(dict.fromkeys(label for label,_ in groups)))
 
 
+CONFLICT_FIELDS=('employer','location','role','relationship','education')
+
+
+def prior_facts(db,key,kind):
+    return [dict(value=e['value'],day=e['created'][:10],ref=reference(e))
+            for e in lookup.evidence(store.profile(db,key))
+            if e['kind']==kind and not e.get('position',{}).get('inferred')]
+
+
+def witness(row):
+    return (row['source'],row['rows'][0]) if len(row['rows'])==1 else None
+
+
 def review(server,filename,digest,results,sources):
     with server.lock:
         db=server.db
         proposals={}
         for row in results:
             row['options']=[candidates(db,n) for n in row['names']]
-            if row['kind'] in ('employer','location','role','relationship','education'):
+            if row['kind'] in CONFLICT_FIELDS:
                 row['compare']={}
+                row['prior']={}
                 for candidate in row['options'][0]:
                     key=candidate['id']
+                    row['prior'][key]=prior_facts(db,key,row['kind'])
                     _,prior=existing(db,[key],row['kind'],row['value'])
                     proposed=proposals.setdefault((key,row['kind']),[])
                     row['compare'][key]=prior+[v+' (this file)' for v in proposed if normal(v)!=normal(row['value'])]
@@ -143,6 +159,10 @@ def review(server,filename,digest,results,sources):
                 if len(ids)>1:
                     row['linked']=[list(r) for r in db.execute('SELECT a,b FROM active_friendships')
                                    if r[0] in ids and r[1] in ids]
+        paired=positions.pairings(db,((i,r['options'][0][0]['id'],witness(r),r['kind'],r['value'])
+            for i,r in enumerate(results) if len(r['options'])==1 and len(r['options'][0])==1))
+        for i,(other,ref) in paired.items():
+            results[i].update(partner=other,duplicate=bool(ref))
         token=secrets.token_hex(16)
         drafts=server.import_drafts
         drafts[token]=(time.monotonic(),filename,digest,results)
@@ -162,9 +182,29 @@ def save(server,item):
     if not isinstance(selected,list) or not selected:
         raise ValueError('Choose a finding to save.')
     added=repeated=0
-    positions={}
+    origins={}
     with db:
         db.execute('BEGIN IMMEDIATE')
+        # Validate the entire selection against the same snapshot, before applying any writes.
+        selected_positions=[]
+        included=set()
+        for choice in selected:
+            i=choice.get('index') if isinstance(choice,dict) else None
+            if type(i)!=int or not 0<=i<len(findings) or i in included:
+                raise ValueError('Check the selected finding.')
+            included.add(i)
+            row=findings[i]
+            ids=choice.get('ids')
+            if row['kind'] in CONFLICT_FIELDS:
+                if not isinstance(ids,list) or len(ids)!=1 or type(ids[0])!=int:
+                    raise ValueError('Check the person selected.')
+                key=ids[0]
+                if row['prior'].get(key)!=prior_facts(db,key,row['kind']):
+                    raise ValueError('The profile changed. Review the updated details before saving.')
+                if not isinstance(choice.get('value'),str):
+                    raise ValueError('Check the proposed text.')
+                selected_positions.append((i,key,witness(row),row['kind'],choice['value'].strip()))
+        paired=positions.pairings(db,selected_positions)
         for choice in selected:
             i=choice.get('index') if isinstance(choice,dict) else None
             if type(i)!=int or not 0<=i<len(findings):
@@ -182,6 +222,10 @@ def save(server,item):
                 raise ValueError('Check the proposed text.')
             value=value.strip()
             ref,previous=existing(db,ids,kind,value)
+            if i in paired:
+                ref=paired[i][1]
+                if ref:
+                    previous=[]
             if previous and choice.get('keepBoth') is not True:
                 raise ValueError('Review the existing values before adding another.')
             source=f"{filename} · {row['source']} · records "+', '.join(map(str,row['rows']))
@@ -197,9 +241,9 @@ def save(server,item):
                 ref=-event
             else:
                 origin='export:'+secrets.token_hex(8)
-                if kind in ('employer','role','education') and len(row['rows'])==1:
-                    witness=(ids[0],row['source'],row['rows'][0])
-                    origin=positions.setdefault(witness,'export:position:'+secrets.token_hex(12))
+                if i in paired:
+                    source_pair=(ids[0],witness(row))
+                    origin=origins.setdefault(source_pair,'export:position:'+secrets.token_hex(12))
                 ref=db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
                    VALUES(?,?,?,?,?,?,'accepted',CURRENT_TIMESTAMP)""",
                    (ids[0],kind,value,source,origin,enrichment.revision(db,ids[0]))).lastrowid
