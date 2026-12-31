@@ -91,6 +91,12 @@ invalidates the old interpretation immediately. Deleting a memory removes its
 entry. Participant tags from media alone never create school attendance or
 meeting claims. The offline phone file omits these private memories.
 
+In Chat, write an introduction or choose **Log a meeting**. Review the name,
+event, discussion and next step. Pick the existing profile if you recognise it
+or confirm a separate person. You can create a contact with just their name.
+**Another person here** carries the event forward and clears everything
+else. A meeting is evidence that you met, without specifying friendship.
+
 ## Identity when a name changes
 
 A contact's primary key is the endpoint for a confirmed link. Both the old
