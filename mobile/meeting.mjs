@@ -66,6 +66,7 @@ export function meeting(box,entry,{bridge,identityLine,open,again,phone,saved}){
         choice.setAttribute('aria-pressed','false')
         identityLine(choice,person)
         choice.onclick=()=>select(person,choice)
+        if(person.id===entry.id&&input===entry.name)select(person,choice)
       }
       if(people.length===total){
         const create=add(matches,'button','Create a separate contact','bare')
