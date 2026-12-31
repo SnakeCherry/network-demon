@@ -82,6 +82,9 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item,*,planned=None):
     db=server.db
     name=item.get('action')
+    if server.desktop and name=='confirm-link':
+        from . import contact_links
+        return contact_links.confirm(db,item.get('id'),item.get('claim'),item.get('target'),item.get('expected'))
     if server.desktop and name in ('phone-usb','phone-on','phone-off','phone-status','open-tailscale'):
         if name=='phone-usb':
             server.phone.android(server)

@@ -20,6 +20,7 @@ export function projectPairs(people,network={}){
   for(const p of people){
     for(const e of p.entries){
       if(e.kind==='connection'){
+        if(e.unresolved)continue
         const link=pair(p.id,e.target||names.get(normal(e.value)))
         if(!link)continue
         if(e.target&&e.weight){

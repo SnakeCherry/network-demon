@@ -915,6 +915,9 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     const result=await post({...data,action:'remember'})
     await sync()
     return result
+  },async confirmLink(id,claim,target){
+    await post({action:'confirm-link',id,claim,target:target.id,expected:target.name})
+    await sync(true)
   },async checkWork(data){
     const result=await post({...data,action:'check-work'})
     await sync()
