@@ -149,6 +149,7 @@ export function profileSections(person){
     add('',[unique(jobs.sort((a,b)=>Number(a.kind==='role')-Number(b.kind==='role')).map(e=>e.value)).join(' · ')])
   }
   const statuses=take(['pair_status'])
+  const followups=take(['followup'])
   add('Relationships',statuses.filter(e=>e.status==='Dating').map(e=>e.value))
   add('Past relationships',statuses.filter(e=>e.status!=='Dating').map(e=>e.value))
   add('How you know '+person.name.split(' ')[0],prose(take(['relationship','met'])))
@@ -159,6 +160,6 @@ export function profileSections(person){
   add('Other details',prose(remaining))
   const question=person.entries.find(e=>e.followup)?.followup
   const offer=discussed.find(e=>e.kind==='offer')
-  if(question||offer)add('Something to follow up on',[question||'What came of the offer to help with '+offer.value+'?'])
+  add('Something to follow up on',[...followups.map(e=>e.value),question|| (offer?'What came of the offer to help with '+offer.value+'?':'')].filter(Boolean))
   return sections
 }
