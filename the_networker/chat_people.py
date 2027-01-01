@@ -96,6 +96,17 @@ def bind_question(db,text,choices=None):
     from .chat_route import candidate
     name,aliases=owner()
     clean=text.strip().rstrip('?.!').casefold()
+    # A bare source qualifier identifies a profile, not a message search.
+    source=re.fullmatch(r"([\w’' -]+) from linkedin",clean)
+    if source:
+        term=source[1].strip()
+        imported={row[0] for row in db.execute(
+            "SELECT contact FROM contact_imports WHERE source='linkedin' AND state='attached'")}
+        ids=[key for key in matches(db,term) if key in imported]
+        if len(ids)==1:
+            return dict(question='Tell me about '+str(ids[0]),identities=[candidate(db,ids[0])])
+        if ids:
+            return dict(read=True,choices=[dict(candidate(db,key),question='Tell me about '+str(key)) for key in ids])
     if name and clean in ('who am i','what is my name',"what's my name",'what’s my name'):
         key=primary(db)
         return dict(message='You’re '+name+'.',identities=[candidate(db,key)] if key else [])
