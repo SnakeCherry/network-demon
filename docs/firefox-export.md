@@ -22,4 +22,6 @@ Use `./"Export LinkedIn Chats.command" --limit 1` to try one thread or `./"Expor
 
 ### If WhatsApp pauses on a conversation
 
+Look for **WhatsApp exporter v3** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
+
 Terminal names the failed step without logging conversation text. Before a download starts, close any menus or dialogs, leave the chat list in place, and press Return to retry. Type q to stop. If a download has already started, the exporter stops on timeout to avoid assigning a late ZIP to another conversation. Check Firefox downloads before restarting. Completed files are reused.
