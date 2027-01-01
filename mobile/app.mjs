@@ -431,7 +431,7 @@ async function chatAction({tool,term,entry,byPhone,id,event},text){
   }}
 }
 
-async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={}) {
+async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={},focus=session.focus) {
   const version=chatVersion
   const original=q.trim()
   q=original.replace(/[\u200B\u200E\u200F\u2060\uFEFF]/g,'').replace(/\s+/g,' ').trim()
@@ -447,9 +447,9 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     $('#sendQuestion').disabled=true
     const waiting=setTimeout(()=>{ $('#sendQuestion').textContent='Thinking…' },450)
     try {
-      if(session.focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+session.focus)
-      const named=session.focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+session.focus):q
-      result=await bridge.ask(named,(interpret||voiceFrame)?original:null,session.focus,choices)
+      if(focus)q=q.replace(/^what (?:did we|have we) (?:discuss(?:ed)?|talk(?:ed)? about)[?.!]*$/i,'What did I discuss with #'+focus)
+      const named=focus&&!/of (them|those|these)/i.test(q)?q.replace(/\b(he|she|they|him|her|them)\b/i,'#'+focus):q
+      result=await bridge.ask(named,(interpret||voiceFrame)?original:null,focus,choices)
       if(version!==chatVersion)return
       if(result?.tool)result={...await chatAction(result,original),identities:result.identities}
       if(result&&!result.network&&!result.rows.length&&/^(No matching|Which person)/.test(result.message||'')){

@@ -6,6 +6,13 @@ from the_networker import chat_people,chat_capture,chat_route,store,workspace,qu
 
 
 class People(TestCase):
+    def test_linkedin_profile_qualifier(self):
+        self.db.execute("""INSERT INTO contact_imports(source,digest,occurrence,data,state,contact)
+            VALUES('linkedin','e',1,'{}','attached',4)""")
+        result=chat_route.route(self.host,dict(text='Jo from LinkedIn'))
+        self.assertEqual(result['question'],'Tell me about 4')
+        self.host.planner.predict.assert_not_called()
+
     def setUp(self):
         self.db=store.connect(':memory:')
         self.addCleanup(self.db.close)

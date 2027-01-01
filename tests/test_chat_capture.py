@@ -219,3 +219,42 @@ class ChatCapture(TestCase):
         self.host.planner.predict.return_value=dict(tool='linkedin_recap',term='May West')
         result=chat_route.route(self.host,dict(text='What did May West and I discuss on LinkedIn?',session='s'))
         self.assertEqual([e['value'] for e in result['rows'][0]['entries']],[recap])
+
+
+class SharedContact(TestCase):
+    def setUp(self):
+        self.db=store.connect(':memory:')
+        self.addCleanup(self.db.close)
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Alex Hall'),('Chris Lee'),('Sam West')")
+        self.host=SimpleNamespace(db=self.db,desktop=True,planner=Mock(),captures=OrderedDict(),lock=RLock())
+
+    def route(self,text,**kwargs):
+        from the_networker import chat_route
+        return chat_route.route(self.host,dict(session='s',text=text,**kwargs))
+
+    def test_two_independent_links_only_after_review(self):
+        from unittest.mock import patch
+        with patch('the_networker.chat_people.primary',return_value=3):
+            draft=self.route('Alex and I both know Chris Lee.')
+            self.host.planner.predict.assert_not_called()
+            self.assertEqual(len(draft['changes']),2)
+            self.assertFalse(self.db.execute('SELECT * FROM friendships').fetchall())
+            chat_capture.save(self.host,dict(session='s',token=draft['token'],selected=[0,1]))
+            self.assertEqual([tuple(r) for r in self.db.execute('SELECT a,b,weight FROM friendships ORDER BY a')],
+                             [(1,2,1),(2,3,1)])
+            self.assertNotIn('token',self.route('She and I both know Chris',focus=1))
+
+    def test_focus_and_ambiguity(self):
+        self.assertIn('name',self.route('He and I both know Chris')['message'])
+        self.db.execute("INSERT INTO contacts(name) VALUES ('Chris Jones')")
+        text='He and I both know Chris'
+        self.assertEqual(len(self.route(text,focus=1)['choices']),2)
+        draft=self.route(text,focus=1,choices={'chris':dict(id=2,name='Chris Lee')})
+        self.assertEqual(draft['changes'][0]['people'],['Alex Hall','Chris Lee'])
+        self.assertEqual(draft['changes'][1]['value'],'Acquaintance')
+
+    def test_questions_are_not_updates(self):
+        self.host.planner.predict.return_value=None
+        self.assertNotIn('token',self.route('Alex and I both know Chris?'))
+        self.host.planner.predict.assert_called()
