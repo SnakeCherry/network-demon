@@ -126,10 +126,14 @@ def popup(driver,*labels):
     """,list(labels))
 
 
-def export_one(driver,title,element,folder,timeout):
+def export_one(driver,title,element,folder,timeout,*,progress=lambda stage:None,check_only=False):
+    progress('opening conversation')
     element.click()
+    progress('checking conversation heading')
     step('matching the open conversation heading',lambda:chat_open(driver,title),25)
+    progress('opening chat menu')
     step('finding the three-dot chat menu',lambda:chat_menu(driver)).click()
+    progress('locating Export chat')
     try:
         export=step('finding Export chat in the conversation menu',lambda:popup(driver,'Export chat'))
     except ExportTimeout:
@@ -139,16 +143,25 @@ def export_one(driver,title,element,folder,timeout):
         driver.switch_to.active_element.send_keys(Keys.ESCAPE)
         step('closing the unsupported menu',lambda:not popup(driver,'Clear chat','Delete chat','Block','Exit group','Report'))
         raise UnsupportedChat from None
+    progress('opening export dialog')
     export.click()
+    progress('selecting All messages')
     all_messages=step('finding All messages in the export dialog',
                       lambda:popup(driver,'All messages','All messages in this chat','All time'))
     if all_messages.get_attribute('aria-checked')!='true':
         all_messages.click()
+    progress('locating enabled Export button')
     submit=step('finding the enabled Export button',lambda:popup(driver,'Export'))
     if not chat_open(driver,title):
         raise ExportTimeout('rechecking the conversation before download')
+    if check_only:
+        print('Ready to export. Check complete without downloading or importing.',flush=True)
+        return None
+    progress('clicking Export')
     submit.click()
+    progress('waiting for a complete ZIP download')
     result=step('waiting for a complete ZIP download',lambda:downloaded(folder),timeout)
+    progress('validating downloaded ZIP')
     with zipfile.ZipFile(result) as archive:
         if archive.testzip() is not None:
             raise ValueError('Damaged ZIP')
@@ -221,14 +234,23 @@ def run(args):
             nonlocal saved,skipped,failed
             check()
             target=output/(key+'.zip')
-            if target.exists() and zipfile.is_zipfile(target):
+            if not args.check and target.exists() and zipfile.is_zipfile(target):
                 completed.append(target)
                 skipped+=1
                 return False
+            stage='starting'
+            def progress(label):
+                nonlocal stage
+                stage=label
+                if not saved or args.verbose:
+                    print(f'Chat {key[:10]} · {label}',flush=True)
             try:
                 while True:
                     try:
-                        result=export_one(driver,title,element,folder,args.timeout)
+                        result=export_one(driver,title,element,folder,args.timeout,
+                                          progress=progress,check_only=args.check)
+                        if args.check:
+                            return True
                         break
                     except ExportTimeout as exc:
                         print(f'Chat {key[:10]} timed out while {exc}.',flush=True)
@@ -244,12 +266,14 @@ def run(args):
                             raise RuntimeError('Cannot safely retry. Restart with the same output folder.')
                         element=matches[0]
             except UnsupportedChat:
+                if args.check:
+                    raise RuntimeError('The first conversation has no Export chat option.')
                 failed+=1
                 print(f'Export unavailable for {key[:10]}. Skipping.',flush=True)
                 return False
             except (TimeoutError,WebDriverException,ValueError) as exc:
                 failed+=1
-                print(f'Could not verify chat {key[:10]} ({type(exc).__name__}).',flush=True)
+                print(f'Chat {key[:10]} stopped while {stage} ({type(exc).__name__}).',flush=True)
                 # A late download must never be attributed to the next chat.
                 raise RuntimeError('Stopped safely. Check Firefox and retry with the same output folder.') from None
             result.rename(target)
@@ -259,7 +283,7 @@ def run(args):
             time.sleep(1)
             return True
         wait_for(lambda:driver.execute_script(ROWS),60)
-        stopped=scan(driver,'main',save,args.limit)
+        stopped=scan(driver,'main',save,1 if args.check else args.limit)
         if not stopped:
             check()
             driver.execute_script("document.querySelector('#pane-side').scrollTop=0")
@@ -305,11 +329,14 @@ def run(args):
 
 
 def main():
+    print('WhatsApp exporter v3 · guided diagnostics',flush=True)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=Path.home()/'Downloads'/'WhatsApp Exports')
     parser.add_argument('--limit',type=int,default=0,help='Stop after this many new exports (default unlimited)')
     parser.add_argument('--timeout',type=int,default=300,help='Seconds to wait for each ZIP')
+    parser.add_argument('--verbose',action='store_true',help='Print each stage for every chat')
     mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--check',action='store_true',help='Check the first export dialog without downloading or importing')
     mode.add_argument('--import-only',action='store_true',help='Import all completed ZIPs in the output folder without Firefox')
     mode.add_argument('--export-only',action='store_true',help='Download without updating Live contacts')
     args=parser.parse_args()
