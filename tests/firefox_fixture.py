@@ -53,9 +53,11 @@ with tempfile.TemporaryDirectory() as tmp:
         """)
         row=driver.execute_script('return document.querySelectorAll("[role=row]")[1]')
         export_one(driver,'B',row,folder,10).rename(root/'alternate.zip')
+        driver.execute_script("const r=modal.querySelector('input');r.checked=true;r.parentElement.onclick=()=>{window.reclicked=true}")
         stages=[]
         assert export_one(driver,'B',row,folder,10,check_only=True,progress=stages.append) is None
         assert not list(folder.iterdir()) and stages[-1]=='locating enabled Export button'
+        assert not driver.execute_script('return window.reclicked')
         print('Verified visible heading, unlabelled popup and More options variant.')
         print('Six Firefox downloads verified, including duplicate titles and scrolling.')
     finally:
