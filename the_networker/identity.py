@@ -39,13 +39,21 @@ def invalidate(db, ids):
                   AND note IN (SELECT id FROM notes WHERE contact IN (?,?))""", ids)
 
 
-def merge(db, keep, duplicate):
+def merge(db, keep, duplicate, *, expected=None):
     from . import store
     if keep == duplicate:
         raise ValueError('Choose two different contacts')
     with db:
         db.execute('BEGIN IMMEDIATE')
         a, b = store.contact(db, keep), store.contact(db, duplicate)
+        from . import contact_icons
+        if expected is not None:
+            if tuple(contact_icons.checked(db,p) for p in expected)!=(keep,duplicate):
+                raise ValueError("Check the selected contacts.")
+        icon=contact_icons.current(db,keep) or contact_icons.current(db,duplicate)
+        if icon:
+            db.execute("INSERT OR REPLACE INTO contact_icons VALUES (?,?)",(keep,icon))
+        db.execute("DELETE FROM contact_icons WHERE contact=?",(duplicate,))
         if db.execute("""SELECT 1 FROM notes LEFT JOIN reviews ON reviews.note=notes.id
                          WHERE contact IN (?,?) AND (state IS NULL OR state IN ('pending','rejected'))""",
                       (keep, duplicate)).fetchone():

@@ -151,7 +151,7 @@ def inspect(server,raw=None,*,video=None):
     token=secrets.token_hex(16)
     with server.lock:
         drafts=server.photo_drafts
-        drafts[token]=(time.monotonic(),digest,[v.astype('<f4').tobytes() for v,_ in faces],sightings)
+        drafts[token]=(time.monotonic(),digest,[v.astype('<f4').tobytes() for v,_ in faces],sightings,[thumb for _,thumb in faces] if not sightings else [])
         while len(drafts)>12:
             drafts.popitem(last=False)
     return dict(token=token,sampled=sampled,references=len(set(k for k,_ in gallery)),
@@ -190,6 +190,10 @@ def save(server,item):
             if (not sightings and key in chosen) or store.contact(db,key)['name']!=tag.get('name'):
                 raise ValueError('Check for duplicate or changed contacts.')
             chosen[key]=vector
+            if not sightings and len(extra)>1 and extra[1] and item.get('useIcons') is True:
+                from . import contact_icons
+                if not contact_icons.current(db,key):
+                    contact_icons.put(db,key,extra[1][index])
         if not chosen:
             raise ValueError('Identify at least one person.')
         label='Appeared together in a photo' if len(chosen)>1 else 'Identified in a photo'

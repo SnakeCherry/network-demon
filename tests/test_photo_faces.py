@@ -132,3 +132,31 @@ class PhotoReview(TestCase):
             self.host.photo_drafts['clip']=(time.monotonic(),str(index),[bytes(512)],[{1}])
             workspace.action(self.host,dict(action='save-photo',token='clip',tags=[tag]))
         self.assertEqual(photo_faces.pairs(self.db),[])
+
+class Portraits(TestCase):
+    def setUp(self):
+        self.db=store.connect(':memory:')
+        self.addCleanup(self.db.close)
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES ('Jo'),('Jo Bell')")
+        self.host=SimpleNamespace(db=self.db,desktop=True,photo_drafts={})
+        self.a,self.b=dict(id=1,name='Jo'),dict(id=2,name='Jo Bell')
+
+    def test_tag_and_combine(self):
+        import base64
+        from the_networker import chat_people
+        jpeg=lambda v:base64.b64encode(b'\xff\xd8\xff'+v+b'\xff\xd9').decode()
+        workspace.action(self.host,dict(action='set-icon',person=self.a,jpeg=jpeg(b'first')))
+        chat_people.decorate(self.db,[self.a])
+        original=self.a['avatar']
+        self.host.photo_drafts['x']=(time.monotonic(),'abc',[bytes(512)]*2,None,[jpeg(b'new'),jpeg(b'second')])
+        workspace.action(self.host,dict(action='save-photo',token='x',tags=[self.a,self.b],useIcons=True))
+        chat_people.decorate(self.db,[self.a,self.b])
+        self.assertEqual(self.a['avatar'],original)
+        self.assertNotEqual(self.b['avatar'],original)
+        self.assertFalse(self.db.execute('SELECT * FROM face_samples').fetchall())
+        with self.assertRaises(ValueError):
+            workspace.action(self.host,dict(action='combine-contacts',keep=self.b,duplicate=dict(self.a,name='stale')))
+        workspace.action(self.host,dict(action='combine-contacts',keep=self.b,duplicate=self.a))
+        self.assertEqual(self.db.execute('SELECT count(*) FROM active_contacts').fetchone()[0],1)
+        self.assertEqual(chat_people.decorate(self.db,[dict(id=2,name='Jo Bell')])[0]['avatar'],self.b['avatar'])
