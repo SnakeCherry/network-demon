@@ -107,23 +107,47 @@ def run(paths,ledger=LIVE):
 
 
 def check_storage(paths,ledger=LIVE):
-    """Only report exact copies in the ledger-owned archive, never the download itself."""
+    """Different ZIP metadata can wrap the same conversation transcript."""
     root=Path(str(ledger)+'.whatsapp')
-    safe=0
+    errors=(OSError,ValueError,RuntimeError,zipfile.BadZipFile,EOFError)
+    def verified(copy):
+        if copy.is_symlink() or copy.stat().st_size>MAX_ZIP:
+            raise ValueError
+        raw=copy.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=copy.stem:
+            raise ValueError
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            if archive.testzip():
+                raise ValueError
+        return raw
+
+    transcripts=None
+    exact=equivalent=0
     for path in paths:
         try:
             if path.is_symlink() or path.stat().st_size>MAX_ZIP:
                 raise ValueError
-            digest=hashlib.sha256(path.read_bytes()).hexdigest()
-            copy=root/(digest+'.zip')
-            if copy.is_symlink() or copy.samefile(path) or hashlib.sha256(copy.read_bytes()).hexdigest()!=digest:
+            raw=path.read_bytes()
+            copy=root/(hashlib.sha256(raw).hexdigest()+'.zip')
+            if copy.exists() and not copy.samefile(path):
+                verified(copy)
+                exact+=1
+                print('Verified internal copy · '+path.name)
+                continue
+            if transcripts is None:
+                transcripts={}
+                for candidate in root.glob('*.zip'):
+                    try:
+                        transcripts[describe(verified(candidate))[1]]=candidate
+                    except errors:
+                        continue
+            match=transcripts.get(describe(raw)[1])
+            if match is None or match.samefile(path):
                 raise ValueError
-            with zipfile.ZipFile(copy) as archive:
-                if archive.testzip():
-                    raise ValueError
-            safe+=1
-            print('Verified internal copy · '+path.name)
-        except (OSError,ValueError,RuntimeError,zipfile.BadZipFile):
+            equivalent+=1
+            print('Verified same transcript in a different ZIP · '+path.name)
+        except errors:
             print('Keep download · '+path.name)
-    print(f'{safe} of {len(paths)} downloads have identical verified internal copies. Nothing deleted.')
-    return safe
+    print(f'{exact} exact copies, {equivalent} matching transcripts, '
+          f'{len(paths)-exact-equivalent} unverified. Nothing deleted.')
+    return exact+equivalent
