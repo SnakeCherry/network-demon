@@ -798,7 +798,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
             }else{
               const choices={...request.choices,[draft.ambiguous]:{id:person.id,name:person.name}}
               box.replaceChildren('Selected '+person.name)
-              await ask(request.text,null,null,true,choices)
+              await ask(request.text,null,null,true,choices,request.focus)
             }
           }catch(e){
             error.textContent=e.message
