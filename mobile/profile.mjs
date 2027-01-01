@@ -114,7 +114,7 @@ export function describe(person){
   }
   if(values('likes').length)paragraphs.push(first+' likes '+join(values('likes'))+'.')
   if(values('specialism').length)paragraphs.push(first+' specialises in '+join(values('specialism'))+'.')
-  if(values('met').length)paragraphs.push('You met '+first+' at '+join(values('met'))+'.')
+  if(values('met').length)paragraphs.push('You met '+first+' at '+join(values('met').map(value=>value.replace(/^met +at +/i,'')))+'.')
   if(values('offer').length)paragraphs.push(first+' offered to help with '+join(values('offer'))+'.')
   if(values('former').length)paragraphs.push(first+' previously worked at '+join(values('former'))+'.')
   for(const kind of unique(entries.map(e=>e.kind))){
