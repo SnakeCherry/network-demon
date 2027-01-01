@@ -14,7 +14,7 @@ URL='https://web.whatsapp.com/'
 
 # Only inspect rendered sidebar rows. Virtualized rows get recycled while scrolling.
 ROWS="""
-const pane=document.querySelector('#pane-side')
+const pane=document.querySelector('[data-networker-archive]')||document.querySelector('#pane-side')
 if(!pane)return null
 const box=pane.getBoundingClientRect(), rows=[]
 for(const row of pane.querySelectorAll('[role=row], [role=listitem]')){
@@ -82,6 +82,10 @@ def downloaded(folder):
     return None
 
 
+class UnsupportedChat(Exception):
+    pass
+
+
 def export_one(driver,title,element,folder,timeout):
     element.click()
     header="document.querySelector('#main header')"
@@ -93,7 +97,15 @@ def export_one(driver,title,element,folder,timeout):
     """))
     menu.click()
     menu_scope="document.querySelector('[role=application] [role=menu], [role=menu], [data-animate-dropdown]')"
-    wait_for(lambda:control(driver,'Export chat',menu_scope)).click()
+    wait_for(lambda:driver.execute_script('return !!'+menu_scope))
+    try:
+        export=wait_for(lambda:control(driver,'Export chat',menu_scope),3)
+    except TimeoutError:
+        from selenium.webdriver.common.keys import Keys
+        driver.switch_to.active_element.send_keys(Keys.ESCAPE)
+        wait_for(lambda:driver.execute_script('return !'+menu_scope))
+        raise UnsupportedChat from None
+    export.click()
     dialog="document.querySelector('[role=dialog], [data-animate-modal-popup]')"
     all_messages=wait_for(lambda:control(driver,'All messages',dialog))
     if all_messages.get_attribute('aria-checked')!='true':
@@ -107,7 +119,8 @@ def export_one(driver,title,element,folder,timeout):
 
 
 def scan(driver,section,save,limit):
-    driver.execute_script("document.querySelector('#pane-side').scrollTop=0")
+    pane="document.querySelector('[data-networker-archive],#pane-side')" if section=='main' else "document.querySelector('[data-networker-archive]')"
+    driver.execute_script(pane+".scrollTop=0")
     time.sleep(.6)
     seen=set()
     counts={}
@@ -133,7 +146,9 @@ def scan(driver,section,save,limit):
                 bottom+=1
             else:
                 bottom=0
-                driver.execute_script("document.querySelector('#pane-side').scrollBy(0,arguments[0])",int(height*.7))
+                before=driver.execute_script("return "+pane+".scrollTop")
+                driver.execute_script(pane+".scrollBy(0,arguments[0])",int(height*.7))
+                wait_for(lambda:driver.execute_script("return "+pane+".scrollTop")!=before,3)
             time.sleep(.65)
     return False
 
@@ -169,6 +184,10 @@ def run(args):
                 return False
             try:
                 result=export_one(driver,title,element,folder,args.timeout)
+            except UnsupportedChat:
+                failed+=1
+                print(f'Export unavailable for {key[:10]}. Skipping.',flush=True)
+                return False
             except (TimeoutError,WebDriverException,ValueError) as exc:
                 failed+=1
                 print(f'Could not verify chat {key[:10]} ({type(exc).__name__}).',flush=True)
@@ -190,11 +209,32 @@ def run(args):
             """) or control(driver,'Archived',"document.querySelector('#side')")
             if archived:
                 archived.click()
+                # Require a visible archive heading and use its own scrolling list.
+                wait_for(lambda:driver.execute_script("""
+                  const heading=[...document.querySelectorAll('header *,h1,h2')]
+                    .find(e=>e.getClientRects().length && e.innerText?.trim()==='Archived')
+                  if(!heading)return false
+                  for(let parent=heading.parentElement;parent;parent=parent.parentElement){
+                    const row=[...parent.querySelectorAll('[role=row] span[title],[role=listitem] span[title]')]
+                      .find(e=>e.getClientRects().length && document.elementFromPoint(...center(e))?.closest('[role=row],[role=listitem]')===e.closest('[role=row],[role=listitem]'))
+                    if(!row)continue
+                    for(let p=row.parentElement;p&&p!==parent;p=p.parentElement){
+                      if(p.id==='pane-side'||['scroll','auto'].includes(getComputedStyle(p).overflowY)){
+                        p.dataset.networkerArchive='true'
+                        return true
+                      }
+                    }
+                  }
+                  function center(e){const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}
+                  return false
+                """))
                 time.sleep(1)
                 print('Checking archived chats…')
                 scan(driver,'archive',save,args.limit-saved)
             else:
                 print('No Archived control detected. Archived chats were not checked.')
+        if failed:
+            raise RuntimeError('Some chats could not be exported. See counts below.')
     finally:
         print(f'{saved} saved, {skipped} previously saved, {failed} failed. Output: {output}')
         driver.quit()
