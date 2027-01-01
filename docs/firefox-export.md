@@ -10,9 +10,9 @@ Both tools use visible controls. They can only capture conversations available i
 
 ## WhatsApp
 
-ZIPs go into ~/Downloads/WhatsApp Exports. The launcher attempts Archived after the main list. It imports completed and resumed downloads, checks for duplicate ZIPs and identical transcripts, and uses the app's contact matching rules. Review holds uncertain matches and separate downloads for groups or unclear speakers. Web exports omit media and disappearing or view-once messages.
+ZIPs go into ~/Downloads/WhatsApp Exports. The launcher attempts Archived after the main list. It imports completed downloads automatically, even if a later chat fails, checks for duplicate ZIPs and identical transcripts, and uses the app's contact matching rules. Review holds uncertain matches and separate downloads for groups or unclear speakers. Web exports omit media and disappearing or view-once messages.
 
-Previously completed files are reused based on list, title and occurrence. New messages in an existing conversation require a fresh output folder. Run `./scripts/export-whatsapp --output "$HOME/Downloads/WhatsApp-$(date +%Y%m%d-%H%M%S)"` to capture a new snapshot. Use `--limit 1` to try one new download, `--export-only` to skip import, or `--import-only` to process an existing folder.
+Each run downloads a fresh ZIP per chat. A changed transcript gets a new filename. Identical transcripts are skipped during import. Afterward, only Downloads files labelled **Verified internal copy** have been checked against the app’s archive. Keep the internal archive alongside the database for full-message search. Run `./scripts/export-whatsapp --check-storage` to check again without Firefox. Nothing is automatically deleted. Use `--limit 1` to try one download, `--export-only` to skip import, or `--import-only` to process an existing folder.
 
 ## LinkedIn
 
@@ -22,6 +22,6 @@ Use `./"Export LinkedIn Chats.command" --limit 1` to try one thread or `./"Expor
 
 ### If WhatsApp pauses on a conversation
 
-Look for **WhatsApp exporter v3** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
+Look for **WhatsApp exporter v4** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
 
-Terminal names the failed step without logging conversation text. Before a download starts, close any menus or dialogs, leave the chat list in place, and press Return to retry. Type q to stop. If a download has already started, the exporter stops on timeout to avoid assigning a late ZIP to another conversation. Check Firefox downloads before restarting. Completed files are reused.
+Terminal names the failed step without logging conversation text. Before a download starts, close any menus or dialogs, leave the chat list in place, and press Return to retry. Type q to stop. If a download has already started, the exporter stops on timeout to avoid assigning a late ZIP to another conversation. Check Firefox downloads before restarting. Completed transcripts are deduplicated on import.

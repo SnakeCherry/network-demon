@@ -48,3 +48,16 @@ class ExportImport(unittest.TestCase):
         with patch.object(export_browser,'profiles',return_value=paths),patch('builtins.input',side_effect=['2','']),patch('builtins.print'):
             self.assertEqual(export_browser.choose(self.root),paths[1])
             self.assertEqual(export_browser.choose(self.root),paths[1])
+
+    def test_updates_download_and_retention(self):
+        from the_networker.firefox_export import save_download
+        phone='+44 7700 900001'
+        first=save_download(self.chat('a.zip',phone),self.root,'chat')
+        self.assertEqual(export_import.ingest(self.db,[first])['linked'],1)
+        newer=save_download(self.chat('b.zip',phone,f'[11/11/26, 2:03:00 PM] {phone}: I like cooking.\n'),self.root,'chat')
+        self.assertNotEqual(first,newer)
+        self.assertEqual(export_import.ingest(self.db,[newer])['linked'],1)
+        self.assertTrue(self.db.execute("SELECT 1 FROM claims WHERE contact=1 AND value='cooking'").fetchone())
+        self.assertEqual(export_import.ingest(self.db,[newer])['duplicates'],1)
+        self.assertEqual(export_import.check_storage([first,newer],self.root/'test.db'),2)
+        self.assertEqual(export_import.check_storage([first],self.root/'other.db'),0)
