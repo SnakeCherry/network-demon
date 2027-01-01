@@ -129,7 +129,7 @@ def route(server,item):
                 entries=[dict(kind=e['kind'],value=e['value'],date=e['created'][:10],
                               ref=lookup.citation(e),label=lookup.LABELS[e['kind']])
                          for e in lookup.evidence(store.profile(server.db,key))
-                         if e['kind'] in ('discussion','exchange') and
+                         if e['kind'] in ('discussion','exchange','shared_topic') and
                          (e.get('citation','').startswith(('chat:linkedin:','import:linkedin:context')) or
                           e.get('citation','').startswith('export:') and e.get('quote','').startswith('Pasted chat · LinkedIn ·'))]
                 if not entries:

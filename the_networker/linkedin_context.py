@@ -72,6 +72,7 @@ def collect(db,z):
             messages.append((day,profile(r['SENDER PROFILE URL']),text))
         if {m[1] for m in messages}!={owner,other}:
             continue
+        speakers=defaultdict(set)
         for day,sender,text in messages:
             def remember(kind,label):
                 k=(key,kind,label)
@@ -80,6 +81,9 @@ def collect(db,z):
             for label,pattern in patterns.items():
                 if re.search(r'\b(?:'+pattern+r')\b',text,re.I):
                     remember('discussion',label)
+                    speakers[day,label].add(sender)
+                    if len(speakers[day,label])==2:
+                        remember("shared_topic",label)
     return facts
 
 

@@ -31,10 +31,11 @@ def labels(body, vocabulary):
 
 def extract(messages, outgoing=(), *, timeline=None):
     """Use outgoing turns only for activity context, never for personal attributes."""
-    facts, interests, recent, mentions = {}, {}, {}, defaultdict(dict)
+    return from_turns(ordered_turns(messages,outgoing),timeline=timeline)
+
+
+def ordered_turns(messages,outgoing):
     turns=[(d,n,t,True) for d,n,t in messages]+[(d,n,t,False) for d,n,t in outgoing]
-    bilateral=defaultdict(dict)
-    proposal=None
     ordered=[]
     for turn in sorted(turns):
         if re.search(r'\bwrong (chat|person|number|group)\b',turn[2],re.I):
@@ -42,11 +43,35 @@ def extract(messages, outgoing=(), *, timeline=None):
                 ordered.pop()
             continue
         ordered.append(turn)
+    return ordered
+
+
+def from_turns(ordered,*,timeline=None):
+    facts, interests, recent, mentions = {}, {}, {}, defaultdict(dict)
+    bilateral=defaultdict(dict)
+    proposal=None
+    agreement=None
     for position,(day,line,text,incoming) in enumerate(ordered):
         body=text.strip().replace('’',"'")
         ordinal=date.fromisoformat(day).toordinal()
+        if agreement:
+            when,label=agreement
+            if ordinal-when<=1 and labels(body,ACTIVITIES)<={label} and re.search(r"\b(?:cancel\w*|postpone\w*|can't make it)\b",body,re.I) and not UNSAFE.search(body):
+                facts.pop(('shared_plan',label),None)
+            agreement=None
         if UNSAFE.search(body) or body.startswith("'"):
+            proposal=None
             continue
+        if proposal:
+            when,speaker,label=proposal
+            proposal=None
+            if ordinal-when<=1:
+                if speaker==incoming and re.fullmatch(r"(?:at |around |how about )?\d{1,2}(?::\d{2})? *(?:am|pm)?[?.!]*",body,re.I):
+                    proposal=(when,speaker,label)
+                    continue
+                if speaker!=incoming and re.fullmatch(r"(?:yes|yeah|yep|sure|sounds good(?: to me)?|absolutely|i'm in|see you there|let's do it|works for me|that works)[.! ]*",body,re.I):
+                    facts['shared_plan',label]=(day,line,'pending')
+                    agreement=(ordinal,label)
         for label in labels(body,ACTIVITIES):
             bilateral[day,label][incoming]=line
         if incoming:
@@ -75,12 +100,6 @@ def extract(messages, outgoing=(), *, timeline=None):
             continue
         activities=labels(body,ACTIVITIES)
         recent={a:t for a,t in recent.items() if ordinal-t<=7}
-        if proposal:
-            when,speaker,label=proposal
-            if (ordinal-when<=1 and speaker!=incoming and
-                    re.fullmatch(r"(?:yes|yeah|yep|sure|sounds good|absolutely|i'm in|see you there|let's do it)[.! ]*",body,re.I)):
-                facts['shared_plan',label]=(day,line,'pending')
-            proposal=None
         absent=any(not other and re.search(r"\b(?:couldn['’]t|could not|didn['’]t|did not|sorry i missed|wish i had)\b",reply,re.I)
                    for when,_,reply,other in ordered[position+1:position+4]
                    if date.fromisoformat(when).toordinal()-ordinal<=1)
