@@ -1,0 +1,45 @@
+"""Opt-in integration test with a real Firefox and entirely fictional local data."""
+from pathlib import Path
+import base64
+import tempfile
+import zipfile
+from the_networker.firefox_export import browser,scan,export_one
+
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    profile=root/'profile'
+    folder=root/'incoming'
+    profile.mkdir()
+    folder.mkdir()
+    with zipfile.ZipFile(root/'test.zip','w') as z:
+        z.writestr('chat.txt','Fictional message')
+    data=base64.b64encode((root/'test.zip').read_bytes()).decode()
+    page=root/'index.html'
+    page.write_text('''<div id="pane-side" style="height:110px;overflow:auto"></div>
+<div id="main"><header><span title=""></span><button onclick="menu.hidden=false">Menu</button></header></div>
+<div id="menu" role="menu" hidden><button onclick="menu.hidden=true;modal.hidden=false">Export chat</button></div>
+<div id="modal" role="dialog" hidden><label><input type=radio>All messages</label>
+<button onclick="modal.hidden=true;file.click()">Export</button></div>
+<a id="file" download="chat.zip" href="data:application/zip;base64,'''+data+'''"></a>
+<script>for(const name of ['A','B','B','C','D','E']){
+ const row=document.createElement('div')
+ row.setAttribute('role','row')
+ row.style.height='48px'
+ row.innerHTML='<span dir="auto" title="'+name+'">'+name+'</span>'
+ row.onclick=()=>document.querySelector('header span').title=name
+ document.querySelector('#pane-side').append(row)
+}</script>''')
+    driver=browser(profile,folder,True)
+    try:
+        driver.get(page.as_uri())
+        keys=set()
+        def save(title,el,key):
+            assert key not in keys
+            export_one(driver,title,el,folder,10).rename(root/(key+'.zip'))
+            keys.add(key)
+            return True
+        assert not scan(driver,'main',save,0)
+        assert len(keys)==6
+        print('Six Firefox downloads verified, including duplicate titles and scrolling.')
+    finally:
+        driver.quit()

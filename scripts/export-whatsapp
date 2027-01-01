@@ -1,0 +1,5 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+export SE_AVOID_STATS=true
+exec uv run --inexact --locked --group export python -m the_networker.firefox_export "$@"
