@@ -131,7 +131,7 @@ def legacy_detail(db,text,ids):
     return found[0] if len(found)==1 else None
 
 
-def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
+def prepare(db,text,result,context,previous,choices=None,*,linkedin=False,shared=False):
     correcting=result.get('intent')=='correct'
     changes=result.get('changes')
     if result.get('intent') not in ('add','correct') or not isinstance(changes,list) or not 1<=len(changes)<=16:
@@ -181,7 +181,7 @@ def prepare(db,text,result,context,previous,choices=None,*,linkedin=False):
             if value not in social.options(value):
                 raise ValueError('Check the relationship level.')
             current=social.existing(db,sorted(ids),value)
-            if current==value:
+            if current==value or (shared and current):
                 continue
             if current:
                 before=dict(ids=sorted(ids),value=current)
@@ -258,7 +258,7 @@ def cancel(server,item):
     return dict(cancelled=True)
 
 
-def interpret(server,item,*,personal=None,linkedin=False):
+def interpret(server,item,*,personal=None,linkedin=False,shared=False):
     session,text=item.get('session'),item.get('text')
     if not isinstance(session,str) or not 1<=len(session)<=80 or not isinstance(text,str) or not 1<=len(text)<=2000:
         raise ValueError('Check the message.')
@@ -289,7 +289,7 @@ def interpret(server,item,*,personal=None,linkedin=False):
     if result.get('intent')=='correct' and previous and previous['kind']=='memory':
         result=revise(server.planner,data,previous)
     with server.lock:
-        rows=prepare(db,text,result,context,previous,item.get('choices'),linkedin=linkedin)
+        rows=prepare(db,text,result,context,previous,item.get('choices'),linkedin=linkedin,shared=shared)
         if not rows:
             return dict(message='These details are already saved. Existing links were kept.')
         keys={key for row in rows for key in row['ids']} | set(context)
@@ -465,3 +465,31 @@ def profile_facts(planner,text):
             raise ValueError('I couldn’t verify the account handle. Please check it and try again.')
         changes.append(dict(kind=fact['kind'],people=[person],value=value,inferred=False))
     return dict(intent='add',changes=changes)
+
+
+def shared_contact(server,item):
+    """Two independent links to a common contact, never a third link between speakers."""
+    text=' '.join(item['text'].split())
+    match=re.fullmatch(r"([\w’' -]+?) and I both know ([\w’' -]+?)[.!]?",text,re.I)
+    if not match:
+        return
+    person,target=match.groups()
+    if person.casefold().split()[0] in ('do','did','can','would','who','if','maybe','does'):
+        return
+    if person.casefold() in ('he','she','they'):
+        focus=item.get('focus')
+        if type(focus)!=int:
+            return dict(message='Who else knows '+target+'? Repeat the statement with their name.')
+        with server.lock:
+            person=store.contact(server.db,focus)['name']
+    proposal=dict(intent='add',changes=[
+        dict(kind='link',people=[source,target],value='Acquaintances',inferred=False)
+        for source in (person,'Me')])
+    try:
+        return interpret(server,item,personal=proposal,shared=True)
+    except Ambiguous as error:
+        from .chat_route import candidate
+        with server.lock:
+            return dict(ambiguous=error.term,choices=[candidate(server.db,key) for key in error.ids])
+    except Unknown as error:
+        return dict(message=str(error))

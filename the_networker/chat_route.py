@@ -72,6 +72,9 @@ def route(server,item):
     if not isinstance(text,str) or not 0<len(text)<=2000:
         raise ValueError('Enter a message up to 2,000 characters.')
     if server.desktop:
+        shared=chat_capture.shared_contact(server,item)
+        if shared:
+            return shared
         with server.lock:
             binding=chat_people.bind_question(server.db,text,item.get('choices'))
             if binding:
