@@ -10,6 +10,12 @@
 <header><img src="icon.png" alt="" width="38" height="38"><strong>The Networker</strong><small id="ready">Preparing…</small></header>
 <div id="connection" hidden></div>
 <main>
+<section id="contactSearch" hidden>
+<h1>Search contacts</h1>
+<input id="contactQuery" type="search" aria-label="Search all saved contacts" placeholder="Name, workplace, school or topic…" autocomplete="off">
+<small id="contactCount" role="status"></small>
+<div id="contactResults"></div>
+</section>
 <section id="ask">
 <div id="photoDrop" role="status" hidden><strong>Drop photos, videos or exports into Chat</strong><span>Up to 12 files at a time</span></div>
 <div class="line chatBar"><h1>Who’s on your mind?</h1><div id="chatActions" hidden><button type="button" id="atEvent">Log a meeting</button></div><button id="reset" class="bare">New chat</button></div>
@@ -67,5 +73,5 @@
 <button id="send">Export outbox</button><div id="items"></div></section>
 </main>
 <aside role="status" hidden></aside>
-<nav aria-label="Sections"><button data-page="ask" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4z M7 9h10M7 12h6"/></svg>Chat</button><button hidden id="reviewTab" data-page="reviewPage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h16v18H4z M7 12l3 3 7-7"/></svg>Review</button><button data-page="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h8l2 3h10v12H2z M2 11h20"/></svg>Files <span id="count"></span></button></nav>
+<nav aria-label="Sections"><button data-page="ask" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4z M7 9h10M7 12h6"/></svg>Chat</button><button data-page="contactSearch"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l7 7"/></svg>Search</button><button hidden id="reviewTab" data-page="reviewPage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h16v18H4z M7 12l3 3 7-7"/></svg>Review</button><button data-page="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h8l2 3h10v12H2z M2 11h20"/></svg>Files <span id="count"></span></button></nav>
 </body></html>
