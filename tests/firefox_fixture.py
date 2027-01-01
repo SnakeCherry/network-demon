@@ -3,7 +3,8 @@ from pathlib import Path
 import base64
 import tempfile
 import zipfile
-from the_networker.firefox_export import browser,scan,export_one
+from the_networker.firefox_export import scan,export_one
+from the_networker import export_browser
 
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
@@ -29,7 +30,8 @@ with tempfile.TemporaryDirectory() as tmp:
  row.onclick=()=>document.querySelector('header span').title=name
  document.querySelector('#pane-side').append(row)
 }</script>''')
-    driver=browser(profile,folder,True)
+    driver,proc=export_browser.start(profile,folder,True)
+    assert export_browser.busy(profile)
     try:
         driver.get(page.as_uri())
         keys=set()
@@ -42,4 +44,4 @@ with tempfile.TemporaryDirectory() as tmp:
         assert len(keys)==6
         print('Six Firefox downloads verified, including duplicate titles and scrolling.')
     finally:
-        driver.quit()
+        export_browser.stop(driver,proc)

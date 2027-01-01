@@ -406,6 +406,16 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
   }
   function renderQueue(info){
     queue.replaceChildren()
+    if(network.archives?.length){
+      const archives=add(queue,'details')
+      add(archives,'summary','WhatsApp · group and unassigned chats ('+network.archives.length+')')
+      add(archives,'p','Saved separately because the speakers could not be assigned to one contact.')
+      for(const row of network.archives){
+        const link=add(add(archives,'p'),'a',row.title+' · '+row.created.slice(0,10))
+        link.href='archive/'+row.digest
+        link.download=row.digest+'.zip'
+      }
+    }
     const {waiting,notes,pictures}=info
     add(queue,'h2','Inbox · '+(waiting.length+notes.length+pictures.length))
     if(waiting.length){

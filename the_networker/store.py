@@ -17,6 +17,9 @@ def connect(path, *, uri=False, check_same_thread=True):
         re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", body, re.I)))
     db.executescript("""
         PRAGMA foreign_keys=ON;
+        CREATE TABLE IF NOT EXISTS whatsapp_archives(
+            fingerprint TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+            created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS export_sources(
             ref TEXT NOT NULL,digest TEXT NOT NULL,label TEXT NOT NULL,question TEXT NOT NULL,
             PRIMARY KEY(ref,digest,label));

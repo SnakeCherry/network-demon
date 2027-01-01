@@ -1,0 +1,50 @@
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from the_networker import export_import,store,originals
+
+
+class ExportImport(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.db=store.connect(self.root/'test.db')
+        self.addCleanup(self.db.close)
+        with self.db:
+            self.db.execute("INSERT INTO contacts(name) VALUES('Jo Hall')")
+            self.db.execute("INSERT INTO claims(contact,kind,value,quote,stamp,source,state) VALUES(1,'phone','+447700900001','','test','','accepted')")
+
+    def chat(self,name,title,extra=''):
+        path=self.root/name
+        with zipfile.ZipFile(path,'w') as archive:
+            archive.writestr('chat.md','# WhatsApp Chat Export: '+title+'\n'+name)
+            archive.writestr('chat.txt',f'[11/10/26, 2:00:00 PM] Me: Hello\n[11/10/26, 2:01:00 PM] {title}: I like tennis.\n'+extra)
+        return path
+
+    def test_mixed_batch_and_replay(self):
+        phone='+44 7700 900001'
+        bad=self.root/'bad.zip'
+        bad.write_bytes(b'incomplete')
+        paths=[bad,self.chat('a.zip',phone),self.chat('b.zip',phone),self.chat('c.zip','Jo'),
+               self.chat('d.zip','Group','[11/10/26, 2:02:00 PM] Third: Hi')]
+        result=export_import.ingest(self.db,paths)
+        self.assertEqual(result,dict(failed=1,linked=1,duplicates=1,pending=1,archived=1))
+        self.assertEqual(export_import.ingest(self.db,paths[1:])['duplicates'],4)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM contact_imports').fetchone()[0],2)
+        self.assertEqual(len(list(originals.folder(self.db).glob('*.zip'))),3)
+        self.assertTrue(list(originals.messages(self.db,[1])))
+
+    def test_profile_defaults_and_remembered_selection(self):
+        from unittest.mock import patch
+        from the_networker import export_browser
+        paths=[self.root/'Profiles'/name for name in ('z.default-release','a.Work')]
+        for path in paths:
+            path.mkdir(parents=True)
+            (path/'prefs.js').touch()
+        (self.root/'installs.ini').write_text('[install]\nDefault=Profiles/z.default-release\n')
+        self.assertEqual(export_browser.profiles(self.root),paths)
+        with patch.object(export_browser,'profiles',return_value=paths),patch('builtins.input',side_effect=['2','']),patch('builtins.print'):
+            self.assertEqual(export_browser.choose(self.root),paths[1])
+            self.assertEqual(export_browser.choose(self.root),paths[1])

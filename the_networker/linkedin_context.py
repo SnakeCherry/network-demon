@@ -11,6 +11,12 @@ import zipfile
 from . import enrichment, identity, whatsapp
 
 
+TOPICS={**whatsapp.TOPICS,'School':r'school|gcse|sixth form|a-levels?',
+              'Computer science':r'computer science','Business':r'business|startups?',
+              'German':r'german','Physics':r'physics','Research':r'research',
+              'Hackathons':r'hackathon|hacktheburgh','Technology':r'technology'}
+
+
 def profile(value):
     m=re.fullmatch(r'https://(?:www\.)?linkedin\.com/in/([^/?#\s,]+)/?',value.strip(),re.I)
     return m[1].casefold() if m else None
@@ -51,10 +57,6 @@ def collect(db,z):
     for row in read(z,'messages.csv'):
         if row['CONVERSATION ID']:
             threads[row['CONVERSATION ID']].append(row)
-    patterns={**whatsapp.TOPICS,'School':r'school|gcse|sixth form|a-levels?',
-              'Computer science':r'computer science','Business':r'business|startups?',
-              'German':r'german','Physics':r'physics','Research':r'research',
-              'Hackathons':r'hackathon|hacktheburgh','Technology':r'technology'}
     for rows in threads.values():
         parties={profile(r[k]) for r in rows for k in ('SENDER PROFILE URL','RECIPIENT PROFILE URLS')}
         if None in parties or len(parties)!=2 or owner not in parties:
@@ -78,7 +80,7 @@ def collect(db,z):
                 k=(key,kind,label)
                 facts[k]=max(day,facts.get(k,''))
             remember('exchange','LinkedIn')
-            for label,pattern in patterns.items():
+            for label,pattern in TOPICS.items():
                 if re.search(r'\b(?:'+pattern+r')\b',text,re.I):
                     remember('discussion',label)
                     speakers[day,label].add(sender)

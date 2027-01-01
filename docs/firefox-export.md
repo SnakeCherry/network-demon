@@ -1,11 +1,21 @@
-# Export WhatsApp chats on macOS
+# Export chats on macOS
 
-Double-click **Export WhatsApp Chats.command** in the repository root to start a full export. Keep Terminal open and press Return after Firefox has synced.
+Double-click **Export WhatsApp Chats.command** or **Export LinkedIn Chats.command** in the repository root. Both update The Networker's Live contacts database on this Mac. The first run needs internet access to install Selenium and its Firefox driver via uv.
 
-With Firefox and uv installed, run `./scripts/export-whatsapp --limit 1` from the project root. The first run needs internet access for Selenium and its Firefox driver. Link the dedicated Firefox window with your phone. Use English, maximize the window, select All, clear filters, wait for sync, then press Return in Terminal. Opening conversations may mark them read.
+1. Finish any work in Firefox. Choose the Firefox profile containing the login in Terminal. Press Return for the default. Each launcher remembers the last choice separately. If that profile is open, quit Firefox with Command-Q and press Return.
+2. Verify the account in the new Firefox window. Use English, maximize the window and wait for chats to sync. Choose All in WhatsApp or the desired LinkedIn inbox. Press Return in Terminal.
+3. Leave the export window alone. Opening conversations may mark them read. Firefox closes when the run finishes. Use one launcher at a time. Check the totals in Terminal and refresh Review in The Networker.
 
-Check the ZIP in ~/Downloads/WhatsApp Exports. Run `./scripts/export-whatsapp` to continue through the visible list and attempt Archived. Ctrl-C stops the run. Keep the window undisturbed. If a download times out, rerun with `--timeout 900`. Incomplete transfers stay in a hidden .incoming- directory. Unsupported menus are counted and skipped. An unexpected interface or ambiguous download stops the run.
+Both tools use visible controls. They can only capture conversations available in the selected view. A changed page layout, missing history, or a login check can interrupt a run. Protect the unencrypted archives. The scripts use the selected Firefox profile in place and do not copy cookies or passwords. Use a single account per service and output directory.
 
-Each ZIP retains WhatsApp's contents. Filenames use a hash of list, display name and occurrence to avoid revealing names in logs. Resume assumes stable names and ordering among namesakes. A new message, renamed contact or reordered list can lead to omissions or repeats. Use `--output "$HOME/Downloads/WhatsApp-$(date +%Y%m%d-%H%M%S)"` for a fresh snapshot. A completed pass cannot establish that every phone conversation was available. Locked or unsynced chats may be missing. Web exports exclude media and disappearing or view-once messages. Group exports are saved too, although Networker's contact importer expects two-person exports.
+## WhatsApp
 
-Protect these unencrypted archives. The separate Firefox profile in ~/Library/Application Support/Networker WhatsApp Export/Firefox stays linked until you sign out or unlink it from your phone. No exported messages are sent to Networker automatically.
+ZIPs go into ~/Downloads/WhatsApp Exports. The launcher attempts Archived after the main list. It imports completed and resumed downloads, checks for duplicate ZIPs and identical transcripts, and uses the app's contact matching rules. Review holds uncertain matches and separate downloads for groups or unclear speakers. Web exports omit media and disappearing or view-once messages.
+
+Previously completed files are reused based on list, title and occurrence. New messages in an existing conversation require a fresh output folder. Run `./scripts/export-whatsapp --output "$HOME/Downloads/WhatsApp-$(date +%Y%m%d-%H%M%S)"` to capture a new snapshot. Use `--limit 1` to try one new download, `--export-only` to skip import, or `--import-only` to process an existing folder.
+
+## LinkedIn
+
+JSON files in ~/Downloads/LinkedIn Conversations contain the visible messages, event text, profile heading and thread identifier. The exporter scrolls upward for history and works down the conversation list. Run separately for other inbox filters. The contact summary uses message counts and topic labels derived locally. A unique exact full name can match automatically. A profile URL can resolve namesakes. Unresolved or conflicting matches go to Review. Detected groups stay in the JSON folder. Unchanged threads do not create new entries.
+
+Use `./"Export LinkedIn Chats.command" --limit 1` to try one thread or `./"Export LinkedIn Chats.command" --import-only` to import saved JSON without Firefox.

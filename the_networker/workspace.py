@@ -311,12 +311,25 @@ class Handler(import_review.Handler):
             if route.startswith('recap/') and self.server.desktop and route[6:].isdigit() and len(route)<17:
                 from . import recaps
                 return self.reply(json.dumps(recaps.profile(self.server.db,int(route[6:]))).encode())
+            if self.server.desktop and route.startswith('archive/') and len(route)==72:
+                from . import originals
+                digest=route[8:]
+                db=self.server.db
+                if digest.isalnum() and db.execute('SELECT 1 FROM whatsapp_archives WHERE digest=?',(digest,)).fetchone():
+                    path=originals.folder(db)/(digest+'.zip')
+                    if path.is_file() and not path.is_symlink():
+                        raw=path.read_bytes()
+                        if hashlib.sha256(raw).hexdigest()==digest:
+                            return self.reply(raw,'application/zip')
+                return self.reply(b'',status=404)
             if route=='state':
                 db=self.server.db
                 profiles=mobile.snapshot(db)
                 network={}
                 if self.server.desktop:
                     from . import photo_faces,chat_people,social
+                    network['archives']=[dict(r) for r in db.execute(
+                        'SELECT title,digest,created FROM whatsapp_archives ORDER BY created DESC')]
                     network['statuses']=list(social.current(db).values())
                     network['revisions']=social.revisions(db)
                     chat_people.decorate(db,profiles['people'])
