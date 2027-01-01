@@ -19,3 +19,7 @@ Previously completed files are reused based on list, title and occurrence. New m
 JSON files in ~/Downloads/LinkedIn Conversations contain the visible messages, event text, profile heading and thread identifier. The exporter scrolls upward for history and works down the conversation list. Run separately for other inbox filters. The contact summary uses message counts and topic labels derived locally. A unique exact full name can match automatically. A profile URL can resolve namesakes. Unresolved or conflicting matches go to Review. Detected groups stay in the JSON folder. Unchanged threads do not create new entries.
 
 Use `./"Export LinkedIn Chats.command" --limit 1` to try one thread or `./"Export LinkedIn Chats.command" --import-only` to import saved JSON without Firefox.
+
+### If WhatsApp pauses on a conversation
+
+Terminal names the failed step without logging conversation text. Before a download starts, close any menus or dialogs, leave the chat list in place, and press Return to retry. Type q to stop. If a download has already started, the exporter stops on timeout to avoid assigning a late ZIP to another conversation. Check Firefox downloads before restarting. Completed files are reused.
