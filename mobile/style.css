@@ -104,13 +104,13 @@ nav{gap:4px}nav button{font-size:clamp(12px,3.5vw,16px)}
 #ask:has(#start[hidden]) .chatBar{justify-content:flex-end}
 #search{padding:5px;background:white;border:var(--outline);border-radius:14px;box-shadow:var(--shadow);gap:4px;position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:3}
 #search:focus-within{box-shadow:3px 3px #8fa8ff}
-#query{border:0;padding:8px 4px;outline-offset:-2px;background:transparent}
+#query{flex:1;border:0;padding:8px 4px;outline-offset:-2px;background:transparent}
 #search button{border-radius:8px;min-height:44px}
 #attach{background:var(--lilac);min-width:42px;text-decoration:none}
-@media(max-width:430px){#query{line-height:1.25}#sendQuestion{padding-inline:10px}}
+@media(max-width:430px){#query{line-height:1.25;min-height:44px;padding-block:2px}#sendQuestion{padding-inline:10px}}
 
 #talk{order:1;background:var(--sky);color:var(--ink);display:grid;place-items:center}
-#sendQuestion{order:2;background:var(--mint);border:var(--outline);color:var(--ink)}
+#sendQuestion{order:2;flex:none;background:var(--mint);border:var(--outline);color:var(--ink)}
 #talk.recording{background:var(--danger);color:white}
 #talk.recording svg{display:none}
 #chat article{border:0;box-shadow:none;padding:0;margin:6px 0 16px;background:transparent;scroll-margin-top:18px}
