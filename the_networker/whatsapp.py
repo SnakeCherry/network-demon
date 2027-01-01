@@ -62,7 +62,7 @@ def parse(raw, *, allow_sparse=False, outgoing=None, full_text=False):
     for number,line in enumerate(text.splitlines(),1):
         match = LINE.fullmatch(line.replace('\u202f',' ').lstrip('\u200e'))
         if not match:
-            if full_text and current is not None and line.strip():
+            if current is not None and line.strip():
                 if re.match(r'^\[?\d+/\d+/\d+,',line.lstrip('\u200e')):
                     current=None
                 else:
@@ -70,14 +70,14 @@ def parse(raw, *, allow_sparse=False, outgoing=None, full_text=False):
             continue
         stamp, sender, body = match.groups()
         senders.add(sender)
+        current=None
         if sender == author or outgoing is not None:
             day = datetime.strptime(stamp,'%m/%d/%y, %I:%M:%S %p').date().isoformat()
-            current=[body] if full_text else body
+            current=[body]
             (messages if sender==author else outgoing).append((day,number,current))
-    if full_text:
-        for turns in (messages,outgoing):
-            if turns is not None:
-                turns[:]=[(day,n,' '.join(parts)) for day,n,parts in turns]
+    for turns in (messages,outgoing):
+        if turns is not None:
+            turns[:]=[(day,n,' '.join(parts)) for day,n,parts in turns]
     if allow_sparse and len(senders)<=1 and author:
         return author,messages if full_text else []
     if len(senders)!=2 or not messages or not author:
@@ -114,9 +114,11 @@ def extract(messages):
 def whole_chat(messages,outgoing,timeline=None):
     from . import chat_memory
     # Replace single-message preference guesses with separate recurrence evidence.
-    facts={key:detail for key,detail in extract(messages).items()
+    turns=chat_memory.ordered_turns(messages,outgoing)
+    incoming=[(d,n,t) for d,n,t,received in turns if received]
+    facts={key:detail for key,detail in extract(incoming).items()
            if key[0] not in ('likes','past_interest')}
-    facts.update(chat_memory.extract(messages,outgoing,timeline=timeline))
+    facts.update(chat_memory.from_turns(turns,timeline=timeline))
     return facts
 
 
