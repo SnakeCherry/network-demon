@@ -69,32 +69,86 @@ class UnsupportedChat(Exception):
     pass
 
 
+class ExportTimeout(TimeoutError):
+    pass
+
+
+def step(label,check,seconds=15):
+    try:
+        return wait_for(check,seconds)
+    except TimeoutError:
+        raise ExportTimeout(label) from None
+
+
+def chat_open(driver,title):
+    return driver.execute_script(r"""
+      const clean=s=>(s||'').normalize('NFC').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,' ').trim()
+      const header=document.querySelector('#main header, [data-testid="conversation-header"]')
+      if(!header)return false
+      const expected=clean(arguments[0])
+      return !!expected && [header,...header.querySelectorAll('[title],span,[dir],h1,h2,[role=heading]')]
+          .some(e=>e.getClientRects().length &&
+            [e.title,e.getAttribute('aria-label'),e.innerText?.split('\n')[0]].some(s=>clean(s)===expected))
+    """,title)
+
+
+def chat_menu(driver):
+    return driver.execute_script("""
+      const header=document.querySelector('#main header, [data-testid="conversation-header"]')
+      if(!header)return null
+      const menu=[...header.querySelectorAll('button,[role=button],[data-icon]')].find(e=>
+        e.getClientRects().length && [e.title,e.getAttribute('aria-label'),e.dataset.icon,e.innerText?.trim()].some(
+          s=>/^(menu|more options|more|more-vertical|dots-vertical|menu-vertical|more-options)$/i.test(s||'')))
+      return menu?.closest('button,[role=button]')||menu||null
+    """)
+
+
+def popup(driver,*labels):
+    # Limit unlabelled fallbacks to controls outside the conversation and sidebar.
+    return driver.execute_script(r"""
+      const clean=s=>(s||'').replace(/[\u200e\u200f]/g,'').trim().replace(/…$|\.{3}$/,'').toLowerCase()
+      const labels=arguments[0].map(clean)
+      const selector='button,[role=button],[role=menuitem],[role=radio],label'
+      const scopes='[role=menu],[data-animate-dropdown],[role=dialog],[aria-modal=true],[data-animate-modal-popup],[data-testid=popup-contents]'
+      const roots=[...document.querySelectorAll(scopes),document.body]
+      for(const root of roots){
+        const candidates=root.querySelectorAll(selector+',li,span,div[tabindex]')
+        for(const el of candidates){
+          if(root===document.body && el.closest('#side,#pane-side,#main,[role=log],[contenteditable=true]'))continue
+          if(!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')continue
+          if(![el.title,el.getAttribute('aria-label'),el.innerText].some(v=>labels.includes(clean(v))))continue
+          const button=el.closest(selector)||el
+          if(button.disabled||button.getAttribute('aria-disabled')==='true')continue
+          return button
+        }
+      }
+      return null
+    """,list(labels))
+
+
 def export_one(driver,title,element,folder,timeout):
     element.click()
-    header="document.querySelector('#main header')"
-    wait_for(lambda:driver.execute_script("""
-      return [...document.querySelectorAll('#main header span[title]')].some(e=>e.title===arguments[0])
-      """,title))
-    menu=wait_for(lambda:control(driver,'Menu',header) or driver.execute_script("""
-      return document.querySelector('#main header [data-icon="menu"]')?.closest('button,[role=button]')
-    """))
-    menu.click()
-    menu_scope="document.querySelector('[role=application] [role=menu], [role=menu], [data-animate-dropdown]')"
-    wait_for(lambda:driver.execute_script('return !!'+menu_scope))
+    step('matching the open conversation heading',lambda:chat_open(driver,title),25)
+    step('finding the three-dot chat menu',lambda:chat_menu(driver)).click()
     try:
-        export=wait_for(lambda:control(driver,'Export chat',menu_scope),3)
-    except TimeoutError:
+        export=step('finding Export chat in the conversation menu',lambda:popup(driver,'Export chat'))
+    except ExportTimeout:
+        if not popup(driver,'Clear chat','Delete chat','Block','Exit group','Report'):
+            raise
         from selenium.webdriver.common.keys import Keys
         driver.switch_to.active_element.send_keys(Keys.ESCAPE)
-        wait_for(lambda:driver.execute_script('return !'+menu_scope))
+        step('closing the unsupported menu',lambda:not popup(driver,'Clear chat','Delete chat','Block','Exit group','Report'))
         raise UnsupportedChat from None
     export.click()
-    dialog="document.querySelector('[role=dialog], [data-animate-modal-popup]')"
-    all_messages=wait_for(lambda:control(driver,'All messages',dialog))
+    all_messages=step('finding All messages in the export dialog',
+                      lambda:popup(driver,'All messages','All messages in this chat','All time'))
     if all_messages.get_attribute('aria-checked')!='true':
         all_messages.click()
-    wait_for(lambda:control(driver,'Export',dialog)).click()
-    result=wait_for(lambda:downloaded(folder),timeout)
+    submit=step('finding the enabled Export button',lambda:popup(driver,'Export'))
+    if not chat_open(driver,title):
+        raise ExportTimeout('rechecking the conversation before download')
+    submit.click()
+    result=step('waiting for a complete ZIP download',lambda:downloaded(folder),timeout)
     with zipfile.ZipFile(result) as archive:
         if archive.testzip() is not None:
             raise ValueError('Damaged ZIP')
@@ -172,7 +226,23 @@ def run(args):
                 skipped+=1
                 return False
             try:
-                result=export_one(driver,title,element,folder,args.timeout)
+                while True:
+                    try:
+                        result=export_one(driver,title,element,folder,args.timeout)
+                        break
+                    except ExportTimeout as exc:
+                        print(f'Chat {key[:10]} timed out while {exc}.',flush=True)
+                        if 'ZIP' in str(exc):
+                            print('Check Firefox downloads. A late ZIP cannot safely be assigned to another chat.')
+                            raise
+                        print('Check the conversation and dismiss any open dialog or menu. Do not start a manual download.')
+                        if input('Press Return to retry this chat, or type q to stop: ').strip():
+                            raise
+                        check()
+                        matches=[el for label,pos,el in driver.execute_script(ROWS)[0] if label==title]
+                        if len(matches)!=1 or any(folder.iterdir()):
+                            raise RuntimeError('Cannot safely retry. Restart with the same output folder.')
+                        element=matches[0]
             except UnsupportedChat:
                 failed+=1
                 print(f'Export unavailable for {key[:10]}. Skipping.',flush=True)

@@ -42,6 +42,18 @@ with tempfile.TemporaryDirectory() as tmp:
             return True
         assert not scan(driver,'main',save,0)
         assert len(keys)==6
+        driver.execute_script("""
+          document.querySelector('header').innerHTML='<h2 dir="auto">B</h2><div role="button" aria-label="More options" onclick="menu.hidden=false"></div>'
+          document.querySelector('header div').textContent='…'
+          menu.removeAttribute('role')
+          menu.querySelector('button').textContent='Export chat…'
+          modal.removeAttribute('role')
+          modal.setAttribute('aria-modal','true')
+          document.querySelectorAll('[role=row]')[1].onclick=()=>{}
+        """)
+        row=driver.execute_script('return document.querySelectorAll("[role=row]")[1]')
+        export_one(driver,'B',row,folder,10).rename(root/'alternate.zip')
+        print('Verified visible heading, unlabelled popup and More options variant.')
         print('Six Firefox downloads verified, including duplicate titles and scrolling.')
     finally:
         export_browser.stop(driver,proc)
