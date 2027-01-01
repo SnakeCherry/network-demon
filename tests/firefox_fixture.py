@@ -18,9 +18,9 @@ with tempfile.TemporaryDirectory() as tmp:
     page=root/'index.html'
     page.write_text('''<div id="pane-side" style="height:110px;overflow:auto"></div>
 <div id="main"><header><span title=""></span><button onclick="menu.hidden=false">Menu</button></header></div>
-<div id="menu" role="menu" hidden><button onclick="menu.hidden=true;modal.hidden=false">Export chat</button></div>
+<div id="menu" role="menu" hidden><button onclick="menu.hidden=true;modal.hidden=false;send.style.pointerEvents='none';setTimeout(()=>send.style.pointerEvents='auto',400)">Export chat</button></div>
 <div id="modal" role="dialog" hidden><label><input type=radio>All messages</label>
-<button onclick="modal.hidden=true;file.click()">Export</button></div>
+<button style="width:0;height:0;padding:0;border:0;overflow:hidden">Export</button><button id="send" onclick="modal.hidden=true;file.click()">Export</button></div>
 <a id="file" download="chat.zip" href="data:application/zip;base64,'''+data+'''"></a>
 <script>for(const name of ['A','B','B','C','D','E']){
  const row=document.createElement('div')

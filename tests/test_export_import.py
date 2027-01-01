@@ -61,3 +61,12 @@ class ExportImport(unittest.TestCase):
         self.assertEqual(export_import.ingest(self.db,[newer])['duplicates'],1)
         self.assertEqual(export_import.check_storage([first,newer],self.root/'test.db'),2)
         self.assertEqual(export_import.check_storage([first],self.root/'other.db'),0)
+
+    def test_repackaged_download_has_verified_transcript(self):
+        first=self.chat('first.zip','Jo')
+        export_import.ingest(self.db,[first])
+        changed_zip=self.chat('repacked.zip','Jo')
+        self.assertNotEqual(first.read_bytes(),changed_zip.read_bytes())
+        self.assertEqual(export_import.check_storage([changed_zip],self.root/'test.db'),1)
+        different=self.chat('changed.zip','Jo','[11/12/26, 2:00:00 PM] Jo: New text')
+        self.assertEqual(export_import.check_storage([different],self.root/'test.db'),0)

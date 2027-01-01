@@ -119,11 +119,32 @@ def popup(driver,*labels):
           if(![el.title,el.getAttribute('aria-label'),el.innerText].some(v=>labels.includes(clean(v))))continue
           const button=el.closest(selector)||el
           if(button.disabled||button.getAttribute('aria-disabled')==='true')continue
+          const r=button.getBoundingClientRect()
+          if(!r.width||!r.height||button.closest('[hidden],[inert],[aria-hidden=true]'))continue
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+          if(!hit||!button.contains(hit))continue
           return button
         }
       }
       return null
     """,list(labels))
+
+
+def click_control(driver,label,find,folder=None):
+    """Reacquire controls replaced during animations. Don't replay a delivered click."""
+    from selenium.common.exceptions import ElementClickInterceptedException,ElementNotInteractableException
+    def attempt():
+        if folder is not None and any(folder.iterdir()):
+            return True
+        button=find()
+        if button is None:
+            return False
+        try:
+            button.click()
+        except (ElementClickInterceptedException,ElementNotInteractableException):
+            return False
+        return True
+    step(label,attempt)
 
 
 def select_all_messages(driver):
@@ -168,10 +189,10 @@ def export_one(driver,title,element,folder,timeout,*,progress=lambda stage:None,
     progress('checking conversation heading')
     step('matching the open conversation heading',lambda:chat_open(driver,title),25)
     progress('opening chat menu')
-    step('finding the three-dot chat menu',lambda:chat_menu(driver)).click()
+    click_control(driver,'opening the three-dot chat menu',lambda:chat_menu(driver))
     progress('locating Export chat')
     try:
-        export=step('finding Export chat in the conversation menu',lambda:popup(driver,'Export chat'))
+        step('finding Export chat in the conversation menu',lambda:popup(driver,'Export chat'))
     except ExportTimeout:
         if not popup(driver,'Clear chat','Delete chat','Block','Exit group','Report'):
             raise
@@ -180,18 +201,22 @@ def export_one(driver,title,element,folder,timeout,*,progress=lambda stage:None,
         step('closing the unsupported menu',lambda:not popup(driver,'Clear chat','Delete chat','Block','Exit group','Report'))
         raise UnsupportedChat from None
     progress('opening export dialog')
-    export.click()
+    click_control(driver,'opening the export dialog',lambda:popup(driver,'Export chat'))
     progress('selecting All messages')
     select_all_messages(driver)
     progress('locating enabled Export button')
-    submit=step('finding the enabled Export button',lambda:popup(driver,'Export'))
+    step('finding the enabled Export button',lambda:popup(driver,'Export'))
     if not chat_open(driver,title):
         raise ExportTimeout('rechecking the conversation before download')
     if check_only:
         print('Ready to export. Check complete without downloading or importing.',flush=True)
         return None
     progress('clicking Export')
-    submit.click()
+    def submit():
+        if not chat_open(driver,title):
+            raise ExportTimeout('rechecking the conversation before download')
+        return popup(driver,'Export')
+    click_control(driver,'clicking the Export button',submit,folder)
     progress('waiting for a complete ZIP download')
     result=step('waiting for a complete ZIP download',lambda:downloaded(folder),timeout)
     progress('validating downloaded ZIP')
@@ -360,7 +385,7 @@ def run(args):
 
 
 def main():
-    print('WhatsApp exporter v4 · refresh and import',flush=True)
+    print('WhatsApp exporter v5 · refresh and import',flush=True)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=Path.home()/'Downloads'/'WhatsApp Exports')
     parser.add_argument('--limit',type=int,default=0,help='Stop after this many new exports (default unlimited)')

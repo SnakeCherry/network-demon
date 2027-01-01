@@ -16,18 +16,30 @@ class Inbox(BaseHTTPRequestHandler):
         self.send_header('Content-Type','text/html')
         self.end_headers()
         self.wfile.write(b"""<main>
-        <div class="msg-conversations-container__conversations-list" style="height:96px;overflow:auto"></div>
+        <div class="msg-conversations-container__conversations-list" style="height:96px;overflow:auto"><div class="rows"></div></div>
         <a class="msg-thread__link-to-profile"></a>
         <div role="log" style="overflow:auto;height:45px"></div>
         <script>
         const pane=document.querySelector('[role=log]')
-        for(let i=1;i<=4;i++){
+        const list=document.querySelector('main>div')
+        const box=list.querySelector('.rows')
+        list.className='msg-conversations-container'
+        box.className='msg-conversations-container__conversations-list'
+        let started=false
+        list.addEventListener('scroll',()=>{
+          if(list.scrollTop+list.clientHeight>=list.scrollHeight-1&&!started){
+            started=true
+            setTimeout(()=>{add(5);add(6)},6500)
+          }
+        })
+        for(let i=1;i<=4;i++)add(i)
+        function add(i){
           const name=i<3?'Lee Bell':'Jo Hall '+i
           const row=document.createElement('div')
           row.className='msg-conversation-listitem'
           row.style.height='65px'
           row.innerHTML='<a href="/messaging/thread/'+i+'/"><h3>'+name+'</h3></a>'
-          document.querySelector('main>div').append(row)
+          box.append(row)
           row.onclick=e=>{
             e.preventDefault()
             history.pushState(null,'','/messaging/thread/'+i+'/')
@@ -65,11 +77,11 @@ with tempfile.TemporaryDirectory() as tmp,ThreadingHTTPServer(('127.0.0.1',0),In
                 return driver.current_url.replace(base,'https://www.linkedin.com')
         paths=[]
         export.collect(Local(),root,paths)
-        assert len(set(paths))==len(paths)==4
+        assert len(set(paths))==len(paths)==6
         for path in paths:
             data=json.loads(path.read_text())
             assert data['messages']==[m+' '+data['thread'] for m in ('Older','First','Last')],data
-        print('Verified four separate threads and lazy-loaded history.')
+        print('Verified six threads, nested scrolling, delayed inbox rows and lazy-loaded history.')
     finally:
         export_browser.stop(driver,proc)
         server.shutdown()

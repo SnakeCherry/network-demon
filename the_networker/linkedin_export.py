@@ -19,8 +19,12 @@ LIST=r"""
 const list=document.querySelector('.msg-conversations-container__conversations-list,ul.msg-conversations-container__conversations-list,[aria-label="Conversation list"]')
 if(!list)return null
 let scroller=list
-while(scroller.parentElement&&scroller.scrollHeight<=scroller.clientHeight+1&&scroller.parentElement.closest('main'))scroller=scroller.parentElement
-if(scroller.scrollHeight<=scroller.clientHeight+1)scroller=list
+for(let p=list;p && p!==document.body && !p.matches('main');p=p.parentElement){
+ if(['scroll','auto','overlay'].includes(getComputedStyle(p).overflowY)){
+   scroller=p
+   if(p.scrollHeight>p.clientHeight+1)break
+ }
+}
 const rows=[],box=scroller.getBoundingClientRect()
 for(const row of list.querySelectorAll('.msg-conversation-listitem,li.msg-conversations-container__convo-item')){
  const link=row.querySelector('a[href*="/messaging/thread/"],.msg-conversation-listitem__link,[role=button]')
@@ -31,7 +35,11 @@ for(const row of list.querySelectorAll('.msg-conversation-listitem,li.msg-conver
  const id=link.href?.match(/\/messaging\/thread\/([^/?#]+)/)?.[1]||row.getAttribute('data-conversation-urn')||Math.round(r.top-box.top+scroller.scrollTop)+':'+name
  rows.push([id,name,link])
 }
-return [scroller,rows,scroller.scrollTop,scroller.clientHeight,scroller.scrollHeight]
+const sidebar=list.closest('.msg-conversations-container')||scroller
+const more=[...sidebar.querySelectorAll('button,[role=button]')].find(b=>b.getClientRects().length&&
+  /^(show|load|view) (more|older)( conversations| messages)?$/i.test((b.innerText||b.getAttribute('aria-label')||'').trim()))
+const loading=[...sidebar.querySelectorAll('[aria-busy=true],[role=progressbar],.artdeco-loader')].some(e=>e.getClientRects().length)
+return [scroller,rows,scroller.scrollTop,scroller.clientHeight,scroller.scrollHeight,more||null,loading]
 """
 
 PANE="""
@@ -71,7 +79,7 @@ def conversation(driver,expected,thread):
         time.sleep(.8)
         current=wait_for(read)
         if current[1]!=profile:
-            raise RuntimeError('Conversation changed while scrolling.')
+            raise ThreadError('Conversation changed while scrolling.')
         scroller,new=current[2:4]
         if new==rows or new==rows[:len(new)]:
             stable+=1
@@ -82,88 +90,152 @@ def conversation(driver,expected,thread):
         # LinkedIn can unload the bottom of a long thread as earlier rows appear.
         overlap=next((n for n in range(min(len(new),len(rows)),0,-1) if new[-n:]==rows[:n]),0)
         if not overlap:
-            raise RuntimeError('Could not verify message continuity. No profile updated for this thread.')
+            raise ThreadError('Could not verify message continuity. No profile updated for this thread.')
         rows=new[:-overlap]+rows
         last_text=current[4]
     else:
-        raise RuntimeError('Thread still loading. No partial profile update.')
+        raise ThreadError('Thread still loading. No partial profile update.')
     return dict(thread=thread,name=name,profile=profile,group=group or ',' in name,
                 messages=[body for _,_,body in rows],events=[event for _,event,_ in rows],
                 pane=last_text)
 
 
-def collect(driver,output,paths,limit=0):
+class ThreadError(RuntimeError):
+    """A single thread could not be verified. Never import its partial content."""
+
+
+def capture(driver,check,key,name,link):
+    old=check()
+    href=link.get_attribute('href') or ''
+    link.click()
+    time.sleep(.7)
+    def selected():
+        path=check()
+        if '/thread/' not in path:
+            return None
+        thread=path.split('/thread/')[1].strip('/')
+        if '/thread/' in href:
+            return thread if thread==key else None
+        return thread if old!=path or driver.execute_script(
+            "return !!arguments[0].closest('.msg-conversation-listitem--active,[aria-selected=true],.msg-conversations-container__convo-item--active')",link) else None
+    thread=wait_for(selected)
+    data=conversation(driver,name,thread)
+    if check().split('/thread/')[-1].strip('/')!=thread:
+        raise ThreadError('Thread changed before saving.')
+    return data
+
+
+def collect(driver,output,paths,limit=0,*,report=print):
+    from selenium.common.exceptions import (StaleElementReferenceException,
+        ElementNotInteractableException,ElementClickInterceptedException)
+    transient=(StaleElementReferenceException,ElementNotInteractableException,ElementClickInterceptedException)
     def check():
         url=urlsplit(driver.current_url)
         if url.scheme!='https' or url.hostname!='www.linkedin.com' or not url.path.startswith('/messaging/'):
             raise RuntimeError('Firefox left LinkedIn messaging. Please sign in again.')
         return url.path
-    check()
-    scroller=wait_for(lambda:driver.execute_script(LIST),25)[0]
-    driver.execute_script('arguments[0].scrollTop=0',scroller)
+    def listing():
+        check()
+        return driver.execute_script(LIST)
+    def reset():
+        state=listing()
+        if state:
+            driver.execute_script('arguments[0].scrollTop=0',state[0])
+            return True
+    wait_for(reset,30)
     time.sleep(.8)
     seen=set()
+    failed={}
     skipped=0
-    bottom=0
-    while bottom<4:
-        check()
-        scroller,rows,top,height,total=wait_for(lambda:driver.execute_script(LIST))
-        if not rows and not seen:
-            raise RuntimeError('No conversations found. Check the selected inbox.')
-        for key,name,link in rows:
-            if key in seen:
+    bottom_since=None
+    signature=None
+    stalls=0
+    advances=0
+    while True:
+        scroller,rows,top,height,total,more,loading=wait_for(listing,30)
+        current=(total,tuple(row[0] for row in rows))
+        if current!=signature:
+            signature=current
+            bottom_since=None
+            stalls=0
+        pending=next((row for row in rows if row[0] not in seen),None)
+        if pending:
+            bottom_since=None
+            key,name,link=pending
+            try:
+                data=capture(driver,check,key,name,link)
+            except transient+(TimeoutError,ThreadError) as exc:
+                check()
+                failed[key]=failed.get(key,0)+1
+                if failed[key]<2:
+                    report(f'Retrying one conversation ({type(exc).__name__}).')
+                    time.sleep(1)
+                    continue
+                seen.add(key)
+                skipped+=1
+                report(f'Skipped {skipped} unverified conversations so far ({type(exc).__name__}). Continuing.')
                 continue
             seen.add(key)
-            old=check()
-            href=link.get_attribute('href') or ''
-            link.click()
-            time.sleep(1)
-            def selected():
-                path=check()
-                if '/thread/' not in path:
-                    return None
-                thread=path.split('/thread/')[1].strip('/')
-                if '/thread/' in href:
-                    return thread if thread==key else None
-                return thread if old!=path or driver.execute_script(
-                    "return !!arguments[0].closest('.msg-conversation-listitem--active,[aria-selected=true],.msg-conversations-container__convo-item--active')",link) else None
-            try:
-                thread=wait_for(selected)
-                data=conversation(driver,name,thread)
-            except TimeoutError:
-                check()
-                skipped+=1
-                print(f'Skipped {skipped} threads without a verified heading or message list.',flush=True)
-                if skipped>=3 and not paths:
-                    raise RuntimeError('No readable conversations. Check the messaging layout and inbox.')
-                break
-            if check().split('/thread/')[-1].strip('/')!=thread:
-                raise RuntimeError('Thread changed before saving.')
-            filename=hashlib.sha256(thread.encode()).hexdigest()+'.json'
-            path=output/filename
+            path=output/(hashlib.sha256(data['thread'].encode()).hexdigest()+'.json')
+            if path in paths:
+                continue
             if path.exists():
                 previous=json.loads(path.read_text())
                 if (len(previous['messages'])>len(data['messages']) or
                         previous.get('profile') and previous['profile'].split('?')[0]!=data['profile'].split('?')[0]):
                     skipped+=1
-                    print('Kept earlier copy because the profile changed or fewer messages loaded.')
-                    break
+                    report('Kept an earlier copy because the profile changed or fewer messages loaded.')
+                    continue
             with tempfile.NamedTemporaryFile(mode='w',dir=output,delete=False) as tmp:
                 json.dump(data,tmp,ensure_ascii=False)
             os.replace(tmp.name,path)
             paths.append(path)
-            print(f'Saved {len(paths)} conversations.',flush=True)
+            report(f'Saved {len(paths)} conversations.')
             if limit and len(paths)>=limit:
+                report('Reached the requested limit.')
                 return
-            break
-        else:
-            if top+height>=total-2:
-                bottom+=1
+            continue
+        if not height:
+            raise RuntimeError('The conversation list is hidden. Maximize Firefox and retry.')
+        try:
+            if top+height<total-2:
+                bottom_since=None
+                amount=max(1,int(height*.75))
+                report(f'Scrolling down the conversation list · {int(top+height)} of {int(total)} px loaded.')
+                driver.execute_script('arguments[0].scrollBy(0,arguments[1])',scroller,amount)
+                time.sleep(.7)
+                after=wait_for(listing)
+                if after[2]<=top and current==(after[4],tuple(row[0] for row in after[1])):
+                    stalls+=1
+                    if stalls>=4:
+                        raise RuntimeError('Conversation list stopped moving before the bottom. Check Firefox.')
+                    from selenium.webdriver.common.action_chains import ActionChains
+                    from selenium.webdriver.common.actions.wheel_input import ScrollOrigin
+                    ActionChains(driver).scroll_from_origin(ScrollOrigin.from_element(after[0]),0,amount).perform()
+                else:
+                    stalls=0
+                time.sleep(.4)
+                continue
+            if bottom_since is None:
+                bottom_since=time.monotonic()
+                advances=0
+                report('At the bottom of the loaded list. Checking for older conversations…')
+            elapsed=time.monotonic()-bottom_since
+            if more and not loading and advances<3:
+                more.click()
+                advances+=1
+            elif elapsed>=15 and not loading and not more and rows:
+                break
+            elif elapsed>=45:
+                raise RuntimeError('The inbox is still loading or no rows are readable. Completion could not be verified.')
             else:
-                bottom=0
-                driver.execute_script('arguments[0].scrollBy(0,arguments[1])',scroller,int(height*.7))
-                wait_for(lambda:driver.execute_script('return arguments[0].scrollTop',scroller)!=top,4)
+                driver.execute_script('arguments[0].scrollTop=arguments[0].scrollHeight',scroller)
             time.sleep(1)
+        except transient:
+            time.sleep(.5)
+    report(f'End of loaded inbox · {len(paths)} saved, {skipped} skipped.')
+    if skipped:
+        raise RuntimeError('Finished scrolling with skipped chats. Completed conversations were saved.')
 
 
 def main():
@@ -185,15 +257,27 @@ def main():
         linkedin_messages.run(sorted(output.glob('*.json')))
         return
     paths=[]
+    log=HOME/'last-run.log'
+    def report(message):
+        print(message,flush=True)
+        with log.open('a') as out:
+            print(time.strftime('%H:%M:%S'),message,file=out)
+    log.write_text('')
+    report('LinkedIn exporter v2 · progress log '+str(log))
     driver,proc=export_browser.start(export_browser.choose(HOME))
     try:
         driver.get(URL)
         input('Sign in and select the inbox in Firefox. Opening chats may mark them read. Press Return here to start. ')
-        collect(driver,output,paths,args.limit)
+        collect(driver,output,paths,args.limit,report=report)
+    except BaseException as exc:
+        report(f'Stopped after {len(paths)} saved conversations ({type(exc).__name__}).')
+        raise
     finally:
-        export_browser.stop(driver,proc)
-        print('Local JSON transcripts:',output)
-        linkedin_messages.run(paths)
+        try:
+            export_browser.stop(driver,proc)
+        finally:
+            print('Local JSON transcripts:',output)
+            linkedin_messages.run(paths)
 
 
 if __name__=='__main__':
