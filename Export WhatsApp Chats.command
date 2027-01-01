@@ -11,5 +11,5 @@ finish() {
     fi
 }
 trap finish EXIT
-echo 'Opening WhatsApp Web in Firefox. Follow the instructions in this window.'
+echo 'WhatsApp exports import into The Networker (Live contacts). Follow the instructions in this window.'
 ./scripts/export-whatsapp "$@"

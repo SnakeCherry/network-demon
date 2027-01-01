@@ -163,6 +163,11 @@ def run(args):
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     output=args.output.expanduser().resolve()
     output.mkdir(parents=True,exist_ok=True)
+    from . import export_import
+    if args.import_only:
+        export_import.run(sorted(output.glob('*.zip')))
+        return
+    completed=[]
     folder=Path(tempfile.mkdtemp(prefix='.incoming-',dir=output))
     driver=browser(profile,folder)
     saved=skipped=failed=0
@@ -180,6 +185,7 @@ def run(args):
             check()
             target=output/(key+'.zip')
             if target.exists() and zipfile.is_zipfile(target):
+                completed.append(target)
                 skipped+=1
                 return False
             try:
@@ -194,6 +200,7 @@ def run(args):
                 # A late download must never be attributed to the next chat.
                 raise RuntimeError('Stopped safely. Check Firefox and retry with the same output folder.') from None
             result.rename(target)
+            completed.append(target)
             saved+=1
             print(f'Saved {saved} · {key[:10]}',flush=True)
             time.sleep(1)
@@ -240,6 +247,8 @@ def run(args):
         driver.quit()
         if not any(folder.iterdir()):
             folder.rmdir()
+        if completed and not args.export_only:
+            export_import.run(completed)
 
 
 def main():
@@ -247,6 +256,9 @@ def main():
     parser.add_argument('--output',type=Path,default=Path.home()/'Downloads'/'WhatsApp Exports')
     parser.add_argument('--limit',type=int,default=0,help='Stop after this many new exports (default unlimited)')
     parser.add_argument('--timeout',type=int,default=300,help='Seconds to wait for each ZIP')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--import-only',action='store_true',help='Import all completed ZIPs in the output folder without Firefox')
+    mode.add_argument('--export-only',action='store_true',help='Download without updating Live contacts')
     args=parser.parse_args()
     if args.limit<0 or args.timeout<=0:
         parser.error('Use a nonnegative limit and positive timeout.')

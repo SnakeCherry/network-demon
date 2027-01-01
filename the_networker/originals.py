@@ -43,6 +43,10 @@ def retain(db,raw):
         return
     if next(archives(db,[digest]),None):
         return
+    save_archive(root,raw,digest)
+
+
+def save_archive(root,raw,digest):
     root.mkdir(mode=0o700,exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=root,delete=False) as tmp:
         try:

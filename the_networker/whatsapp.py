@@ -44,7 +44,7 @@ FACTS = {
 }
 
 
-def parse(raw, *, allow_sparse=False, outgoing=None, full_text=False):
+def transcript(raw):
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             def part(ext):
@@ -56,7 +56,11 @@ def parse(raw, *, allow_sparse=False, outgoing=None, full_text=False):
             text = part('.txt')
     except (zipfile.BadZipFile, RuntimeError) as exc:
         raise ValueError('Choose an unencrypted WhatsApp ZIP') from exc
-    author = heading.partition(': ')[2]
+    return heading.partition(': ')[2],text
+
+
+def parse(raw, *, allow_sparse=False, outgoing=None, full_text=False):
+    author,text=transcript(raw)
     senders, messages = set(), []
     current=None
     for number,line in enumerate(text.splitlines(),1):
