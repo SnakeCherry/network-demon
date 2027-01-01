@@ -98,8 +98,32 @@ def run(paths,ledger=LIVE):
     print(f'Importing {len(paths)} chat exports into The Networker · Live contacts…',flush=True)
     with closing(store.connect(ledger)) as db:
         counts=ingest(db,paths)
+    check_storage(paths,ledger)
     print(f"{counts['linked']} linked, {counts['pending']} awaiting matching in Review, "
           f"{counts['archived']} archived separately, {counts['duplicates']} duplicates skipped, "
           f"{counts['failed']} failed.")
     if counts['failed']:
         raise RuntimeError('Some ZIPs could not be imported. Retry with --import-only.')
+
+
+def check_storage(paths,ledger=LIVE):
+    """Only report exact copies in the ledger-owned archive, never the download itself."""
+    root=Path(str(ledger)+'.whatsapp')
+    safe=0
+    for path in paths:
+        try:
+            if path.is_symlink() or path.stat().st_size>MAX_ZIP:
+                raise ValueError
+            digest=hashlib.sha256(path.read_bytes()).hexdigest()
+            copy=root/(digest+'.zip')
+            if copy.is_symlink() or copy.samefile(path) or hashlib.sha256(copy.read_bytes()).hexdigest()!=digest:
+                raise ValueError
+            with zipfile.ZipFile(copy) as archive:
+                if archive.testzip():
+                    raise ValueError
+            safe+=1
+            print('Verified internal copy · '+path.name)
+        except (OSError,ValueError,RuntimeError,zipfile.BadZipFile):
+            print('Keep download · '+path.name)
+    print(f'{safe} of {len(paths)} downloads have identical verified internal copies. Nothing deleted.')
+    return safe
