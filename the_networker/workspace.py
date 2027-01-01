@@ -83,6 +83,15 @@ def upload(db,raw,source,confirmation=None):
 def action(server,item,*,planned=None):
     db=server.db
     name=item.get('action')
+    if server.desktop and name=='set-icon':
+        from . import contact_icons
+        return contact_icons.upload(db,item)
+    if server.desktop and name=='combine-contacts':
+        from . import identity,contact_icons
+        people=(item.get('keep'),item.get('duplicate'))
+        keep,duplicate=(contact_icons.checked(db,p) for p in people)
+        identity.merge(db,keep,duplicate,expected=people)
+        return dict(id=keep)
     if server.desktop and name=='brief':
         from . import briefs
         return briefs.prepare(db,item)
@@ -378,7 +387,7 @@ class Handler(import_review.Handler):
                 item=json.loads(self.rfile.read(size))
                 if not isinstance(item,dict):
                     raise ValueError('Invalid action')
-                if size>16384 and item.get('action') not in ('interpret','save-export','attribute-paste','recap-paste'):
+                if size>16384 and item.get('action') not in ('set-icon','interpret','save-export','attribute-paste','recap-paste'):
                     raise ValueError('Invalid request size.')
                 if item.get('action') in ('attribute-paste','recap-paste'):
                     if not self.server.desktop:

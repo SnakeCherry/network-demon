@@ -256,3 +256,13 @@ html{scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 #contactResults details>div{padding:4px 14px 14px}
 #contactResults p{margin:8px 0}
 @media(max-width:440px){nav button{flex-direction:column;gap:1px;font-size:13px}nav{padding-inline:4px}}
+.contactTools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+.contactTools button:first-child{background:var(--mint);color:var(--ink);border:var(--outline);padding:8px 12px}
+.contactEditor[open],.contactEditor>div{display:grid;gap:10px;min-width:0}
+.contactEditor canvas{border-radius:50%;margin:auto}
+.contactEditor article{margin:0;padding:10px;overflow-wrap:anywhere}
+.contactEditor small{display:block;line-height:1.35}
+.contactEditor select{max-width:100%;width:100%}
+.contactEditor .combineList{max-height:38vh;overflow:auto;gap:0}
+.contactEditor .result{padding:0;margin:3px 0}
+.contactEditor .result:hover{background:var(--sky)}

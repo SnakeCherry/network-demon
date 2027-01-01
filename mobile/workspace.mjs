@@ -937,8 +937,9 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     return result
   },photo:(file,video)=>upload(file,video?'video-faces':'photo-faces'),
   cancelPhoto:token=>post({action:'cancel-photo',token}),
+  async contactChange(change){await post(change);await sync(true)},
   async savePhoto(token,tags,remember){
-    const saved=await post({action:'save-photo',token,tags,remember})
+    const saved=await post({action:'save-photo',token,tags,remember,useIcons:true})
     await sync(true)
     return saved
   },reset(){

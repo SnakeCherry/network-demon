@@ -26,6 +26,9 @@ def primary(db):
 
 def decorate(db,people):
     by_id={p['id']:p for p in people}
+    for key,digest in db.execute("SELECT contact,digest FROM contact_icons"):
+        if key in by_id:
+            by_id[key]["avatar"]=digest
     for key,digest in db.execute("""SELECT i.contact,l.digest FROM import_photo_links l
             JOIN contact_imports i ON i.id=l.receipt WHERE i.state='attached' ORDER BY i.id DESC"""):
         if key in by_id:

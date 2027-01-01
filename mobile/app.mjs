@@ -11,6 +11,111 @@ const $ = s=>document.querySelector(s)
 const create = (tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
 let db, snapshot, timer, bridge
 let findContacts
+const contactRef=({id,name,avatar})=>({id,name,avatar})
+function contactTools(root,person){
+  if(!bridge?.desktop())return
+  const tools=create('div','','contactTools')
+  const photo=create('button',person.avatar?'Change photo':'Add photo')
+  const combine=create('button','Combine contacts','bare')
+  tools.append(photo,combine)
+  root.append(tools)
+  function editor(title){
+    const dialog=create('dialog','','newProfile contactEditor')
+    const cancel=create('button','Cancel','bare')
+    cancel.onclick=()=>dialog.close()
+    dialog.onclose=()=>dialog.remove()
+    dialog.append(create('h2',title),cancel)
+    document.body.append(dialog)
+    dialog.showModal()
+    return dialog
+  }
+  async function save(dialog,button,change,keep){
+    button.disabled=true
+    try{
+      await bridge.contactChange(change)
+      dialog.close()
+      const current=snapshot.people.find(p=>p.id===keep.id)
+      if(!current)return notify('Saved. Refresh to see the updated profile.')
+      if(!$('#contactSearch').hidden){
+        $('#contactQuery').value=current.name
+        searchContacts()
+        const row=$('#contactResults details[data-id="'+current.id+'"]')
+        if(row)row.open=true
+      }else if(root.isConnected){
+        await ask('Tell me about #'+current.id,null,root)
+      }
+      notify('Updated '+current.name)
+    }catch(e){
+      button.disabled=false
+      dialog.append(create('small',e.message,'factError'))
+    }
+  }
+  photo.onclick=()=>{
+    const file=create('input','')
+    file.type='file'
+    file.accept='image/jpeg,image/png,image/webp'
+    file.onchange=async()=>{
+      if(!file.files.length)return
+      try{
+        const image=await createImageBitmap(file.files[0])
+        const canvas=create('canvas','')
+        canvas.width=canvas.height=180
+        const side=Math.min(image.width,image.height)
+        canvas.getContext('2d').drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,180,180)
+        image.close()
+        const dialog=editor(photo.textContent+' · '+person.name)
+        const button=create('button','Save photo')
+        button.onclick=()=>save(dialog,button,{action:'set-icon',person:contactRef(person),jpeg:canvas.toDataURL('image/jpeg',.84).split(',')[1]},person)
+        dialog.lastChild.before(canvas,button)
+      }catch{notify('Could not open that image. Try a JPEG or PNG.')}
+    }
+    file.click()
+  }
+  combine.onclick=()=>{
+    const dialog=editor('Combine contacts')
+    const field=create('input','')
+    field.type='search'
+    field.setAttribute('aria-label','Find the other contact')
+    field.value=person.name.split(' ')[0]
+    const list=create('div','','combineList')
+    const detail=create('div','')
+    const find=contactIndex(snapshot.people.filter(p=>p.id!==person.id))
+    function preview(p){
+      const box=create('article','')
+      portrait(box,p)
+      box.append(create('strong',p.name+' · #'+p.id))
+      for(const line of describe(p).slice(0,4))box.append(create('small',line))
+      return box
+    }
+    dialog.lastChild.before(preview(person),field,list,detail)
+    field.oninput=()=>{
+      detail.replaceChildren()
+      list.replaceChildren()
+      const matches=find(field.value)
+      if(!matches.length)list.append(create('small','No matching contacts.'))
+      for(const {person:other} of matches.slice(0,30)){
+        const choose=create('button','','result')
+        choose.append(preview(other))
+        choose.onclick=()=>{
+          list.replaceChildren()
+          const keep=create('select','')
+          keep.setAttribute('aria-label','Profile to keep')
+          for(const p of [person,other])keep.append(new Option('Keep '+p.name+' · #'+p.id,p.id))
+          const submit=create('button','Combine permanently')
+          submit.onclick=()=>{
+            const [a,b]=Number(keep.value)===person.id?[person,other]:[other,person]
+            save(dialog,submit,{action:'combine-contacts',keep:contactRef(a),duplicate:contactRef(b)},a)
+          }
+          detail.replaceChildren(preview(other),keep,create('p','Keep the selected name and photo, using the other photo if missing. Notes, imports and connections move together. Pending suggestions expire. This cannot be undone.'),submit)
+        }
+        list.append(choose)
+      }
+    }
+    field.oninput()
+    field.focus()
+    field.select()
+  }
+}
 function searchContacts(){
   const people=snapshot?.people||[]
   findContacts??=contactIndex(people)
@@ -25,6 +130,7 @@ function searchContacts(){
     more.remove()
     for(const {person,hint} of results.slice(offset,offset+40)){
       const card=create('details','')
+      card.dataset.id=person.id
       const summary=create('summary','')
       portrait(summary,person)
       summary.append(create('strong',person.name))
@@ -40,6 +146,7 @@ function searchContacts(){
         const open=create('button','Open profile in Chat')
         open.onclick=()=>{navigate('ask');ask('Tell me about #'+person.id)}
         info.append(open)
+        contactTools(info,person)
         card.append(info)
       }
       root.append(card)
@@ -567,6 +674,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
       for(const text of lines)card.append(create('span',text))
     }
     frame.append(card)
+    if(saved&&result.rows.length===1&&full)contactTools(frame,saved)
     if(bridge?.desktop()&&!saved?.primarySelf&&(full||person.entries.some(e=>e.kind==='met')))quickBrief(frame,person.id)
     const recap=create('section','','recap')
     frame.append(recap)
@@ -989,7 +1097,7 @@ async function attachPhoto(file){
       for(const control of controls)control.disabled=false
     }
   }
-  panel.append(choice,create('small',video?'Everyone you confirm in this video gets a possible link. Sharing a frame adds more weight. The video is discarded.':'Only confirmed tags and optional face data are saved. Shared photos suggest a closer connection. Friendship labels stay as you set them.'),error,save,discard,documentButton)
+  panel.append(choice,create('small',video?'Everyone you confirm in this video gets a possible link. Sharing a frame adds more weight. The video is discarded.':'Confirmed faces fill missing profile photos. Existing photos stay unchanged. Shared photos suggest a closer connection. Friendship labels stay as you set them.'),error,save,discard,documentButton)
 }
 $('#attachment').onchange=async e=>{
   const files=Array.from(e.target.files)

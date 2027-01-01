@@ -75,6 +75,8 @@ def connect(path, *, uri=False, check_same_thread=True):
             message TEXT REFERENCES mail_messages, PRIMARY KEY(receipt,message));
         CREATE TABLE IF NOT EXISTS import_photos(
             digest TEXT PRIMARY KEY, payload BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS contact_icons(
+            contact INTEGER PRIMARY KEY REFERENCES contacts, digest TEXT NOT NULL REFERENCES import_photos);
         CREATE TABLE IF NOT EXISTS import_photo_links(
             receipt INTEGER REFERENCES contact_imports, digest TEXT REFERENCES import_photos,
             PRIMARY KEY(receipt,digest));
