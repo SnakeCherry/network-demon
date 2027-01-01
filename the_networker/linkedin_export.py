@@ -10,7 +10,7 @@ import time
 from urllib.parse import urlsplit
 
 from . import linkedin_messages
-from .firefox_export import browser,wait_for
+from .firefox_export import wait_for
 
 HOME=Path.home()/'Library'/'Application Support'/'Networker LinkedIn Export'
 URL='https://www.linkedin.com/messaging/'
@@ -36,7 +36,7 @@ return [scroller,rows,scroller.scrollTop,scroller.clientHeight,scroller.scrollHe
 
 PANE="""
 const main=document.querySelector('main')||document
-const heading=main.querySelector('.msg-thread__link-to-profile,.msg-thread__name,.msg-entity-lockup__entity-title,.msg-thread h2')
+const heading=main.querySelector('.msg-thread__link-to-profile,.msg-thread__name,.msg-thread h2,.msg-entity-lockup__entity-title,.msg-overlay-bubble-header__title')
 const pane=main.querySelector('.msg-s-message-list-container,.msg-s-message-list,[role=log]')
 if(!heading||!pane)return null
 const title=heading.querySelector('h2,.msg-entity-lockup__entity-title')||heading
@@ -64,7 +64,7 @@ def conversation(driver,expected,thread):
         if result and ' '.join(result[0].casefold().split())==' '.join(expected.casefold().split()):
             return result
     name,profile,scroller,rows,text,group=wait_for(read,20)
-    snapshots=[text]
+    last_text=text
     stable=0
     for _ in range(500):
         driver.execute_script('arguments[0].scrollTop=0',scroller)
@@ -84,12 +84,12 @@ def conversation(driver,expected,thread):
         if not overlap:
             raise RuntimeError('Could not verify message continuity. No profile updated for this thread.')
         rows=new[:-overlap]+rows
-        snapshots.append(current[4])
+        last_text=current[4]
     else:
         raise RuntimeError('Thread still loading. No partial profile update.')
     return dict(thread=thread,name=name,profile=profile,group=group or ',' in name,
                 messages=[body for _,_,body in rows],events=[event for _,event,_ in rows],
-                pane=snapshots[-1])
+                pane=last_text)
 
 
 def collect(driver,output,paths,limit=0):
@@ -103,6 +103,7 @@ def collect(driver,output,paths,limit=0):
     driver.execute_script('arguments[0].scrollTop=0',scroller)
     time.sleep(.8)
     seen=set()
+    skipped=0
     bottom=0
     while bottom<4:
         check()
@@ -114,6 +115,7 @@ def collect(driver,output,paths,limit=0):
                 continue
             seen.add(key)
             old=check()
+            href=link.get_attribute('href') or ''
             link.click()
             time.sleep(1)
             def selected():
@@ -121,16 +123,31 @@ def collect(driver,output,paths,limit=0):
                 if '/thread/' not in path:
                     return None
                 thread=path.split('/thread/')[1].strip('/')
-                if link.get_attribute('href') and '/thread/' in link.get_attribute('href'):
+                if '/thread/' in href:
                     return thread if thread==key else None
                 return thread if old!=path or driver.execute_script(
                     "return !!arguments[0].closest('.msg-conversation-listitem--active,[aria-selected=true],.msg-conversations-container__convo-item--active')",link) else None
-            thread=wait_for(selected)
-            data=conversation(driver,name,thread)
+            try:
+                thread=wait_for(selected)
+                data=conversation(driver,name,thread)
+            except TimeoutError:
+                check()
+                skipped+=1
+                print(f'Skipped {skipped} threads without a verified heading or message list.',flush=True)
+                if skipped>=3 and not paths:
+                    raise RuntimeError('No readable conversations. Check the messaging layout and inbox.')
+                break
             if check().split('/thread/')[-1].strip('/')!=thread:
                 raise RuntimeError('Thread changed before saving.')
             filename=hashlib.sha256(thread.encode()).hexdigest()+'.json'
             path=output/filename
+            if path.exists():
+                previous=json.loads(path.read_text())
+                if (len(previous['messages'])>len(data['messages']) or
+                        previous.get('profile') and previous['profile'].split('?')[0]!=data['profile'].split('?')[0]):
+                    skipped+=1
+                    print('Kept earlier copy because the profile changed or fewer messages loaded.')
+                    break
             with tempfile.NamedTemporaryFile(mode='w',dir=output,delete=False) as tmp:
                 json.dump(data,tmp,ensure_ascii=False)
             os.replace(tmp.name,path)
@@ -155,9 +172,11 @@ def main():
     parser.add_argument('--limit',type=int,default=0)
     parser.add_argument('--import-only',action='store_true')
     args=parser.parse_args()
+    if args.limit<0:
+        parser.error('Use a nonnegative limit.')
     os.umask(0o077)
-    profile=HOME/'Firefox'
-    profile.mkdir(parents=True,exist_ok=True)
+    from . import export_browser
+    HOME.mkdir(parents=True,exist_ok=True)
     lock=(HOME/'export.lock').open('w')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     output=args.output.expanduser().resolve()
@@ -166,13 +185,13 @@ def main():
         linkedin_messages.run(sorted(output.glob('*.json')))
         return
     paths=[]
-    driver=browser(profile,output)
+    driver,proc=export_browser.start(export_browser.choose(HOME))
     try:
         driver.get(URL)
         input('Sign in and select the inbox in Firefox. Opening chats may mark them read. Press Return here to start. ')
         collect(driver,output,paths,args.limit)
     finally:
-        driver.quit()
+        export_browser.stop(driver,proc)
         print('Local JSON transcripts:',output)
         linkedin_messages.run(paths)
 

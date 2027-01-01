@@ -35,3 +35,16 @@ class ExportImport(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT count(*) FROM contact_imports').fetchone()[0],2)
         self.assertEqual(len(list(originals.folder(self.db).glob('*.zip'))),3)
         self.assertTrue(list(originals.messages(self.db,[1])))
+
+    def test_profile_defaults_and_remembered_selection(self):
+        from unittest.mock import patch
+        from the_networker import export_browser
+        paths=[self.root/'Profiles'/name for name in ('z.default-release','a.Work')]
+        for path in paths:
+            path.mkdir(parents=True)
+            (path/'prefs.js').touch()
+        (self.root/'installs.ini').write_text('[install]\nDefault=Profiles/z.default-release\n')
+        self.assertEqual(export_browser.profiles(self.root),paths)
+        with patch.object(export_browser,'profiles',return_value=paths),patch('builtins.input',side_effect=['2','']),patch('builtins.print'):
+            self.assertEqual(export_browser.choose(self.root),paths[1])
+            self.assertEqual(export_browser.choose(self.root),paths[1])

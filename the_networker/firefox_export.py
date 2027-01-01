@@ -26,23 +26,6 @@ for(const row of pane.querySelectorAll('[role=row], [role=listitem]')){
 return [rows,pane.scrollTop,pane.clientHeight,pane.scrollHeight]
 """
 
-def browser(profile,folder,headless=False):
-    from selenium import webdriver
-    options=webdriver.FirefoxOptions()
-    if headless:
-        options.add_argument('-headless')
-    options.add_argument('-profile')
-    options.add_argument(str(profile))
-    for key,value in {
-        'browser.download.folderList':2,'browser.download.dir':str(folder),
-        'browser.download.useDownloadDir':True,'browser.download.alwaysOpenPanel':False,
-        'browser.helperApps.neverAsk.saveToDisk':'application/zip,application/x-zip-compressed,application/octet-stream',
-        'dom.webnotifications.enabled':False,
-    }.items():
-        options.set_preference(key,value)
-    return webdriver.Firefox(options=options)
-
-
 def wait_for(check,seconds=12):
     from selenium.common.exceptions import StaleElementReferenceException
     end=time.monotonic()+seconds
@@ -157,8 +140,8 @@ def run(args):
     from selenium.common.exceptions import WebDriverException
     import fcntl
     os.umask(0o077)
-    profile=HOME/'Firefox'
-    profile.mkdir(parents=True,exist_ok=True)
+    from . import export_browser
+    HOME.mkdir(parents=True,exist_ok=True)
     lock=(HOME/'export.lock').open('w')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     output=args.output.expanduser().resolve()
@@ -169,11 +152,11 @@ def run(args):
         return
     completed=[]
     folder=Path(tempfile.mkdtemp(prefix='.incoming-',dir=output))
-    driver=browser(profile,folder)
+    driver,proc=export_browser.start(export_browser.choose(HOME),folder)
     saved=skipped=failed=0
     try:
         driver.get(URL)
-        print('Link Firefox with your phone if needed. Use English, clear filters and let chats sync.')
+        print('Check the signed-in account. Use English, clear filters and let chats sync.')
         print('Opening chats can mark messages read. Keep the list stable. Ctrl-C stops the run.')
         input('Press Return when the All chat list is ready. ')
         def check():
@@ -244,7 +227,7 @@ def run(args):
             raise RuntimeError('Some chats could not be exported. See counts below.')
     finally:
         print(f'{saved} saved, {skipped} previously saved, {failed} failed. Output: {output}')
-        driver.quit()
+        export_browser.stop(driver,proc)
         if not any(folder.iterdir()):
             folder.rmdir()
         if completed and not args.export_only:

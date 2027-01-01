@@ -4,7 +4,7 @@ import tempfile
 import threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from the_networker import linkedin_export as export
+from the_networker import linkedin_export as export,export_browser
 
 
 class Inbox(BaseHTTPRequestHandler):
@@ -48,10 +48,15 @@ with tempfile.TemporaryDirectory() as tmp,ThreadingHTTPServer(('127.0.0.1',0),In
     root=Path(tmp)
     profile=root/'profile'
     profile.mkdir()
-    driver=export.browser(profile,root,True)
+    driver,proc=export_browser.start(profile,headless=True)
     try:
         base='http://127.0.0.1:'+str(server.server_port)
         driver.get(base+'/messaging/')
+        driver.execute_script("localStorage.setItem('example','retained')")
+        export_browser.stop(driver,proc)
+        driver,proc=export_browser.start(profile,headless=True)
+        driver.get(base+'/messaging/')
+        assert driver.execute_script("return localStorage.getItem('example')")=='retained'
         class Local:
             execute_script=driver.execute_script
             @property
@@ -66,5 +71,5 @@ with tempfile.TemporaryDirectory() as tmp,ThreadingHTTPServer(('127.0.0.1',0),In
             assert data['messages']==[m+' '+data['thread'] for m in ('Older','First','Last')],data
         print('Verified four separate threads and lazy-loaded history.')
     finally:
-        driver.quit()
+        export_browser.stop(driver,proc)
         server.shutdown()
