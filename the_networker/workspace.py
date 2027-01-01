@@ -21,7 +21,7 @@ from . import (contact_cleanup, contact_rules, conversation, images, importer, i
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT/'mobile'
 ASSETS = {'export.mjs':'text/javascript','skills/networker-recall/scripts/prepare.mjs':'text/javascript','newprofile.mjs':'text/javascript','index.html':'text/html; charset=utf-8','manifest.webmanifest':'application/manifest+json',
-          'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript',
+          'icon.png':'image/png','style.css':'text/css','app.mjs':'text/javascript','contacts.mjs':'text/javascript',
           'brief.mjs':'text/javascript','meeting.mjs':'text/javascript',
           'atlas.mjs':'text/javascript','relations.mjs':'text/javascript','profile.mjs':'text/javascript','recall.mjs':'text/javascript','workspace.mjs':'text/javascript','sw.js':'text/javascript'}
 POLICY = ("default-src 'self'; media-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; "

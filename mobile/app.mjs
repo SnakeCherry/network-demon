@@ -1,3 +1,4 @@
+import {contactIndex} from './contacts.mjs'
 import {contactLabels} from './newprofile.mjs'
 import {meeting} from './meeting.mjs'
 import {renderBrief} from './brief.mjs'
@@ -9,6 +10,47 @@ const session=new Session()
 const $ = s=>document.querySelector(s)
 const create = (tag,text,cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls})
 let db, snapshot, timer, bridge
+let findContacts
+function searchContacts(){
+  const people=snapshot?.people||[]
+  findContacts??=contactIndex(people)
+  const results=findContacts($('#contactQuery').value)
+  const root=$('#contactResults')
+  root.replaceChildren()
+  $('#contactCount').textContent=!people.length?'Import profiles in Files to start searching.':
+    results.length?results.length+' of '+people.length+' contacts':'No matching contacts. Try another name or topic.'
+  let offset=0
+  const more=create('button','Show more contacts','bare')
+  function next(){
+    more.remove()
+    for(const {person,hint} of results.slice(offset,offset+40)){
+      const card=create('details','')
+      const summary=create('summary','')
+      portrait(summary,person)
+      summary.append(create('strong',person.name))
+      const preview=hint||person.entries.find(e=>['role','employer','education','specialism','discussion'].includes(e.kind))
+      if(preview)summary.append(create('small',preview.value))
+      card.append(summary)
+      card.ontoggle=()=>{
+        if(!card.open||card.childElementCount>1)return
+        const info=create('div','')
+        const lines=describe(person)
+        for(const line of lines)info.append(create('p',line))
+        if(!lines.length)info.append(create('p','No summary in this copy.'))
+        const open=create('button','Open profile in Chat')
+        open.onclick=()=>{navigate('ask');ask('Tell me about #'+person.id)}
+        info.append(open)
+        card.append(info)
+      }
+      root.append(card)
+    }
+    offset+=40
+    if(offset<results.length)root.append(more)
+  }
+  more.onclick=next
+  next()
+}
+$('#contactQuery').oninput=searchContacts
 function notify(text) {
   clearTimeout(timer)
   $('aside').textContent=text
@@ -46,6 +88,7 @@ function navigate(page) {
     else tab.removeAttribute('aria-current')
   }
 
+  if(page==='contactSearch'){searchContacts();$('#contactQuery').focus()}
   if(page==='reviewPage')bridge?.review()
   if(page==='files')bridge?.sync()
   scrollTo(0,0)
@@ -682,6 +725,7 @@ function profiles(data,keepChat=false) {
   // Older offline copies can still contain the discontinued employer default.
   for(const person of data?.people||[])person.entries=person.entries.filter(e=>!e.ref?.includes('import:durham-default'))
   snapshot=data
+  findContacts=null; if(!$('#contactSearch').hidden)searchContacts()
   if($('#map').closest('#chat'))draw(data?.people||[],ask,Number($('#diagram').dataset.focus),bridge?.pairEditor,bridge?.network())
   const label=data ? data.people.length+' people · Copy from '+new Date(data.created).toLocaleString() : 'No profiles loaded'
   $('#stamp').textContent=$('#summary').textContent=label
