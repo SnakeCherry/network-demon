@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#143e38">
+<meta name="theme-color" content="#f5f7fa">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>The Networker</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
@@ -12,9 +12,8 @@
 <main>
 <section id="ask">
 <div id="photoDrop" role="status" hidden><strong>Drop photos, videos or exports into Chat</strong><span>Up to 12 files at a time</span></div>
-<div class="line"><h1>Who’s on your mind?</h1><button id="reset" class="bare">New chat</button></div>
+<div class="line chatBar"><h1>Who’s on your mind?</h1><div id="chatActions" hidden><button type="button" id="atEvent">Log a meeting</button></div><button id="reset" class="bare">New chat</button></div>
 <p id="stamp"></p>
-<div id="chatActions" hidden><button type="button" id="atEvent">Log a meeting</button></div>
 <div id="chat" aria-live="polite"></div>
 <form id="search"><button type="button" class="bare" id="attach" aria-label="Attach media or an export" title="Attach media or an export">+</button><input hidden type="file" id="attachment" multiple accept=".vcf,.vcard,.csv,.json,.jsonl,.txt,.md,.zip,.ics,.mbox,image/jpeg,image/png,image/heic,image/heif,.heic,.heif,video/mp4,video/quicktime,video/webm,.m4v,.mkv,.avi,.mov,.mp4,.webm,audio/*"><textarea rows="1" id="query" aria-label="Chat about your network" placeholder="Ask or share a memory…" required></textarea><button id="sendQuestion">Send</button>
 <button id="talk" type="button" aria-label="Record voice message" title="Record voice message"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v4"/></svg><span hidden>Stop</span></button></form>
@@ -68,5 +67,5 @@
 <button id="send">Export outbox</button><div id="items"></div></section>
 </main>
 <aside role="status" hidden></aside>
-<nav aria-label="Sections"><button data-page="ask" aria-current="page">Chat</button><button hidden id="reviewTab" data-page="reviewPage">Review</button><button data-page="files">Files <span id="count"></span></button></nav>
+<nav aria-label="Sections"><button data-page="ask" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4z M7 9h10M7 12h6"/></svg>Chat</button><button hidden id="reviewTab" data-page="reviewPage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h16v18H4z M7 12l3 3 7-7"/></svg>Review</button><button data-page="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h8l2 3h10v12H2z M2 11h20"/></svg>Files <span id="count"></span></button></nav>
 </body></html>
