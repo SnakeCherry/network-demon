@@ -6,7 +6,7 @@
   font:16px/1.45 var(--body);color:var(--ink);background:var(--face);
 }
 *{box-sizing:border-box}
-body{max-width:640px;margin:auto;padding:0 20px calc(115px + env(safe-area-inset-bottom))}
+body{max-width:640px;margin:auto;padding:0 clamp(12px,4vw,20px) calc(80px + env(safe-area-inset-bottom))}
 header,.line,nav,#search{display:flex;align-items:center;gap:10px}
 header{padding:12px 0;border-bottom:2px solid var(--ink)}
 header strong{font:bold clamp(1rem,4.6vw,1.4rem)/1.1 var(--display)}
@@ -46,14 +46,14 @@ select{display:block;width:100%;font:inherit;color:inherit;border:1px solid var(
 #reviewFrame{width:100%;height:74vh;border:1px solid var(--rule);border-radius:16px}
 #queue article button,#bridge article button{margin:6px 4px 4px 0}
 #chat article p,#queue p,#report p{white-space:pre-wrap}
-#chat article p{line-height:1.7;color:var(--ink)}
+#chat article p{line-height:1.45;margin:5px 0;color:var(--ink)}
 #diagram canvas{width:100%;background:#fff;border-radius:22px;touch-action:manipulation}
 #matches button{margin:6px 4px 8px 0;font-size:14px}
 nav{gap:4px}nav button{font-size:clamp(12px,3.5vw,16px)}
 #bridge input{margin:6px 0}#pairing img{display:block;width:min(260px,100%);margin:auto}
 #pairing{overflow-wrap:anywhere}#pairing a{color:var(--ink)}
 @media(min-width:900px){
- body{max-width:1080px;padding:0 36px 80px 242px}
+ body{max-width:1080px;padding:0 36px 24px 242px}
  body>nav{display:flex;flex-direction:column;position:fixed;align-items:stretch;left:max(20px,calc(50vw - 515px));width:185px;top:68px;bottom:auto;transform:none;border:var(--outline);border-radius:12px;box-shadow:var(--shadow);gap:4px;padding:7px}
  nav button{justify-content:start;gap:10px;padding:8px 12px}
  #people{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
@@ -64,17 +64,18 @@ nav{gap:4px}nav button{font-size:clamp(12px,3.5vw,16px)}
  #diagram canvas{max-height:490px;object-fit:contain}
  #reviewFrame{height:78vh}
 }
-#chat .result{padding:6px 0;border:0;font:normal 1.65rem/1.2 var(--display);color:var(--ink)}
-#chat .result span{display:block;font:1rem/1.55 var(--body);margin-top:10px}
+#chat .result{padding:9px 12px;border:var(--outline);background:var(--sky);font:bold 1.15rem/1.2 var(--display);color:var(--ink)}
+#chat .result span{display:block;font:1rem/1.4 var(--body);margin-top:4px}
 #chat article>a{display:inline-block;margin:4px 14px 8px 0;color:var(--ink)}
-#chat details{color:var(--muted);font-size:.88rem;border-top:1px solid var(--rule);padding:12px 0;margin:8px 0}
+#chat details{color:var(--muted);font-size:.88rem;border-top:1px solid var(--rule);padding:8px 0;margin:5px 0}
 #chat summary{cursor:pointer;font-weight:600}
 #chat details div{margin:8px 0}
 .workcheck form{max-width:34rem;margin-top:12px}
 .workcheck input{margin:5px 0}
 .workcheck label{display:flex;align-items:center;gap:10px;cursor:pointer}
 .workcheck input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--ink)}
-#ask:has(#start:not([hidden])) #reset,#stamp{display:none}
+#ask:has(#start:not([hidden])) #reset,#ask:has(#start[hidden]) #stamp,#stamp:empty{display:none}
+#stamp{font-size:.88rem;margin:0 0 10px}
 #atlas{margin:18px 0 22px}
 .lenses,.contexts{display:flex;gap:5px;flex-wrap:wrap}
 .lenses button,.contexts button{font-size:.85rem;min-height:36px;padding:7px 12px;border:1px solid var(--rule);background:#fff;color:var(--ink);border-radius:24px}
@@ -95,21 +96,29 @@ nav{gap:4px}nav button{font-size:clamp(12px,3.5vw,16px)}
 
 /* Keep the conversation and composer together at every viewport width. */
 #ask{max-width:760px;margin:auto}
-#ask:has(#start:not([hidden])){padding-top:clamp(28px,19vh,210px)}
+.chatBar{flex-wrap:wrap;gap:6px;padding:8px 0}
+.chatBar h1{margin:8px 0}
+#reset{border:var(--outline);padding:6px 12px;text-decoration:none;min-height:42px;background:white}
+#chatActions{margin-right:auto}
 #ask:has(#start[hidden]) h1{display:none}
-#ask:has(#start[hidden]) .line{justify-content:flex-end}
-#search{padding:7px;background:white;border:1px solid var(--rule);border-radius:24px;box-shadow:0 6px 22px #183d3709;gap:4px;position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));z-index:3}
-#search:focus-within{border-color:#497962}
-#query{border:0;outline-offset:-2px;background:transparent}
-#search button{border-radius:18px}
-#talk{order:1;background:var(--mint);color:var(--ink);display:grid;place-items:center}
-#sendQuestion{order:2;padding-inline:18px}
+#ask:has(#start[hidden]) .chatBar{justify-content:flex-end}
+#search{padding:5px;background:white;border:var(--outline);border-radius:14px;box-shadow:var(--shadow);gap:4px;position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:3}
+#search:focus-within{box-shadow:3px 3px #8fa8ff}
+#query{border:0;padding:8px 4px;outline-offset:-2px;background:transparent}
+#search button{border-radius:8px;min-height:44px}
+#attach{background:var(--lilac);min-width:42px;text-decoration:none}
+@media(max-width:430px){#query{line-height:1.25}#sendQuestion{padding-inline:10px}}
+
+#talk{order:1;background:var(--sky);color:var(--ink);display:grid;place-items:center}
+#sendQuestion{order:2;background:var(--mint);border:var(--outline);color:var(--ink)}
 #talk.recording{background:var(--danger);color:white}
 #talk.recording svg{display:none}
-#chat article{border:0;padding:0 4px;margin:16px 0 30px;background:transparent;scroll-margin-top:18px}
-#chat h2,.voiceBubble{margin:0 0 16px auto;width:fit-content;max-width:90%;background:var(--mint);color:var(--ink);border-radius:20px 20px 5px 20px;padding:11px 17px;font:500 1rem/1.5 var(--body);overflow-wrap:anywhere}
-#chat .result{background:transparent;font-size:1.28rem}
-#chat .result span{line-height:1.6}
+#chat article{border:0;box-shadow:none;padding:0;margin:6px 0 16px;background:transparent;scroll-margin-top:18px}
+#chat h2,.voiceBubble{margin:0 0 8px auto;width:fit-content;max-width:90%;background:var(--mint);color:var(--ink);border:var(--outline);border-radius:14px 14px 3px 14px;padding:7px 12px;font:bold 1rem/1.35 var(--body);overflow-wrap:anywhere}
+#chat article>p:first-of-type{border-left:4px solid var(--lilac);padding:3px 10px}
+#chat .identityLine{margin:6px 0;padding:8px 12px;background:white;border:1px solid var(--rule);border-radius:10px;width:fit-content}
+#chat .identityLine small{margin-top:0}
+@media(hover:hover){nav button:hover,#chat .result:hover,#reset:hover{background:var(--sky)}#search button:not(.recording):hover{background:var(--pink)}}
 #chat .voiceBubble audio{display:block;max-width:100%;width:290px}
 #chat .voiceBubble p{margin:6px 0}
 #chat .voiceBubble button{min-height:36px;padding:6px 10px}
@@ -119,9 +128,6 @@ nav{gap:4px}nav button{font-size:clamp(12px,3.5vw,16px)}
 .inlineReview button:not(:first-child){background:var(--mint);color:var(--ink)}
 #talk.recording{white-space:nowrap;font-variant-numeric:tabular-nums}#search:has(.recording) #sendQuestion{display:none}
 #talk{flex-shrink:0;min-width:46px}
-#ask:has(#start[hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - 224px)}
-#ask[hidden]{display:none}
-#ask:has(#start[hidden]) #search{margin-top:auto}
 
 .recap:not(:empty){border-left:3px solid #86aa95;padding:0 1em;margin:1em 0}
 .recap h3{margin:1.2em 0 .4em;font-size:1.06em}
@@ -206,8 +212,8 @@ dialog.newProfile::backdrop{background:#12393266}
 .exportReview small{display:block;line-height:1.5}
 .recallHeading{display:block;margin-top:.85em;font-size:1rem}
 #query{resize:none}.exportReview details p{white-space:pre-wrap}
-#chatActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-#chatActions button,.meetingActions .bare{font-size:.9rem;padding:8px 14px;min-height:38px;background:var(--mint);color:var(--ink)}
+#chatActions button{border:var(--outline)}
+#chatActions button,.meetingActions .bare{font-size:.9rem;padding:8px 14px;min-height:42px;background:var(--pink);color:var(--ink)}
 .meeting{border:1px solid var(--rule);background:var(--face);border-radius:21px;padding:clamp(15px,3vw,26px)}
 .meeting h3{font:500 1.4rem var(--display);margin:0 0 1rem}
 .meetingFields{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
