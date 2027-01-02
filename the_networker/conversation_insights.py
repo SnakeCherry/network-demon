@@ -18,7 +18,7 @@ RULES=[
     ('Former interest',r'i (?:used to like|no longer enjoy|stopped playing|used to play) (.+)'),
     ('Interest',r"i (?:really )?(?:like|love|enjoy|am into) (.+)"),
     ('Ambition',r"i (?:want to|hope to|am aiming to|plan to|am looking to) (.+)"),
-    ('Work',r'i (?:now work at|work at|work for|just joined|started working at|left|used to work at) (.+)'),
+    ('Work',r'i (?:now work at|work at|work for|just joined|started my new job at|started working at|left|used to work at) (.+)'),
     ('Education',r'i (?:study at|studied at|graduated from|started studying at|am studying at) (.+)'),
     ('Personal detail',r'i (?:live in|moved to|grew up in|am from) (.+)'),
 ]

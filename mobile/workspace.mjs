@@ -162,6 +162,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
           return
         }
         if(result.topics.length)add(content,'strong','Topics · '+result.topics.join(' · '))
+        add(content,'small','Summarise locally and queue new profile details for review.')
         const analyse=add(content,'button','Summarise linked chats')
         const brief=add(content,'div')
         analyse.onclick=async()=>{
@@ -171,6 +172,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
             const data=await post({action:'context-brief',id:person.id,name:person.name})
             brief.replaceChildren()
             add(brief,'small',data.count+' attributed messages · AI suggestions only. Check the quotes before acting.')
+            if(data.proposed)add(brief,'strong',data.proposed+' new profile suggestions in Review.')
             if(!data.items.length)add(brief,'p','No supported summary found.')
             for(const item of data.items){
               const card=add(brief,'article')
