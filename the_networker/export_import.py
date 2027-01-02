@@ -105,7 +105,7 @@ def ingest(db,paths):
                     counts['archived' if inserted.rowcount else 'duplicates']+=1
                 else:
                     staged.write_bytes(raw)
-                    result=whatsapp.stage_batch(db,[staged],'')
+                    result=whatsapp.stage_batch(db,[staged],'',incremental=True)
                     originals.save_archive(root,raw,digest)
                     counts['duplicates']+=result.get('repeated',0)
                     for key in ('linked','pending'):

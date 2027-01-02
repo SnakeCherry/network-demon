@@ -54,8 +54,15 @@ def import_thread(db,index,data):
         return 'groups'
     key=hashlib.sha256(data['thread'].encode()).hexdigest()
     slug=linkedin_context.profile(data.get('profile','').split('?')[0].split('#')[0])
-    text=re.sub(r'https?://\S+',' ','\n'.join(messages))
-    topics=[label for label,pattern in linkedin_context.TOPICS.items() if re.search(r'\b(?:'+pattern+r')\b',text,re.I)]
+    old=db.execute('SELECT data FROM contact_imports WHERE source=? AND digest=?',(SOURCE,key)).fetchone()
+    prior=json.loads(old[0]) if old else {}
+    n=prior.get('count',0)
+    if n>len(messages) or hashlib.sha256(json.dumps(messages[:n]).encode()).hexdigest()!=prior.get('fingerprint'):
+        n=0
+    text=re.sub(r'https?://\S+',' ','\n'.join(messages[n:]))
+    known=set(prior.get('topics',[])) if n else set()
+    topics=[label for label,pattern in linkedin_context.TOPICS.items()
+            if label in known or re.search(r'\b(?:'+pattern+r')\b',text,re.I)]
     facts=[['website','https://www.linkedin.com/in/'+slug]] if slug else []
     item=dict(name=name,slug=slug,thread=key,count=len(messages),topics=topics,facts=facts,
               fingerprint=hashlib.sha256(json.dumps(messages).encode()).hexdigest())
