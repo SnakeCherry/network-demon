@@ -412,6 +412,9 @@ class Handler(import_review.Handler):
                     raise ValueError('Invalid action')
                 if size>16384 and item.get('action') not in ('set-icon','interpret','save-export','attribute-paste','recap-paste'):
                     raise ValueError('Invalid request size.')
+                if item.get('action')=='context-brief' and self.server.desktop:
+                    from . import context_brief
+                    return self.reply(json.dumps(context_brief.run(self.server,item)).encode())
                 if item.get('action') in ('attribute-paste','recap-paste'):
                     if not self.server.desktop:
                         return self.reply(b'',status=403)
