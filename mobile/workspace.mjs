@@ -142,6 +142,51 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     return response.json()
   }
   let cleanupVersion=''
+  function highlights(parent,person){
+    const panel=add(parent,'details')
+    panel.className='conversationEvidence'
+    add(panel,'summary','Conversation highlights')
+    const content=add(panel,'div')
+    let loaded=false
+    panel.ontoggle=async()=>{
+      if(!panel.open||loaded)return
+      loaded=true
+      content.textContent='Checking saved conversations…'
+      try{
+        const result=await request('insights/'+person.id)
+        content.replaceChildren()
+        if(result.name!==person.name)throw Error('Profile changed. Reopen this contact.')
+        if(result.missing)add(content,'small',result.missing+' original files unavailable or changed.')
+        if(!result.archives){
+          add(content,'p','No verified conversations available. Check Files and Review.')
+          return
+        }
+        if(result.topics.length)add(content,'strong','Topics · '+result.topics.join(' · '))
+        add(content,'small','Excerpts from linked chats. A promise may already be complete. Check the source before following up.')
+        if(!result.items.length){
+          add(content,'p','No clear statements with a verified speaker found.')
+          return
+        }
+        const filter=add(content,'select')
+        filter.setAttribute('aria-label','Filter conversation highlights')
+        filter.add(new Option('All highlights',''))
+        for(const [kind,count] of Object.entries(result.counts))filter.add(new Option(kind+' · '+count,kind))
+        const list=add(content,'div')
+        filter.onchange=()=>{
+          list.replaceChildren()
+          for(const item of result.items){
+            if(filter.value&&item.kind!==filter.value)continue
+            const entry=add(list,'article')
+            add(entry,'strong',item.kind+' · '+(item.speaker==='You'?'You':person.name))
+            add(entry,'p',item.quote)
+            add(entry,'small',[item.day,item.source+' #'+item.receipt,
+              (item.source==='LinkedIn'?'Message ':'Line ')+item.line].filter(Boolean).join(' · '))
+          }
+        }
+        filter.onchange()
+      }catch(e){loaded=false;content.textContent=e.message}
+    }
+  }
   async function importProgress(){
     const box=$('#importProgress')
     if(!online||setup.hidden||!$('#reviewPage').hidden||$('#files').hidden)return
@@ -941,7 +986,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     await renderConversation(box,result,profiles().people,post,sync,text)
     return true
   }
-  return {network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),
+  return {highlights,network:()=>network,reviewPaste,previewExport,manage,deleteContact,pairEditor,faces:()=>faces,desktop:()=>online&&!setup.hidden,sync,review,recap,profileMatches,transcribe:blob=>upload(blob,'chat-voice'),
   matchMeeting:name=>post({action:'encounter-matches',name}),
   brief:target=>post({action:'brief',...target}),
   talkingPoint:id=>post({action:'talking-point',id}),

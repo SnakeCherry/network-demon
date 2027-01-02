@@ -267,3 +267,11 @@ html{scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .contactEditor .result{padding:0;margin:3px 0}
 .contactEditor .result:hover{background:var(--sky)}
 #importProgress article{border:var(--outline);border-left:7px solid var(--lilac);padding:12px;background:white;border-radius:12px}#importProgress small{display:block}#importProgress p{margin:6px 0 0}
+.conversationEvidence{border:var(--outline);border-radius:12px;margin:10px 0;background:white;overflow:hidden}
+.conversationEvidence summary{padding:11px 14px;background:var(--lilac);cursor:pointer;font-weight:bold}
+.conversationEvidence>div{padding:12px;overflow-wrap:anywhere}
+.conversationEvidence small{display:block;margin:5px 0;color:var(--muted)}
+.conversationEvidence select{width:100%;margin:8px 0}
+.conversationEvidence>div>div{max-height:55vh;overflow:auto}
+#chat .conversationEvidence article{border-top:1px solid var(--rule);padding:10px 0;margin:0}
+#chat .conversationEvidence article p{margin:4px 0}

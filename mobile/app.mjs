@@ -678,6 +678,7 @@ async function ask(q,voiceFrame=null,replaceFrame=null,interpret=false,choices={
     if(bridge?.desktop()&&!saved?.primarySelf&&(full||person.entries.some(e=>e.kind==='met')))quickBrief(frame,person.id)
     const recap=create('section','','recap')
     frame.append(recap)
+    if(full&&result.rows.length===1&&bridge?.desktop())bridge.highlights(frame,person)
     if(!person.entries.length)frame.append(create('p','You’ve saved this contact. Add a note about how you met.'))
     const sources=create('details','')
     let editing=false
