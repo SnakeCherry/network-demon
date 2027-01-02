@@ -43,7 +43,7 @@ def classify(body,speaker):
             return kind
 
 
-def timeline(db,key,linkedin=LINKEDIN):
+def timeline(db,key,linkedin=LINKEDIN,*,turns=None):
     person=store.contact(db,key)
     rows=list(db.execute("""SELECT id,digest,source,data FROM contact_imports
         WHERE contact=? AND state='attached' AND source IN ('whatsapp','linkedin-messages')
@@ -59,6 +59,8 @@ def timeline(db,key,linkedin=LINKEDIN):
         if not body or marker in seen or recaps.PRIVATE.search(body) or chat_memory.UNSAFE.search(body):
             return
         seen.add(marker)
+        if turns is not None and speaker in ("Contact","You"):
+            turns.append(dict(source=channel,receipt=receipt,day=day,line=line,speaker=speaker,quote=body))
         topics.update(chat_memory.labels(body,whatsapp.TOPICS))
         kind=classify(body,speaker)
         if kind:
