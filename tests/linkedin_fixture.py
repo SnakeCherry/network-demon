@@ -17,7 +17,7 @@ class Inbox(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"""<main>
         <div class="msg-conversations-container__conversations-list" style="height:96px;overflow:auto"><div class="rows"></div></div>
-        <a class="msg-thread__link-to-profile"></a>
+        <header><a class="msg-thread__link-to-profile"></a><div class="msg-entity-lockup__entity-subtitle"></div></header>
         <div role="log" style="overflow:auto;height:45px"></div>
         <script>
         const pane=document.querySelector('[role=log]')
@@ -48,6 +48,7 @@ class Inbox(BaseHTTPRequestHandler):
             title.href='https://www.linkedin.com/in/lee'+i
             title.classList.toggle('msg-thread__group-name',i===5)
             title.innerText=name
+            title.nextElementSibling.innerText="Student, Club President "+i
             pane.innerHTML='<p data-message-body>First '+i+'</p><p data-message-body>Last '+i+'</p>'
             pane.scrollTop=500
             pane.onscroll=()=>{if(pane.scrollTop===0&&pane.children.length===2)
@@ -83,6 +84,7 @@ with tempfile.TemporaryDirectory() as tmp,ThreadingHTTPServer(('127.0.0.1',0),In
         assert len(set(paths))==len(paths)==4
         for path in paths:
             data=json.loads(path.read_text())
+            assert data["headline"]=="Student, Club President "+data["thread"]
             assert data['thread'] not in ('2','5')
             assert data['messages']==[m+' '+data['thread'] for m in ('Older','First','Last')],data
         print('Verified four direct threads and two skipped groups, nested scrolling, delayed inbox rows and lazy-loaded history.')
