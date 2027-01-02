@@ -42,6 +42,18 @@ def record(db,key,item):
         db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
             VALUES(?,'discussion',?,'LinkedIn message pane',?,?,'accepted',CURRENT_TIMESTAMP)""",
             (key,value,source,enrichment.revision(db,key)))
+    if item.get('headline'):
+        src='linkedin:headline:'+item['thread']
+        label='LinkedIn headline · '+item['headline']
+        previous=db.execute("SELECT state,value FROM claims WHERE contact=? AND source=?",(key,src)).fetchone()
+        if not previous:
+            db.execute("""INSERT INTO claims(contact,kind,value,quote,source,stamp,state,decided)
+                VALUES(?,'detail',?,?,?,?, 'accepted',CURRENT_TIMESTAMP)""",
+                (key,label,item['headline'],src,enrichment.revision(db,key)))
+        elif previous['state']=='accepted' and previous['value']!=label:
+            db.execute("""UPDATE claims SET value=?,quote=?,created=CURRENT_TIMESTAMP
+                          WHERE contact=? AND source=? AND state='accepted' AND value='LinkedIn headline · '||quote""",
+                       (label,item['headline'],key,src))
     identity.invalidate(db,(key,key))
 
 
@@ -66,6 +78,12 @@ def import_thread(db,index,data):
     facts=[['website','https://www.linkedin.com/in/'+slug]] if slug else []
     item=dict(name=name,slug=slug,thread=key,count=len(messages),topics=topics,facts=facts,
               fingerprint=hashlib.sha256(json.dumps(messages).encode()).hexdigest())
+    headline=' '.join(data.get('headline','').split())
+    if (headline and len(headline)<=500 and headline!=name and
+            not re.match(r'^(?:active (?:now|today|yesterday|[0-9])|online$|offline$|available on mobile)',headline,re.I)):
+        item['headline']=headline
+    elif prior.get('headline'):
+        item['headline']=prior['headline']
     if data.get('senders'):
         item['attribution']=hashlib.sha256(json.dumps(data['senders']).encode()).hexdigest()
     with db:

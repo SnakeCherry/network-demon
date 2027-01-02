@@ -37,3 +37,18 @@ class MessageImport(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT contact FROM claims WHERE kind='discussion'").fetchone()[0],3)
         importer.resolve(self.db,1,2)
         self.assertTrue(self.db.execute("SELECT id FROM claims WHERE kind='discussion' AND contact=2").fetchone())
+
+    def test_headline_changes_without_new_messages(self):
+        self.assertEqual(self.send(headline='Student, Club President'),'linked')
+        self.assertEqual(self.send(headline='Active now'),'duplicates')
+        self.assertEqual(self.send(headline='Club  Adviser'),'linked')
+        self.assertEqual(self.send(),'duplicates')
+        row,=self.db.execute("SELECT contact,value FROM claims WHERE kind='detail'")
+        self.assertEqual(tuple(row),(1,'LinkedIn headline · Club Adviser'))
+
+    def test_headline_waits_for_review(self):
+        self.assertEqual(self.send(name='Lee Bell',headline='Student'),'pending')
+        self.assertFalse(self.db.execute("SELECT 1 FROM claims WHERE kind='detail'").fetchone())
+        importer.resolve(self.db,1,2)
+        row,=self.db.execute("SELECT contact,quote FROM claims WHERE kind='detail'")
+        self.assertEqual(tuple(row),(2,'Student'))

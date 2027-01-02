@@ -67,7 +67,13 @@ let scroller=pane
 for(let p=pane;p&&p!==main;p=p.parentElement){
  if(p.scrollHeight>p.clientHeight+1&&['scroll','auto'].includes(getComputedStyle(p).overflowY)){scroller=p;break}
 }
-return [name,profile,scroller,messages,pane.innerText,false]
+const card=pane.querySelector('.msg-s-profile-card,.msg-s-message-list__profile-card')
+const owner=card?.querySelector('.msg-s-profile-card__profile-link,.msg-s-profile-card__name,h2,h3')
+const same=owner?.innerText.trim().split('\\n')[0].trim()===name
+const header=heading.closest('.msg-thread__topcard,.msg-thread__header,.msg-entity-lockup,header')||heading
+const subtitle=header.querySelector('.msg-thread__headline,.msg-entity-lockup__entity-subtitle,.artdeco-entity-lockup__subtitle')||
+ (same && card.querySelector('.msg-s-profile-card__headline,.artdeco-entity-lockup__subtitle'))
+return [name,profile,scroller,messages,pane.innerText,false,subtitle?.innerText?.trim()||'']
 """
 
 
@@ -78,7 +84,7 @@ def conversation(driver,expected,thread):
             if result[5]:
                 raise GroupChat
             return result
-    name,profile,scroller,rows,text,group=wait_for(read,20)
+    name,profile,scroller,rows,text,group,headline=wait_for(read,20)
     last_text=text
     stable=0
     for _ in range(500):
@@ -87,6 +93,7 @@ def conversation(driver,expected,thread):
         current=wait_for(read)
         if current[1]!=profile:
             raise ThreadError('Conversation changed while scrolling.')
+        headline=current[6] or headline
         scroller,new=current[2:4]
         if new==rows or new==rows[:len(new)]:
             stable+=1
@@ -104,7 +111,7 @@ def conversation(driver,expected,thread):
         raise ThreadError('Thread still loading. No partial profile update.')
     return dict(thread=thread,name=name,profile=profile,group=group or ',' in name,
                 messages=[r[2] for r in rows],events=[r[1] for r in rows],senders=[r[3] for r in rows],
-                pane=last_text)
+                pane=last_text,headline=headline)
 
 
 class GroupChat(Exception):
