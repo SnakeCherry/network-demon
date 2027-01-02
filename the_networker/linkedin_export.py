@@ -140,7 +140,7 @@ def capture(driver,check,key,name,link):
     return data
 
 
-def collect(driver,output,paths,limit=0,*,report=print):
+def collect(driver,output,paths,limit=0,*,report=print,job=None):
     from selenium.common.exceptions import (StaleElementReferenceException,
         ElementNotInteractableException,ElementClickInterceptedException)
     transient=(StaleElementReferenceException,ElementNotInteractableException,ElementClickInterceptedException)
@@ -177,11 +177,16 @@ def collect(driver,output,paths,limit=0,*,report=print):
         if pending:
             bottom_since=None
             key,name,link=pending
+            checkpoint=hashlib.sha256(str(key).encode()).hexdigest()
+            if job and checkpoint in job.done:
+                seen.add(key)
+                continue
             try:
                 data=capture(driver,check,key,name,link)
             except GroupChat:
                 seen.add(key)
                 groups+=1
+                if job: job.update("Exporting",groups=groups)
                 report(f'Skipped group conversation · {groups} so far.')
                 continue
             except transient+(TimeoutError,ThreadError) as exc:
@@ -193,6 +198,7 @@ def collect(driver,output,paths,limit=0,*,report=print):
                     continue
                 seen.add(key)
                 skipped+=1
+                if job: job.update("Exporting",failed=skipped)
                 report(f'Skipped {skipped} unverified conversations so far ({type(exc).__name__}). Continuing.')
                 continue
             seen.add(key)
@@ -210,6 +216,7 @@ def collect(driver,output,paths,limit=0,*,report=print):
                 json.dump(data,tmp,ensure_ascii=False)
             os.replace(tmp.name,path)
             paths.append(path)
+            if job: job.saved(checkpoint,path)
             report(f'Saved {len(paths)} conversations.')
             if limit and len(paths)>=limit:
                 report('Reached the requested limit.')
@@ -263,6 +270,7 @@ def main():
     parser.add_argument('--output',type=Path,default=Path.home()/'Downloads'/'LinkedIn Conversations')
     parser.add_argument('--limit',type=int,default=0)
     parser.add_argument('--import-only',action='store_true')
+    parser.add_argument('--fresh',action='store_true',help='Discard this interrupted checkpoint and refresh all chats')
     args=parser.parse_args()
     if args.limit<0:
         parser.error('Use a nonnegative limit.')
@@ -276,7 +284,11 @@ def main():
     if args.import_only:
         linkedin_messages.run(sorted(output.glob('*.json')))
         return
-    paths=[]
+    from .export_progress import Run
+    profile=export_browser.choose(HOME)
+    job=Run('LinkedIn',output,profile,fresh=args.fresh)
+    paths=job.paths
+    complete=False
     log=HOME/'last-run.log'
     def report(message):
         print(message,flush=True)
@@ -284,11 +296,12 @@ def main():
             print(time.strftime('%H:%M:%S'),message,file=out)
     log.write_text('')
     report('LinkedIn exporter v3 · direct chats only · progress log '+str(log))
-    driver,proc=export_browser.start(export_browser.choose(HOME))
+    driver,proc=export_browser.start(profile)
     try:
         driver.get(URL)
         input('Sign in and select the inbox in Firefox. Opening chats may mark them read. Press Return here to start. ')
-        collect(driver,output,paths,args.limit,report=report)
+        collect(driver,output,paths,args.limit,report=report,job=job)
+        complete=True
     except BaseException as exc:
         report(f'Stopped after {len(paths)} saved conversations ({type(exc).__name__}).')
         raise
@@ -297,7 +310,13 @@ def main():
             export_browser.stop(driver,proc)
         finally:
             print('Local JSON transcripts:',output)
-            linkedin_messages.run(paths)
+            job.update('Importing')
+            try:
+                counts=linkedin_messages.run(paths)
+            except BaseException:
+                job.finish(False,dict(failed=1))
+                raise
+            job.finish(complete,counts)
 
 
 if __name__=='__main__':

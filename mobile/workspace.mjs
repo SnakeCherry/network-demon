@@ -142,6 +142,26 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
     return response.json()
   }
   let cleanupVersion=''
+  async function importProgress(){
+    const box=$('#importProgress')
+    if(!online||setup.hidden||!$('#reviewPage').hidden||$('#files').hidden)return
+    try{
+      const runs=await request('import-progress')
+      box.replaceChildren()
+      box.hidden=!Object.keys(runs).length
+      add(box,'h2','Live contact imports')
+      for(const [service,r] of Object.entries(runs)){
+        const row=add(box,'article')
+        add(row,'strong',service+' · '+r.state)
+        add(row,'small','Updated '+new Date(r.updated*1000).toLocaleString())
+        add(row,'p',Object.entries({Saved:r.saved,Resumed:r.resumed,Linked:r.linked,Review:r.pending,
+          Duplicates:r.duplicates,Groups:r.groups,Failed:r.failed,Archived:r.archived})
+          .map(([label,count])=>label+' '+(count||0)).join(' · '))
+        if(r.state==='Interrupted')add(row,'small','Run the exporter again to resume verified files.')
+      }
+    }catch{box.hidden=true}
+  }
+  setInterval(()=>{if(!document.hidden)importProgress()},3000)
   function renderCleanup(rows){
     const box=$('#cleanup')
     box.hidden=!rows
@@ -489,6 +509,7 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
       network=info.network||{}
       const firstDesktop=setup.hidden!==!info.desktop
       setup.hidden=!info.desktop
+      importProgress()
       $('#chatActions').hidden=!info.desktop
       bin.hidden=!info.desktop
       renderCleanup(info.cleanup)

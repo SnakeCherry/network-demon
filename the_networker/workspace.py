@@ -322,6 +322,9 @@ class Handler(import_review.Handler):
                         if hashlib.sha256(raw).hexdigest()==digest:
                             return self.reply(raw,'application/zip')
                 return self.reply(b'',status=404)
+            if self.server.desktop and route=='import-progress':
+                from .export_progress import dashboard
+                return self.reply(json.dumps(dashboard()).encode())
             if route=='state':
                 db=self.server.db
                 profiles=mobile.snapshot(db)

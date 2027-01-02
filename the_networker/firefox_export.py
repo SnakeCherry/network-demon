@@ -315,9 +315,13 @@ def run(args):
     if args.import_only:
         export_import.run(sorted(output.glob('*.zip')))
         return
-    completed=[]
+    from .export_progress import Run
+    profile=export_browser.choose(HOME)
+    job=None if args.check else Run('WhatsApp',output,profile,fresh=args.fresh)
+    completed=job.paths if job else []
+    complete=False
     folder=Path(tempfile.mkdtemp(prefix='.incoming-',dir=output))
-    driver,proc=export_browser.start(export_browser.choose(HOME),folder)
+    driver,proc=export_browser.start(profile,folder)
     saved=failed=groups=0
     try:
         driver.get(URL)
@@ -331,6 +335,8 @@ def run(args):
         def save(title,element,key):
             nonlocal saved,failed,groups
             check()
+            if job and key in job.done:
+                return False
             stage='starting'
             def progress(label):
                 nonlocal stage
@@ -360,6 +366,7 @@ def run(args):
                         element=matches[0]
             except GroupChat:
                 groups+=1
+                if job: job.update("Exporting",groups=groups)
                 print(f'Skipped group or community · {groups} so far.',flush=True)
                 return False
             except UnsupportedChat:
@@ -375,6 +382,7 @@ def run(args):
                 raise RuntimeError('Stopped safely. Check Firefox and retry with the same output folder.') from None
             target=save_download(result,output,key)
             completed.append(target)
+            job.saved(key,target)
             saved+=1
             print(f'Saved {saved} · {key[:10]}',flush=True)
             time.sleep(1)
@@ -416,13 +424,22 @@ def run(args):
                 print('No Archived control detected. Archived chats were not checked.')
         if failed:
             raise RuntimeError('Some chats could not be exported. See counts below.')
+        complete=True
     finally:
         print(f'{saved} downloaded, {groups} groups or communities skipped, {failed} failed. Output: {output}')
         export_browser.stop(driver,proc)
         if not any(folder.iterdir()):
             folder.rmdir()
-        if completed and not args.export_only:
-            export_import.run(completed)
+        if job:
+            counts={}
+            try:
+                if completed and not args.export_only:
+                    job.update('Importing')
+                    counts=export_import.run(completed) or {}
+            except BaseException:
+                job.finish(False,dict(failed=1))
+                raise
+            job.finish(complete,dict(counts,failed=failed+counts.get('failed',0)))
 
 
 def main():
@@ -437,6 +454,7 @@ def main():
     mode.add_argument('--check',action='store_true',help='Check the first export dialog without downloading or importing')
     mode.add_argument('--import-only',action='store_true',help='Import all completed ZIPs in the output folder without Firefox')
     mode.add_argument('--export-only',action='store_true',help='Download without updating Live contacts')
+    parser.add_argument('--fresh',action='store_true',help='Discard this interrupted checkpoint and refresh all chats')
     args=parser.parse_args()
     if args.limit<0 or args.timeout<=0:
         parser.error('Use a nonnegative limit and positive timeout.')

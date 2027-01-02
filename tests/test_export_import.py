@@ -57,6 +57,7 @@ class ExportImport(unittest.TestCase):
         newer=save_download(self.chat('b.zip',phone,f'[11/11/26, 2:03:00 PM] {phone}: I like cooking.\n'),self.root,'chat')
         self.assertNotEqual(first,newer)
         self.assertEqual(export_import.ingest(self.db,[newer])['linked'],1)
+        self.assertEqual(self.db.execute("SELECT json_extract(data,'$.processed_after') FROM contact_imports ORDER BY id DESC LIMIT 1").fetchone()[0],2)
         self.assertTrue(self.db.execute("SELECT 1 FROM claims WHERE contact=1 AND value='cooking'").fetchone())
         self.assertEqual(export_import.ingest(self.db,[newer])['duplicates'],1)
         self.assertEqual(export_import.check_storage([first,newer],self.root/'test.db'),2)

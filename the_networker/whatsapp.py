@@ -196,7 +196,31 @@ def apply_facts(db,target,facts,counts):
         counts[state if inserted.rowcount else 'repeated'] += 1
 
 
-def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
+def prior_lines(db,author,text):
+    """Only reuse a verified prefix when the same active contact owns it."""
+    rows=db.execute("""SELECT digest,contact FROM contact_imports WHERE source='whatsapp'
+        AND state='attached' AND json_extract(data,'$.name')=?""",(author,))
+    lines=text.splitlines()
+    matches={}
+    for digest,key in rows:
+        from .originals import folder
+        root=folder(db)
+        if not root:
+            break
+        path=root/(digest+'.zip')
+        if not path.is_file() or path.is_symlink():
+            continue
+        raw=path.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=digest:
+            continue
+        previous=transcript(raw)[1].splitlines()
+        n=len(previous)
+        if n and n<len(lines) and previous==lines[:n] and LINE.fullmatch(lines[n].lstrip('\u200e').replace('\u202f',' ')):
+            matches[key]=max(matches.get(key,0),n)
+    return next(iter(matches.items())) if len(matches)==1 else (None,0)
+
+
+def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None,incremental=False):
     """Stage local metadata only. Never guess a chat's owner from a display name."""
     from . import importer,chat_identity
     confirmed=confirmed or {}
@@ -213,7 +237,10 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
             if not author.strip() or len(author)>240:
                 raise ValueError('Invalid chat title')
             timeline={}
-            facts=whole_chat(messages,outgoing,timeline)
+            prior,offset=prior_lines(db,author,transcript(raw)[1]) if incremental else (None,0)
+            # Include a bounded context window for invitations and short replies.
+            facts=whole_chat([m for m in messages if m[1]>offset-12],
+                             [m for m in outgoing if m[1]>offset-12],timeline)
             if messages:
                 day,line,_=max(messages)
                 facts['exchange','WhatsApp']=(day,line,'accepted')
@@ -294,6 +321,17 @@ def stage_batch(db,paths,context,confirmed=None,*,proposals=None,deep=None):
                 target=importer.automatic_target(index,'whatsapp',item)
             if target and digest not in confirmed and not chat_identity.supports(index,item,target):
                 target=None
+            if offset:
+                if prior==target:
+                    item['observations']=[v for v in item['observations'] if v[3]>offset]
+                    item['processed_after']=offset
+                else:
+                    # A different or unresolved identity cannot inherit the earlier receipt.
+                    full=whole_chat(messages,outgoing)
+                    if messages:
+                        day,line,_=max(messages)
+                        full['exchange','WhatsApp']=(day,line,'accepted')
+                    item['observations']=[[k,v,*details] for (k,v),details in full.items()]
             created=db.execute("""INSERT OR IGNORE INTO contact_imports(source,digest,occurrence,data)
                 VALUES('whatsapp',?,0,?)""",(digest,json.dumps(item)))
             if not created.rowcount:
