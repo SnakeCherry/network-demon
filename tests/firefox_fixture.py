@@ -71,6 +71,13 @@ with tempfile.TemporaryDirectory() as tmp:
             assert driver.execute_script('return modal.hidden && menu.hidden')
         else:
             raise AssertionError('Group was not skipped')
+        driver.execute_script("rowMarker=arguments[0];rowMarker.dataset.icon='default-community';rowMarker.onclick=()=>window.openedGroup=true",row)
+        try:
+            export_one(driver,'B',row,folder,10)
+        except GroupChat:
+            assert not driver.execute_script('return window.openedGroup')
+        else:
+            raise AssertionError('Community row opened')
         print('Verified visible heading, unlabelled popup and More options variant.')
         print('Six Firefox downloads verified, including duplicate titles and scrolling.')
     finally:

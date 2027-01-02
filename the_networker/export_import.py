@@ -4,6 +4,7 @@ from contextlib import closing
 import hashlib
 import io
 import os
+import re
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -48,7 +49,10 @@ def group_archive(raw):
             title=None
     senders=set()
     for line in text.splitlines():
-        match=whatsapp.LINE.fullmatch(line.lstrip('\u200e').replace('\u202f',' '))
+        clean=line.lstrip('\u200e').replace('\u202f',' ')
+        match=whatsapp.LINE.fullmatch(clean)
+        if not match and re.match(r'^\[[^\]]+\] (?:this (?:group|chat) is (?:now )?part of (?:a|the) community|this is (?:the |an )?announcement group for|you (?:joined|were added to) this community)\b',clean,re.I):
+            return True
         if match:
             senders.add(match[2])
             if len(senders)>2:
@@ -124,7 +128,7 @@ def run(paths,ledger=LIVE):
         counts=ingest(db,paths)
     check_storage(paths,ledger)
     print(f"{counts['linked']} linked, {counts['pending']} awaiting matching in Review, "
-          f"{counts['groups']} groups skipped, {counts['archived']} archived separately, {counts['duplicates']} duplicates skipped, "
+          f"{counts['groups']} groups or communities skipped, {counts['archived']} archived separately, {counts['duplicates']} duplicates skipped, "
           f"{counts['failed']} failed.")
     if counts['failed']:
         raise RuntimeError('Some ZIPs could not be imported. Retry with --import-only.')

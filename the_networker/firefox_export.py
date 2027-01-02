@@ -187,25 +187,38 @@ def save_download(result,output,key):
     return target
 
 
+def collective(driver,element=None):
+    """Use WhatsApp controls and badges, never the chat name or message preview."""
+    return driver.execute_script("""
+      const root=arguments[0]?.closest('[role=row],[role=listitem]')||
+        (!arguments[0] && document.querySelector('#main header,[data-testid="conversation-header"]'))
+      if(!root)return false
+      return [root,...root.querySelectorAll('[data-icon],[data-testid],[aria-label],[title]')].some(el=>{
+        const badge=[el.dataset.icon,el.dataset.testid].some(value=>
+          /^(default-group|community|communities|default-community|announcement|announcements|group-announcement|default-broadcast)(-|$)/i.test(value||''))
+        const label=el.getAttribute('aria-label')||''
+        return badge||/^(group chat|community|community announcements?|announcements? group|community group|communities)$/i.test(label)||
+          [label,el.title].some(v=>/^(click here for |view )?(group|community) info$/i.test(v||''))
+      })
+    """,element)
+
+
 def export_one(driver,title,element,folder,timeout,*,progress=lambda stage:None,check_only=False):
-    if driver.execute_script("""
-        const row=arguments[0].closest('[role=row],[role=listitem]')
-        return !!row?.querySelector('[data-icon="default-group"],[data-testid="default-group"],[aria-label="Group chat"]')
-    """,element):
+    if collective(driver,element):
         raise GroupChat
     progress('opening conversation')
     element.click()
     progress('checking conversation heading')
     step('matching the open conversation heading',lambda:chat_open(driver,title),25)
-    if driver.execute_script("""
-        return !!document.querySelector('#main header :is([title="Group info"],[aria-label="Group info"],[data-icon="default-group"],[title="Click here for group info"])')
-    """):
+    if collective(driver):
         raise GroupChat
     progress('opening chat menu')
     click_control(driver,'opening the three-dot chat menu',lambda:chat_menu(driver))
     progress('locating Export chat')
     try:
-        group_labels=('Group info','Exit group','Leave group','Report group','Group settings','Delete group')
+        group_labels=('Group info','Exit group','Leave group','Report group','Group settings','Delete group',
+                      'Community info','View community','Exit community','Leave community',
+                      'Community settings','Manage community','View community info')
         step('finding Export chat in the conversation menu',lambda:popup(driver,'Export chat',*group_labels))
         if popup(driver,*group_labels):
             from selenium.webdriver.common.keys import Keys
@@ -347,7 +360,7 @@ def run(args):
                         element=matches[0]
             except GroupChat:
                 groups+=1
-                print(f'Skipped group chat · {groups} so far.',flush=True)
+                print(f'Skipped group or community · {groups} so far.',flush=True)
                 return False
             except UnsupportedChat:
                 if args.check:
@@ -404,7 +417,7 @@ def run(args):
         if failed:
             raise RuntimeError('Some chats could not be exported. See counts below.')
     finally:
-        print(f'{saved} downloaded, {groups} groups skipped, {failed} failed. Output: {output}')
+        print(f'{saved} downloaded, {groups} groups or communities skipped, {failed} failed. Output: {output}')
         export_browser.stop(driver,proc)
         if not any(folder.iterdir()):
             folder.rmdir()
@@ -413,7 +426,7 @@ def run(args):
 
 
 def main():
-    print('WhatsApp exporter v6 · direct chats only',flush=True)
+    print('WhatsApp exporter v7 · direct chats only',flush=True)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=Path.home()/'Downloads'/'WhatsApp Exports')
     parser.add_argument('--limit',type=int,default=0,help='Stop after this many new exports (default unlimited)')

@@ -80,3 +80,9 @@ class ExportImport(unittest.TestCase):
         self.assertTrue(path.exists())
         self.assertFalse(self.db.execute('SELECT * FROM whatsapp_archives').fetchall())
         self.assertFalse(self.db.execute('SELECT * FROM contact_imports').fetchall())
+
+    def test_community_system_notice_but_not_direct_message(self):
+        notice='This group is part of a community.'
+        for prefix,expected in [('',True),('Jo: ',False)]:
+            path=self.chat('community.zip','Jo','[11/10/26, 2:02:00 PM] '+prefix+notice)
+            self.assertEqual(export_import.group_archive(path.read_bytes()),expected)

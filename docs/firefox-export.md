@@ -22,10 +22,10 @@ Use `./"Export LinkedIn Chats.command" --limit 1` to try one thread or `./"Expor
 
 ### If WhatsApp pauses on a conversation
 
-Look for **WhatsApp exporter v6** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
+Look for **WhatsApp exporter v7** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
 
 Terminal names the failed step without logging conversation text. Before a download starts, close any menus or dialogs, leave the chat list in place, and press Return to retry. Type q to stop. If a download has already started, the exporter stops on timeout to avoid assigning a late ZIP to another conversation. Check Firefox downloads before restarting. Completed transcripts are deduplicated on import.
 
 ### Direct chats only
 
-Both launchers skip detected group chats without counting them as failures. If the sidebar does not identify a group, the exporter may have to open it to check the header or menu, which can mark it read. WhatsApp also checks the speakers in a freshly downloaded transcript and discards temporary group downloads. Import-only runs exclude detected groups and leave existing downloads and previously imported records untouched. A group without distinguishing UI or sender information can be difficult to identify.
+WhatsApp also excludes detected communities and announcement groups. Both launchers skip detected group chats without counting them as failures. If the sidebar does not identify a group, the exporter may have to open it to check the header or menu, which can mark it read. WhatsApp also checks the speakers in a freshly downloaded transcript and discards temporary group downloads. Import-only runs exclude detected groups and leave existing downloads and previously imported records untouched. A group without distinguishing UI or sender information can be difficult to identify.
