@@ -87,6 +87,9 @@ def timeline(db,key,linkedin=LINKEDIN):
                 continue
             found.add(row['id'])
             senders=data.get('senders',[])
+            if (data.get('name')!=item['name'] or
+                    hashlib.sha256(json.dumps(senders).encode()).hexdigest()!=item.get('attribution')):
+                senders=[]
             for i,text in enumerate(messages):
                 who=senders[i] if i<len(senders) else ''
                 speaker='Contact' if who and who.casefold()==data['name'].casefold() else 'You' if who=='You' else 'Unknown'

@@ -34,3 +34,18 @@ class Evidence(unittest.TestCase):
         self.assertEqual(data['items'][0]['kind'],'First meeting')
         self.assertEqual(data['items'][1]['speaker'],'You')
         self.assertEqual(data['items'][1]['line'],3)
+
+    def test_linkedin_attribution_requires_verified_senders(self):
+        import json,hashlib
+        from the_networker import linkedin_messages,importer
+        fixture=test_export_import.ExportImport()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        data=dict(thread='chat',name='Jo Hall',messages=['I love coding','I love music'],senders=['Jo Hall',''])
+        linkedin_messages.import_thread(fixture.db,importer.Index(fixture.db),data)
+        path=fixture.root/(hashlib.sha256(b'chat').hexdigest()+'.json')
+        path.write_text(json.dumps(data))
+        self.assertEqual(ci.timeline(fixture.db,1,fixture.root)['counts'],{'Interest':1})
+        data['senders'][1]='Jo Hall'
+        path.write_text(json.dumps(data))
+        self.assertFalse(ci.timeline(fixture.db,1,fixture.root)['items'])
