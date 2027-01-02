@@ -162,6 +162,31 @@ export function workspace({ask,notify,replace,refresh,transaction,profiles,resum
           return
         }
         if(result.topics.length)add(content,'strong','Topics · '+result.topics.join(' · '))
+        const analyse=add(content,'button','Summarise linked chats')
+        const brief=add(content,'div')
+        analyse.onclick=async()=>{
+          analyse.disabled=true
+          brief.textContent='Reading verified messages locally. Long conversations can take several minutes.'
+          try{
+            const data=await post({action:'context-brief',id:person.id,name:person.name})
+            brief.replaceChildren()
+            add(brief,'small',data.count+' attributed messages · AI suggestions only. Check the quotes before acting.')
+            if(!data.items.length)add(brief,'p','No supported summary found.')
+            for(const item of data.items){
+              const card=add(brief,'article')
+              add(card,'strong',item.kind)
+              add(card,'p',item.text)
+              const sources=add(card,'details')
+              add(sources,'summary','Check evidence ('+item.evidence.length+')')
+              for(const e of item.evidence){
+                add(sources,'small',[e.speaker==='You'?'You':person.name,e.day,e.source+' #'+e.receipt,
+                  (e.source==='LinkedIn'?'Message ':'Line ')+e.line].filter(Boolean).join(' · '))
+                add(sources,'p',e.quote)
+              }
+            }
+          }catch(e){brief.textContent=e.message}
+          finally{analyse.disabled=false}
+        }
         add(content,'small','Excerpts from linked chats. A promise may already be complete. Check the source before following up.')
         if(!result.items.length){
           add(content,'p','No clear statements with a verified speaker found.')
