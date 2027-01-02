@@ -101,5 +101,4 @@ def run(paths,ledger=LIVE):
     print(f"LinkedIn · {counts['linked']} updated, {counts['pending']} in Review, "
           f"{counts['duplicates']} unchanged, {counts['groups']} groups skipped, "
           f"{counts['conflicts']} identity changes skipped, {counts['failed']} failed.")
-    if counts['failed'] or counts['conflicts']:
-        raise RuntimeError('Some saved conversations need manual checking.')
+    return counts

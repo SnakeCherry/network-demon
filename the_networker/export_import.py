@@ -130,8 +130,7 @@ def run(paths,ledger=LIVE):
     print(f"{counts['linked']} linked, {counts['pending']} awaiting matching in Review, "
           f"{counts['groups']} groups or communities skipped, {counts['archived']} archived separately, {counts['duplicates']} duplicates skipped, "
           f"{counts['failed']} failed.")
-    if counts['failed']:
-        raise RuntimeError('Some ZIPs could not be imported. Retry with --import-only.')
+    return counts
 
 
 def check_storage(paths,ledger=LIVE):
