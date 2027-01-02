@@ -266,3 +266,4 @@ html{scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom))}
 .contactEditor .combineList{max-height:38vh;overflow:auto;gap:0}
 .contactEditor .result{padding:0;margin:3px 0}
 .contactEditor .result:hover{background:var(--sky)}
+#importProgress article{border:var(--outline);border-left:7px solid var(--lilac);padding:12px;background:white;border-radius:12px}#importProgress small{display:block}#importProgress p{margin:6px 0 0}
