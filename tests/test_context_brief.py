@@ -17,11 +17,11 @@ class Brief(unittest.TestCase):
         planner.predict.return_value=dict(items=[entry('Change',1),entry('Summary',9),
             entry('Resolved',1,2),entry('Possible follow-up',3),entry('Possible follow-up',1)])
         turns=[turn("I'll send the file"),turn("I haven't sent it"),turn('I love sailing')]
-        self.assertEqual([i['kind'] for i in brief.summarise(planner,turns)],['Summary','Possible follow-up'])
+        self.assertEqual([i['kind'] for i in brief.summarise(planner,turns)],['Possible follow-up','Summary'])
         turns[1]=turn('Sent the file!')
         self.assertEqual(brief.summarise(planner,turns)[0]['kind'],'Resolved')
         turns[1]['receipt']=2
-        self.assertEqual(brief.summarise(planner,turns)[0]['kind'],'Summary')
+        self.assertEqual(brief.summarise(planner,turns)[0]['kind'],'Possible follow-up')
 
     def test_cross_window_refs(self):
         planner=Mock()
@@ -54,3 +54,10 @@ class Brief(unittest.TestCase):
         result=brief.summarise(planner,[turn('I like tennis'),turn('I will send the slides')])
         self.assertEqual(result[0]['kind'],'Possible follow-up')
         self.assertNotIn('working',result[0]['text'])
+
+    def test_no_invented_completion_or_reversed_speaker(self):
+        planner=Mock()
+        planner.predict.return_value=dict(items=[dict(kind='Change',refs=[1,2],text='You sent the slides.')])
+        result=brief.summarise(planner,[turn('I like tennis'),turn('I will send the slides')])
+        self.assertEqual(result[0]['kind'],'Possible follow-up')
+        self.assertEqual(result[0]['text'],'Contact · I will send the slides')

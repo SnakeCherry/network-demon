@@ -74,6 +74,9 @@ def summarise(planner,turns):
                 continue
             if kind in ('Change','Resolved') and len(refs)<2:
                 continue
+            if kind=='Change' and any(TASK.search(turns[n-1]['quote']) for n in refs):
+                kind='Possible follow-up'
+                refs=[n for n in refs if TASK.search(turns[n-1]['quote'])]
             if kind=='Possible follow-up' and not any(TASK.search(turns[n-1]['quote']) for n in refs):
                 kind='Summary'
             if kind=='Resolved':
@@ -92,7 +95,19 @@ def summarise(planner,turns):
                     break
             updated.extend(findings[:6-len(updated)])
         findings=updated or findings
-    return [dict(kind=f['kind'],text=f['text'],evidence=[turns[n-1] for n in f['refs']]) for f in findings]
+    # Let the worker select and group evidence, never rewrite who did what.
+    # Prefer multi-turn findings over a second copy of their individual lines.
+    output=[]
+    used=set()
+    order=['Resolved','Change','Possible follow-up','Summary']
+    for f in sorted(findings,key=lambda f:order.index(f['kind'])):
+        if set(f['refs'])<=used:
+            continue
+        evidence=[turns[n-1] for n in f['refs']]
+        used.update(f['refs'])
+        snippets=[t['speaker']+' · '+t['quote'][:180]+('…' if len(t['quote'])>180 else '') for t in evidence]
+        output.append(dict(kind=f['kind'],text='  /  '.join(snippets),evidence=evidence))
+    return output
 
 
 def run(server,item):
