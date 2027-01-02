@@ -97,6 +97,6 @@ def timeline(db,key,linkedin=LINKEDIN):
         except (ValueError,KeyError,OSError,TypeError,AttributeError):
             continue
     ordered=sorted(highlights.values(),key=lambda h:(h['day'],h['receipt'],h['line']),reverse=True)
-    counts=Counter(h['kind'] for h in ordered)
+    counts=Counter(h['kind'] for h in ordered[:100])
     return dict(name=person['name'],topics=[t for t,n in topics.most_common(6)],counts=counts,
                 items=ordered[:100],missing=len(rows)-len(found),archives=len(found))
