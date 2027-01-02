@@ -4,6 +4,7 @@ from contextlib import closing
 import hashlib
 import io
 import os
+import re
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -35,6 +36,30 @@ def describe(raw):
     return title,hashlib.sha256(content.encode()).hexdigest()
 
 
+def group_archive(raw):
+    """Check speaker count even if the archive lacks a Markdown heading."""
+    try:
+        title,text=whatsapp.transcript(raw)
+    except ValueError:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            parts=[f for f in archive.infolist() if f.filename.lower().endswith('.txt')]
+            if len(parts)!=1 or parts[0].file_size>32*1024*1024:
+                return False
+            text=archive.read(parts[0]).decode('utf-8-sig')
+            title=None
+    senders=set()
+    for line in text.splitlines():
+        clean=line.lstrip('\u200e').replace('\u202f',' ')
+        match=whatsapp.LINE.fullmatch(clean)
+        if not match and re.match(r'^\[[^\]]+\] (?:this (?:group|chat) is (?:now )?part of (?:a|the) community|this is (?:the |an )?announcement group for|you (?:joined|were added to) this community)\b',clean,re.I):
+            return True
+        if match:
+            senders.add(match[2])
+            if len(senders)>2:
+                return True
+    return bool(title and len(senders)==2 and title not in senders)
+
+
 def ingest(db,paths):
     root=originals.folder(db)
     counts=Counter()
@@ -55,6 +80,9 @@ def ingest(db,paths):
                 if path.is_symlink() or not path.is_file() or path.stat().st_size>MAX_ZIP:
                     raise ValueError('Invalid file or too large')
                 raw=path.read_bytes()
+                if group_archive(raw):
+                    counts['groups']+=1
+                    continue
                 digest=hashlib.sha256(raw).hexdigest()
                 if digest in known:
                     if digest not in available:
@@ -100,7 +128,7 @@ def run(paths,ledger=LIVE):
         counts=ingest(db,paths)
     check_storage(paths,ledger)
     print(f"{counts['linked']} linked, {counts['pending']} awaiting matching in Review, "
-          f"{counts['archived']} archived separately, {counts['duplicates']} duplicates skipped, "
+          f"{counts['groups']} groups or communities skipped, {counts['archived']} archived separately, {counts['duplicates']} duplicates skipped, "
           f"{counts['failed']} failed.")
     if counts['failed']:
         raise RuntimeError('Some ZIPs could not be imported. Retry with --import-only.')

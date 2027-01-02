@@ -30,10 +30,10 @@ class ExportImport(unittest.TestCase):
         paths=[bad,self.chat('a.zip',phone),self.chat('b.zip',phone),self.chat('c.zip','Jo'),
                self.chat('d.zip','Group','[11/10/26, 2:02:00 PM] Third: Hi')]
         result=export_import.ingest(self.db,paths)
-        self.assertEqual(result,dict(failed=1,linked=1,duplicates=1,pending=1,archived=1))
-        self.assertEqual(export_import.ingest(self.db,paths[1:])['duplicates'],4)
+        self.assertEqual(result,dict(failed=1,linked=1,duplicates=1,pending=1,groups=1))
+        self.assertEqual(export_import.ingest(self.db,paths[1:]),dict(duplicates=3,groups=1))
         self.assertEqual(self.db.execute('SELECT count(*) FROM contact_imports').fetchone()[0],2)
-        self.assertEqual(len(list(originals.folder(self.db).glob('*.zip'))),3)
+        self.assertEqual(len(list(originals.folder(self.db).glob('*.zip'))),2)
         self.assertTrue(list(originals.messages(self.db,[1])))
 
     def test_profile_defaults_and_remembered_selection(self):
@@ -70,3 +70,19 @@ class ExportImport(unittest.TestCase):
         self.assertEqual(export_import.check_storage([changed_zip],self.root/'test.db'),1)
         different=self.chat('changed.zip','Jo','[11/12/26, 2:00:00 PM] Jo: New text')
         self.assertEqual(export_import.check_storage([different],self.root/'test.db'),0)
+
+    def test_group_title_is_not_a_sender(self):
+        path=self.root/'team.zip'
+        with zipfile.ZipFile(path,'w') as archive:
+            archive.writestr('chat.md','# WhatsApp Chat Export: Jo Hall')
+            archive.writestr('chat.txt','[11/10/26, 2:00:00 PM] Me: Hi\n[11/10/26, 2:01:00 PM] Pat: Hi')
+        self.assertEqual(export_import.ingest(self.db,[path]),dict(groups=1))
+        self.assertTrue(path.exists())
+        self.assertFalse(self.db.execute('SELECT * FROM whatsapp_archives').fetchall())
+        self.assertFalse(self.db.execute('SELECT * FROM contact_imports').fetchall())
+
+    def test_community_system_notice_but_not_direct_message(self):
+        notice='This group is part of a community.'
+        for prefix,expected in [('',True),('Jo: ',False)]:
+            path=self.chat('community.zip','Jo','[11/10/26, 2:02:00 PM] '+prefix+notice)
+            self.assertEqual(export_import.group_archive(path.read_bytes()),expected)

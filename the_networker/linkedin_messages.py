@@ -50,7 +50,7 @@ def import_thread(db,index,data):
     messages=data['messages']
     if not name or len(name)>160 or not messages or not all(isinstance(m,str) for m in messages):
         raise ValueError('Missing conversation details')
-    if data.get('group'):
+    if data.get('group') or ',' in name:
         return 'groups'
     key=hashlib.sha256(data['thread'].encode()).hexdigest()
     slug=linkedin_context.profile(data.get('profile','').split('?')[0].split('#')[0])
@@ -99,7 +99,7 @@ def run(paths,ledger=LIVE):
             except (OSError,ValueError,TypeError,KeyError,AttributeError):
                 counts['failed']+=1
     print(f"LinkedIn · {counts['linked']} updated, {counts['pending']} in Review, "
-          f"{counts['duplicates']} unchanged, {counts['groups']} groups saved locally, "
+          f"{counts['duplicates']} unchanged, {counts['groups']} groups skipped, "
           f"{counts['conflicts']} identity changes skipped, {counts['failed']} failed.")
     if counts['failed'] or counts['conflicts']:
         raise RuntimeError('Some saved conversations need manual checking.')
