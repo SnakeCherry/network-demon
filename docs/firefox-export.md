@@ -29,3 +29,9 @@ Terminal names the failed step without logging conversation text. Before a downl
 ### Direct chats only
 
 WhatsApp also excludes detected communities and announcement groups. Both launchers skip detected group chats without counting them as failures. If the sidebar does not identify a group, the exporter may have to open it to check the header or menu, which can mark it read. WhatsApp also checks the speakers in a freshly downloaded transcript and discards temporary group downloads. Import-only runs exclude detected groups and leave existing downloads and previously imported records untouched. A group without distinguishing UI or sender information can be difficult to identify.
+
+### Resuming and monitoring imports
+
+Open Files in the desktop app to see counts for each launcher. After an interruption, rerun the same launcher with the same Firefox profile, output folder and inbox. Matching files are verified before reuse. WhatsApp resume keys use title and occurrence, so use --fresh after a rename, reorder of namesakes or account change. A completed run clears its checkpoint. --fresh does not remove exports.
+
+The exporters still fetch whole histories on fresh runs. Import compares the recorded prefix before analysing appended messages. WhatsApp uses up to 12 prior lines for context and retains full archives for evidence. Changed or ambiguous histories may require a full scan.
