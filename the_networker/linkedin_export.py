@@ -50,6 +50,10 @@ if(!heading||!pane)return null
 const title=heading.querySelector('h2,.msg-entity-lockup__entity-title')||heading
 const name=title.innerText.trim().split('\\n')[0].trim()
 const profile=(heading.closest('a[href*="/in/"]')||heading.querySelector('a[href*="/in/"]'))?.href||''
+const group=!!heading.closest('.msg-thread__group-conversation,.msg-thread__group-name')||
+ !!main.querySelector('.msg-thread__group-conversation,.msg-thread__group-name,.msg-thread__participant-list,[aria-label="Group conversation details"]')||
+ new Set([...pane.querySelectorAll('.msg-s-message-group__profile-link[href*="/in/"]')].map(e=>e.pathname)).size>2
+if(group||name.includes(','))return [name,profile,null,[],"",true]
 const messages=[]
 for(const body of pane.querySelectorAll('.msg-s-event-listitem__body,.msg-s-event-listitem__message-bubble p,[data-message-body]')){
  if(body.parentElement.closest('.msg-s-event-listitem__body,[data-message-body]'))continue
@@ -62,7 +66,7 @@ let scroller=pane
 for(let p=pane;p&&p!==main;p=p.parentElement){
  if(p.scrollHeight>p.clientHeight+1&&['scroll','auto'].includes(getComputedStyle(p).overflowY)){scroller=p;break}
 }
-return [name,profile,scroller,messages,pane.innerText,!!main.querySelector('.msg-thread__group-conversation,.msg-thread__group-name')]
+return [name,profile,scroller,messages,pane.innerText,false]
 """
 
 
@@ -70,6 +74,8 @@ def conversation(driver,expected,thread):
     def read():
         result=driver.execute_script(PANE)
         if result and ' '.join(result[0].casefold().split())==' '.join(expected.casefold().split()):
+            if result[5]:
+                raise GroupChat
             return result
     name,profile,scroller,rows,text,group=wait_for(read,20)
     last_text=text
@@ -100,11 +106,20 @@ def conversation(driver,expected,thread):
                 pane=last_text)
 
 
+class GroupChat(Exception):
+    pass
+
+
 class ThreadError(RuntimeError):
     """A single thread could not be verified. Never import its partial content."""
 
 
 def capture(driver,check,key,name,link):
+    if ',' in name or driver.execute_script("""
+      const row=arguments[0].closest('.msg-conversation-listitem,li')
+      return !!row?.querySelector('.msg-conversation-listitem__group-photo,.msg-conversation-listitem__group-avatar,[aria-label="Group conversation"]')
+    """,link):
+        raise GroupChat
     old=check()
     href=link.get_attribute('href') or ''
     link.click()
@@ -146,7 +161,7 @@ def collect(driver,output,paths,limit=0,*,report=print):
     time.sleep(.8)
     seen=set()
     failed={}
-    skipped=0
+    skipped=groups=0
     bottom_since=None
     signature=None
     stalls=0
@@ -164,6 +179,11 @@ def collect(driver,output,paths,limit=0,*,report=print):
             key,name,link=pending
             try:
                 data=capture(driver,check,key,name,link)
+            except GroupChat:
+                seen.add(key)
+                groups+=1
+                report(f'Skipped group conversation · {groups} so far.')
+                continue
             except transient+(TimeoutError,ThreadError) as exc:
                 check()
                 failed[key]=failed.get(key,0)+1
@@ -233,7 +253,7 @@ def collect(driver,output,paths,limit=0,*,report=print):
             time.sleep(1)
         except transient:
             time.sleep(.5)
-    report(f'End of loaded inbox · {len(paths)} saved, {skipped} skipped.')
+    report(f'End of loaded inbox · {len(paths)} saved, {groups} groups excluded, {skipped} unverified.')
     if skipped:
         raise RuntimeError('Finished scrolling with skipped chats. Completed conversations were saved.')
 
@@ -263,7 +283,7 @@ def main():
         with log.open('a') as out:
             print(time.strftime('%H:%M:%S'),message,file=out)
     log.write_text('')
-    report('LinkedIn exporter v2 · progress log '+str(log))
+    report('LinkedIn exporter v3 · direct chats only · progress log '+str(log))
     driver,proc=export_browser.start(export_browser.choose(HOME))
     try:
         driver.get(URL)

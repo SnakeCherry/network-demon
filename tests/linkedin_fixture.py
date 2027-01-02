@@ -39,12 +39,14 @@ class Inbox(BaseHTTPRequestHandler):
           row.className='msg-conversation-listitem'
           row.style.height='65px'
           row.innerHTML='<a href="/messaging/thread/'+i+'/"><h3>'+name+'</h3></a>'
+          if(i===2)row.insertAdjacentHTML('beforeend','<i aria-label="Group conversation"></i>')
           box.append(row)
           row.onclick=e=>{
             e.preventDefault()
             history.pushState(null,'','/messaging/thread/'+i+'/')
             const title=document.querySelector('.msg-thread__link-to-profile')
             title.href='https://www.linkedin.com/in/lee'+i
+            title.classList.toggle('msg-thread__group-name',i===5)
             title.innerText=name
             pane.innerHTML='<p data-message-body>First '+i+'</p><p data-message-body>Last '+i+'</p>'
             pane.scrollTop=500
@@ -60,6 +62,7 @@ with tempfile.TemporaryDirectory() as tmp,ThreadingHTTPServer(('127.0.0.1',0),In
     root=Path(tmp)
     profile=root/'profile'
     profile.mkdir()
+    (profile/"user.js").write_text('user_pref("marionette.port", 0);')
     driver,proc=export_browser.start(profile,headless=True)
     try:
         base='http://127.0.0.1:'+str(server.server_port)
@@ -77,11 +80,12 @@ with tempfile.TemporaryDirectory() as tmp,ThreadingHTTPServer(('127.0.0.1',0),In
                 return driver.current_url.replace(base,'https://www.linkedin.com')
         paths=[]
         export.collect(Local(),root,paths)
-        assert len(set(paths))==len(paths)==6
+        assert len(set(paths))==len(paths)==4
         for path in paths:
             data=json.loads(path.read_text())
+            assert data['thread'] not in ('2','5')
             assert data['messages']==[m+' '+data['thread'] for m in ('Older','First','Last')],data
-        print('Verified six threads, nested scrolling, delayed inbox rows and lazy-loaded history.')
+        print('Verified four direct threads and two skipped groups, nested scrolling, delayed inbox rows and lazy-loaded history.')
     finally:
         export_browser.stop(driver,proc)
         server.shutdown()

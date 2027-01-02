@@ -3,7 +3,7 @@ from pathlib import Path
 import base64
 import tempfile
 import zipfile
-from the_networker.firefox_export import scan,export_one
+from the_networker.firefox_export import scan,export_one,GroupChat
 from the_networker import export_browser
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
     profile=root/'profile'
     folder=root/'incoming'
     profile.mkdir()
+    (profile/"user.js").write_text('user_pref("marionette.port", 0);')
     folder.mkdir()
     with zipfile.ZipFile(root/'test.zip','w') as z:
         z.writestr('chat.txt','Fictional message')
@@ -58,6 +59,18 @@ with tempfile.TemporaryDirectory() as tmp:
         assert export_one(driver,'B',row,folder,10,check_only=True,progress=stages.append) is None
         assert not list(folder.iterdir()) and stages[-1]=='locating enabled Export button'
         assert not driver.execute_script('return window.reclicked')
+        driver.execute_script("""
+          modal.hidden=true
+          menu.insertAdjacentHTML('afterbegin','<button>Exit group</button>')
+          document.onkeydown=e=>{if(e.key==='Escape')menu.hidden=true}
+        """)
+        try:
+            export_one(driver,'B',row,folder,10)
+        except GroupChat:
+            assert not list(folder.iterdir())
+            assert driver.execute_script('return modal.hidden && menu.hidden')
+        else:
+            raise AssertionError('Group was not skipped')
         print('Verified visible heading, unlabelled popup and More options variant.')
         print('Six Firefox downloads verified, including duplicate titles and scrolling.')
     finally:

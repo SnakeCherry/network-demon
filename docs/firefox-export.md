@@ -10,18 +10,22 @@ Both tools use visible controls. They can only capture conversations available i
 
 ## WhatsApp
 
-ZIPs go into ~/Downloads/WhatsApp Exports. The launcher attempts Archived after the main list. It imports completed downloads automatically, even if a later chat fails, checks for duplicate ZIPs and identical transcripts, and uses the app's contact matching rules. Review holds uncertain matches and separate downloads for groups or unclear speakers. Web exports omit media and disappearing or view-once messages.
+ZIPs go into ~/Downloads/WhatsApp Exports. The launcher attempts Archived after the main list. It imports completed downloads automatically, even if a later chat fails, checks for duplicate ZIPs and identical transcripts, and uses the app's contact matching rules. Groups are skipped. Review holds uncertain matches and transcripts with unclear speakers. Web exports omit media and disappearing or view-once messages.
 
 Each run downloads a fresh ZIP per chat. A changed transcript gets a new filename. Identical transcripts are skipped during import. The storage check distinguishes exact ZIP copies, identical transcripts with different packaging, and unverified downloads. Keep unverified downloads and any ZIP whose original packaging you need. Keep the internal archive alongside the database for full-message search. Run `./scripts/export-whatsapp --check-storage` to check again without Firefox. Nothing is automatically deleted. Use `--limit 1` to try one download, `--export-only` to skip import, or `--import-only` to process an existing folder.
 
 ## LinkedIn
 
-JSON files in ~/Downloads/LinkedIn Conversations contain the visible messages, event text, profile heading and thread identifier. The exporter scrolls upward for history and works down the conversation list. The launcher scrolls down the left pane and waits at the loaded bottom for older rows. Progress is recorded in ~/Library/Application Support/Networker LinkedIn Export/last-run.log. Run separately for other inbox filters. The contact summary uses message counts and topic labels derived locally. A unique exact full name can match automatically. A profile URL can resolve namesakes. Unresolved or conflicting matches go to Review. Detected groups stay in the JSON folder. Unchanged threads do not create new entries.
+JSON files in ~/Downloads/LinkedIn Conversations contain the visible messages, event text, profile heading and thread identifier. The exporter scrolls upward for history and works down the conversation list. The launcher scrolls down the left pane and waits at the loaded bottom for older rows. Progress is recorded in ~/Library/Application Support/Networker LinkedIn Export/last-run.log. Run separately for other inbox filters. The contact summary uses message counts and topic labels derived locally. A unique exact full name can match automatically. A profile URL can resolve namesakes. Unresolved or conflicting matches go to Review. Detected groups are skipped before writing JSON. Unchanged threads do not create new entries.
 
 Use `./"Export LinkedIn Chats.command" --limit 1` to try one thread or `./"Export LinkedIn Chats.command" --import-only` to import saved JSON without Firefox.
 
 ### If WhatsApp pauses on a conversation
 
-Look for **WhatsApp exporter v5** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
+Look for **WhatsApp exporter v6** at launch. Run `./scripts/export-whatsapp --check` to verify the first chat up to the enabled Export button without downloading or importing. The first download prints every stage. Add `--verbose` to see them for all chats.
 
 Terminal names the failed step without logging conversation text. Before a download starts, close any menus or dialogs, leave the chat list in place, and press Return to retry. Type q to stop. If a download has already started, the exporter stops on timeout to avoid assigning a late ZIP to another conversation. Check Firefox downloads before restarting. Completed transcripts are deduplicated on import.
+
+### Direct chats only
+
+Both launchers skip detected group chats without counting them as failures. If the sidebar does not identify a group, the exporter may have to open it to check the header or menu, which can mark it read. WhatsApp also checks the speakers in a freshly downloaded transcript and discards temporary group downloads. Import-only runs exclude detected groups and leave existing downloads and previously imported records untouched. A group without distinguishing UI or sender information can be difficult to identify.
