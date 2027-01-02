@@ -66,6 +66,8 @@ def import_thread(db,index,data):
     facts=[['website','https://www.linkedin.com/in/'+slug]] if slug else []
     item=dict(name=name,slug=slug,thread=key,count=len(messages),topics=topics,facts=facts,
               fingerprint=hashlib.sha256(json.dumps(messages).encode()).hexdigest())
+    if data.get('senders'):
+        item['attribution']=hashlib.sha256(json.dumps(data['senders']).encode()).hexdigest()
     with db:
         db.execute('BEGIN IMMEDIATE')
         old=db.execute('SELECT * FROM contact_imports WHERE source=? AND digest=?',(SOURCE,key)).fetchone()

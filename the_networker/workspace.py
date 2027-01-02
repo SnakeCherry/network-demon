@@ -308,6 +308,13 @@ class Handler(import_review.Handler):
                 png=subprocess.run([os.environ['ND_QR'],'--qr'],input=self.server.phone.url.encode(),
                                    capture_output=True,timeout=10)
                 return self.reply(png.stdout,'image/png',200 if png.returncode==0 else 500)
+            if self.server.desktop and route.startswith('insights/') and route[9:].isdigit() and len(route)<20:
+                from . import conversation_insights
+                try:
+                    insights=conversation_insights.timeline(self.server.db,int(route[9:]))
+                except ValueError:
+                    return self.reply(b'',status=404)
+                return self.reply(json.dumps(insights).encode())
             if route.startswith('recap/') and self.server.desktop and route[6:].isdigit() and len(route)<17:
                 from . import recaps
                 return self.reply(json.dumps(recaps.profile(self.server.db,int(route[6:]))).encode())

@@ -59,7 +59,8 @@ for(const body of pane.querySelectorAll('.msg-s-event-listitem__body,.msg-s-even
  if(body.parentElement.closest('.msg-s-event-listitem__body,[data-message-body]'))continue
  const event=body.closest('.msg-s-message-list__event,li,[data-event-urn]')||body
  const text=body.innerText.trim()
- if(text)messages.push([event.getAttribute('data-event-urn')||event.id,event.innerText.trim()||text,text])
+ const sender=event.querySelector('.msg-s-message-group__name,[data-message-sender]')?.innerText?.trim()||''
+ if(text)messages.push([event.getAttribute('data-event-urn')||event.id,event.innerText.trim()||text,text,sender])
 }
 if(!messages.length)return null
 let scroller=pane
@@ -102,7 +103,7 @@ def conversation(driver,expected,thread):
     else:
         raise ThreadError('Thread still loading. No partial profile update.')
     return dict(thread=thread,name=name,profile=profile,group=group or ',' in name,
-                messages=[body for _,_,body in rows],events=[event for _,event,_ in rows],
+                messages=[r[2] for r in rows],events=[r[1] for r in rows],senders=[r[3] for r in rows],
                 pane=last_text)
 
 

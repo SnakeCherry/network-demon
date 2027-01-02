@@ -1,5 +1,6 @@
 # The Networker · Progress and next steps
 
+[Phase 26 · Conversation highlights](PHASE26.md) and [Phase 25 · Import progress and resume](firefox-export.md)
 [Phase 20 · Voice messages, chat and local profile evaluation](PHASE20.md)
 
 [Phase 19 · Shared experiences, changing interests and relationship timelines](PHASE19.md)
